@@ -198,10 +198,11 @@
                     <div class="flex items-center justify-end">@yield('footer-action')</div>
                 </div>
             @else
-                <div class="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
-                    <div class="flex items-center gap-2.5">
+                {{-- telefonda tek satır: yazı gizli, sadece logo + çıkış (alt çubuk ekranı kaplamasın) --}}
+                <div class="flex items-center justify-between gap-3 text-sm text-slate-500">
+                    <div class="flex min-w-0 items-center gap-2.5">
                         <x-admin.logo class="size-7" />
-                        <span>© {{ date('Y') }} <span class="font-semibold text-slate-700">TripSpoiler</span> · {{ __('Yönetim paneli') }}</span>
+                        <span class="hidden truncate sm:inline">© {{ date('Y') }} <span class="font-semibold text-slate-700">TripSpoiler</span> · {{ __('Yönetim paneli') }}</span>
                     </div>
                     {!! $logout !!}
                 </div>

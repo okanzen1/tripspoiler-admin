@@ -25,7 +25,7 @@
         </span>
     </summary>
 
-    <div class="absolute right-0 z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-slate-200">
+    <div class="z-50 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-slate-200 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 sm:absolute sm:right-0 sm:mt-2 sm:w-[24rem]">
         <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
             <p class="text-sm font-semibold text-slate-900">{{ __('Bildirimler') }}</p>
             <button type="button" data-notifications-read-all class="text-xs font-semibold text-brand-700 hover:underline">{{ __('Tümünü okundu yap') }}</button>
