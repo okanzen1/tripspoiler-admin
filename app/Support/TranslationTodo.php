@@ -30,26 +30,49 @@ class TranslationTodo
 
     private static ?Collection $items = null;
 
+    private static ?Collection $all = null;
+
     /**
      * @return Collection<int, array{type: string, id: int, url: string, title: string, locales: int}>
      */
     public static function items(): Collection
     {
+        // Çeviri sırasında olanlar eksik sayılmaz (queued() ile ayrıca gösterilir)
+        return self::$items ??= self::all()->reject(fn ($item) => self::isQueued($item))->values();
+    }
+
+    /** Çevirisi eksik ama zaten çeviri sırasında bekleyen / şu an çevrilen kayıtlar */
+    public static function queued(): Collection
+    {
+        return self::all()->filter(fn ($item) => self::isQueued($item))->values();
+    }
+
+    /** Sıradakiler dahil bütün eksikler */
+    public static function all(): Collection
+    {
         // Hazır değer okunur, sayfa hesaplama beklemez (App\Support\StaleCache; zamanlayıcı dakikada bir yeniler)
-        return self::$items ??= collect(StaleCache::get(self::CACHE, fn () => self::safeBuild()));
+        return self::$all ??= collect(StaleCache::get(self::CACHE, fn () => self::safeBuild()));
+    }
+
+    private static function isQueued(array $item): bool
+    {
+        $keys = Queues::translationKeys();
+
+        // SSS'ler kendi aktivitesi / blogu ile birlikte çevrilir
+        return isset($keys[$item['type'] . ':' . $item['id']]) || (($item['parent'] ?? null) && isset($keys[$item['parent']]));
     }
 
     /** Kayıt değişti: liste arka planda yeniden hesaplanacak (panel:refresh-counters) */
     public static function forget(): void
     {
-        self::$items = null;
+        self::$items = self::$all = null;
         StaleCache::invalidate(self::CACHE);
     }
 
     /** Zamanlayıcıdan: eskimişse yeniden hesapla */
     public static function refresh(bool $force = false): bool
     {
-        self::$items = null;
+        self::$items = self::$all = null;
 
         return StaleCache::refresh(self::CACHE, fn () => self::safeBuild(), $force);
     }
@@ -97,6 +120,12 @@ class TranslationTodo
 
             return false;
         })->count();
+    }
+
+    /** Bu kayıt (ya da SSS'leri) çeviri sırasında mı */
+    public static function inQueue(string $type, int|string|null $id): bool
+    {
+        return $id !== null && self::queued()->contains(fn ($item) => $item['type'] === $type && $item['id'] == $id || ($item['parent'] ?? null) === $type . ':' . $id);
     }
 
     public static function has(string $type, int|string|null $id): bool

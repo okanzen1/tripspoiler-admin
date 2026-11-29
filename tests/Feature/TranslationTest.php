@@ -311,4 +311,27 @@ class TranslationTest extends TestCase
         $this->actingAs($admin)->post(route('pages.content.translate', [$page, 'privacy_summary']), ['all' => 1])->assertRedirect();
         $this->assertSame("[tr] One.\n[tr] Two.", $record->fresh()->getTranslation('description', 'tr'));
     }
+
+    public function test_queued_records_are_not_listed_as_missing_but_as_in_queue(): void
+    {
+        \App\Support\TranslationTodo::forget();
+        $this->assertTrue(\App\Support\TranslationTodo::has('activity', $this->activity->id));
+
+        // toplu çeviri işi sırada (cron henüz işlemedi): listede "eksik" değil "sırada"
+        \Illuminate\Support\Facades\DB::table('jobs')->insert([
+            'queue' => 'bulk', 'attempts' => 0, 'available_at' => time(), 'created_at' => time(),
+            'payload' => json_encode(['displayName' => TranslateModel::class, 'data' => ['commandName' => TranslateModel::class, 'command' => serialize(new TranslateModel($this->activity))]]),
+        ]);
+        \Illuminate\Support\Facades\Cache::forget('queues:translation-keys');
+        \Illuminate\Support\Once::flush();
+        \App\Support\TranslationTodo::forget();
+
+        $this->assertFalse(\App\Support\TranslationTodo::has('activity', $this->activity->id));
+        $this->assertTrue(\App\Support\TranslationTodo::inQueue('activity', $this->activity->id));
+        $this->assertSame(0, \App\Support\TranslationTodo::area('activities'));
+
+        $this->actingAs(User::factory()->create(['role' => Role::Admin]))
+            ->get(route('activities.index'))->assertOk()
+            ->assertSee('kayıt çeviri sırasında')->assertDontSee('Tümünü sırayla çevir');
+    }
 }
