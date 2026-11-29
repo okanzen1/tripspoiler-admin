@@ -943,7 +943,7 @@
     "Henüz biten çeviri yok. Sıra işlendikçe burada görünür.": "No finished translations yet. They appear here as the queue is processed.",
     "Takıldı": "Stuck",
     "Bu iş takılı kalmış. Sıradan çıkarılsın mı? Sonra kaydı panelden yeniden çevirebilirsin.": "This job is stuck. Remove it from the queue? You can translate the record again from the panel afterwards.",
-    "Menüdeki kırmızı sayı: :n yerin resmi yok. Resimsiz yer sitede resimsiz görünür.": "Red number in the menu: :n places have no image. A place without an image shows without one on the site.",
+    "Menüdeki kırmızı sayı: :n yerin resmi yok. Resimsiz yer sitede görünmez; resim eklenince kendiliğinden yayına girer.": "Red number in the menu: :n places have no image. A place without an image is hidden on the site and appears once an image is added.",
     "Resmi eksikleri göster": "Show places without images",
     "Yer adı ya da URL ara…": "Search place name or URL…",
     "Resmi eksik": "No image",
@@ -1191,5 +1191,6 @@
     "hatırlatma: Claude'a Search Console aracını kurdur": "reminder: have Claude set up the Search Console tool",
     "Hatırlatma: Search Console aracını kurma zamanı geldi": "Reminder: time to set up the Search Console tool",
     "Google'da 28 günde :count gösterime ulaştın; artık düzeltilecek fırsatlar oluşuyor. Claude'a \"Search Console aracını kur\" de: verileri kendisi okuyup az tıklanan sayfaların başlık ve açıklamalarını düzeltsin.": "You reached :count impressions on Google in 28 days, so there are opportunities to fix now. Tell Claude \"set up the Search Console tool\": it will read the data itself and fix the titles and descriptions of rarely clicked pages.",
-    "Sayfayı sitede aç": "Open the page on the site"
+    "Sayfayı sitede aç": "Open the page on the site",
+    "Resim eksik · sitede görünmüyor": "Image missing · hidden on the site"
 }

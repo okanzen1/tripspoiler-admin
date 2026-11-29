@@ -14,7 +14,7 @@
 @section('content')
     <x-admin.todo-list :types="['attraction']" />
     <x-admin.content-todo :types="['attraction']" />
-    <x-admin.badge-note :count="$missingImages" :text="__('Menüdeki kırmızı sayı: :n yerin resmi yok. Resimsiz yer sitede resimsiz görünür.', ['n' => $missingImages])"
+    <x-admin.badge-note :count="$missingImages" :text="__('Menüdeki kırmızı sayı: :n yerin resmi yok. Resimsiz yer sitede görünmez; resim eklenince kendiliğinden yayına girer.', ['n' => $missingImages])"
         :href="route('attractions.index', ['image' => 'no'])" :link="__('Resmi eksikleri göster')" />
     <x-admin.card class="overflow-hidden">
         <x-admin.filter-bar :search="$search" placeholder="Yer adı ya da URL ara…"
@@ -71,7 +71,7 @@
                             <a href="{{ route('attractions.edit', $attraction) }}" class="block truncate font-semibold text-slate-900 after:absolute after:inset-0 hover:text-brand-900">{{ $attraction->getTranslation('name', 'en', false) }}</a>
                             <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
                                 {{ __(':n aktivite bağlı', ['n' => $attraction->activities_count]) }}
-                                @unless ($attraction->image_path)<span class="rounded-md bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">{{ __('Resim eksik') }}</span>@endunless
+                                @unless ($attraction->image_path)<span class="rounded-md bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200" title="{{ __('Resim eklenince sitede kendiliğinden görünür') }}">{{ __('Resim eksik · sitede görünmüyor') }}</span>@endunless
                             </p>
                         </div>
                         <span class="relative z-10"><x-admin.todo-pill type="attraction" :id="$attraction->id" /></span>
