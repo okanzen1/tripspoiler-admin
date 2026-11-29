@@ -113,6 +113,9 @@
                                 </td>
                                 <td class="px-6 py-3">
                                     <x-admin.toggle :action="route('activities.toggle', $activity)" :active="$activity->active" :label="__(':name yayında', ['name' => $activity->name])" />
+                                    @if ($activity->active && !$activity->cover)
+                                        <span class="mt-1 block whitespace-nowrap text-[11px] font-semibold text-amber-600" title="{{ __('Resim eklenince sitede kendiliğinden görünür') }}">{{ __('Resim yok · sitede görünmüyor') }}</span>
+                                    @endif
                                 </td>
                                 <td class="px-6 py-3">
                                     <div class="flex items-center justify-end gap-1.5">

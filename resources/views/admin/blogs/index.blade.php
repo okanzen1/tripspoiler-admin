@@ -139,6 +139,9 @@
                                 <td class="px-6 py-3 text-right font-semibold tabular-nums text-slate-900">{{ number_format($views[$blog->id] ?? 0, 0, ',', '.') }}</td>
                                 <td class="px-6 py-3">
                                     <x-admin.toggle :action="route('blogs.toggle', $blog)" :active="$blog->active" :label="__(':name yayında', ['name' => $blog->title])" />
+                                    @if ($blog->active && !$blog->cover_path)
+                                        <span class="mt-1 block whitespace-nowrap text-[11px] font-semibold text-amber-600" title="{{ __('Resim eklenince sitede kendiliğinden görünür') }}">{{ __('Resim yok · sitede görünmüyor') }}</span>
+                                    @endif
                                 </td>
                                 <td class="px-6 py-3">
                                     <div class="flex items-center justify-end gap-1.5">

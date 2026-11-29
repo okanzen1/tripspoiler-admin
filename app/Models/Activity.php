@@ -86,7 +86,8 @@ class Activity extends Model
     /** Sitede görünenler: kendisi, şehri ve ülkesi aktif (ön yüzdeki tanımın aynısı) */
     public function scopeVisible(Builder $query): void
     {
-        $query->where('active', true)->whereHas('city', fn ($q) => $q->visible());
+        // sitedeki kuralla aynı: resmi olmayan ürün sitede görünmez
+        $query->where('active', true)->whereHas('images')->whereHas('city', fn ($q) => $q->visible());
     }
 
     public function city(): BelongsTo

@@ -37,7 +37,7 @@ class SearchGuides extends SiteTool
                 'url' => $this->siteUrl('attraction', $place->slug, $locale),
             ]);
 
-        $posts = Blog::where('active', true)
+        $posts = Blog::where('active', true)->whereNotNull('cover_path')->where('cover_path', '!=', '')
             ->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()))
             ->where(fn ($q) => $q->where('title->en', 'like', $like)->orWhere("title->{$locale}", 'like', $like)->orWhere('tags->en', 'like', $like))
             ->latest('published_at')->limit(10)->get()

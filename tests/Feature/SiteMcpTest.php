@@ -29,9 +29,13 @@ class SiteMcpTest extends TestCase
         $colosseum = Activity::create(['city_id' => $rome->id, 'slug' => 'colosseum-tickets', 'type' => 'product', 'active' => true, 'duration' => '3 hours',
             'name' => ['en' => 'Colosseum Skip-the-Line Tickets', 'de' => 'Kolosseum Tickets'], 'description' => ['en' => '<p>Enter <strong>fast</strong>.</p>'],
             'highlights' => ['en' => '<ul><li>Arena floor</li></ul>']]);
+        $colosseum->images()->create(['path' => 'activities/2026/11/colosseum.webp', 'sort_order' => 0]);
+        // resmi olmayan ürün ve yazı sitede görünmez (MCP de göstermez)
+        Activity::create(['city_id' => $rome->id, 'slug' => 'no-photo-tour', 'type' => 'product', 'active' => true, 'name' => ['en' => 'Colosseum photo-less tour']]);
+        Blog::create(['title' => ['en' => 'Rome without cover'], 'slug' => 'rome-no-cover', 'content' => ['en' => '<p>x</p>'], 'active' => true, 'published_at' => now()->subDay()]);
         Faq::create(['activity_id' => $colosseum->id, 'question' => ['en' => 'Is it open on Sunday?'], 'answer' => ['en' => 'Yes.'], 'active' => true]);
         Activity::create(['city_id' => $rome->id, 'slug' => 'secret-draft', 'type' => 'product', 'active' => false, 'name' => ['en' => 'Colosseum draft']]);
-        Blog::create(['title' => ['en' => '3 days in Rome'], 'slug' => '3-days-in-rome', 'excerpt' => ['en' => 'A plan.'], 'content' => ['en' => '<p>x</p>'], 'active' => true, 'published_at' => now()->subDay()]);
+        Blog::create(['title' => ['en' => '3 days in Rome'], 'slug' => '3-days-in-rome', 'excerpt' => ['en' => 'A plan.'], 'content' => ['en' => '<p>x</p>'], 'active' => true, 'published_at' => now()->subDay(), 'cover_path' => 'blogs/2026/11/rome.webp']);
         Blog::create(['title' => ['en' => 'Rome draft post'], 'slug' => 'rome-draft', 'content' => ['en' => '<p>x</p>'], 'active' => false]);
     }
 
@@ -39,7 +43,7 @@ class SiteMcpTest extends TestCase
     {
         SiteServer::tool(Site\SearchActivities::class, ['query' => 'Colosseum'])->assertOk()
             ->assertSee('Colosseum Skip-the-Line Tickets')->assertSee('https://tripspoiler.com/en/activities/colosseum-tickets')
-            ->assertDontSee('secret-draft')->assertDontSee('/yonetim');
+            ->assertDontSee('secret-draft')->assertDontSee('no-photo-tour')->assertDontSee('/yonetim');
 
         SiteServer::tool(Site\SearchActivities::class, ['city' => 'rome', 'language' => 'de'])->assertOk()
             ->assertSee('Kolosseum Tickets')->assertSee('/de/activities/kolosseum-tickets');
@@ -49,7 +53,7 @@ class SiteMcpTest extends TestCase
         SiteServer::tool(Site\GetActivity::class, ['slug' => 'secret-draft'])->assertHasErrors();
 
         SiteServer::tool(Site\SearchGuides::class, ['query' => 'Rome'])->assertOk()
-            ->assertSee('3 days in Rome')->assertSee('/en/blog/3-days-in-rome')->assertDontSee('Rome draft post');
+            ->assertSee('3 days in Rome')->assertSee('/en/blog/3-days-in-rome')->assertDontSee('Rome draft post')->assertDontSee('Rome without cover');
 
         SiteServer::tool(Site\ListCities::class)->assertOk()->assertSee('Rome')->assertSee('https://tripspoiler.com/en/cities/rome');
     }
