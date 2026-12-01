@@ -15,10 +15,10 @@ class HeaderStatsTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)->get(route('blogs.index'))->assertOk()
-            ->assertSee('data-header-stats', false)->assertSee('data-roll="visitors"', false)->assertSee('data-roll="blogs"', false);
+            ->assertSee('data-header-stats', false)->assertSee('data-roll="visitors"', false)->assertSee('data-roll="active"', false)->assertSee('data-roll="blogs"', false);
 
         $this->actingAs($user)->getJson(route('header-stats'))->assertOk()
-            ->assertJsonStructure(['countries', 'cities', 'activities', 'blogs', 'visitors', 'clicks']);
+            ->assertJsonStructure(['countries', 'cities', 'activities', 'blogs', 'active', 'visitors', 'clicks']);
     }
 
     public function test_endpoint_needs_login(): void

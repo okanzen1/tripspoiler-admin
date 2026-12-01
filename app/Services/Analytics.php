@@ -196,6 +196,15 @@ class Analytics
      * @param  array{q?: ?string, from?: string, to?: string, country?: ?string, device?: ?string}  $filters
      * @return array{active: int, today: int, pages: Collection, visitors: Collection, countries: Collection}
      */
+    /** Şu an sitede: son 5 dakikada gelen tekil ziyaretçi (demo hariç; filtreden bağımsız) */
+    public static function activeNow(): int
+    {
+        $since = now(self::TIMEZONE)->subMinutes(5)->format('Y-m-d H:i:s');
+
+        return Visit::query()->where('visitor_id', 'not like', 'demo_%')->where('created_at', '>=', $since)
+            ->distinct()->count(DB::raw('COALESCE(ip_hash, visitor_id)'));
+    }
+
     public static function live(array $filters = [], int $limit = 50): array
     {
         $now = now(self::TIMEZONE);
@@ -208,7 +217,7 @@ class Analytics
             // Son ziyaret ne zaman: "şu an 0" iken sebebi görünsün (gerçekten kimse yok mu, saat mi kaymış)
             'last_at' => $lastAt ? \Carbon\Carbon::parse($lastAt, self::TIMEZONE) : null,
             'now' => $now,
-            'active' => $real()->where('created_at', '>=', $since)->distinct()->count(DB::raw('COALESCE(ip_hash, visitor_id)')),
+            'active' => self::activeNow(),
             'today' => $real()->where('created_at', '>=', $today)->distinct()->count(DB::raw('COALESCE(ip_hash, visitor_id)')),
             'pages' => $real()->where('created_at', '>=', $since)
                 ->selectRaw('path, COUNT(DISTINCT COALESCE(ip_hash, visitor_id)) as total')->groupBy('path')->orderByDesc('total')->limit(6)->get(),

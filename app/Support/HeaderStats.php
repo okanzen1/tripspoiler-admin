@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Üst çubuktaki sayılar: yayındaki içerik (ülke, şehir, aktivite, blog) ve bugünün ziyaretçi / affiliate tıklaması.
- * Sayfa açılırken (components/admin/header-*.blade.php) ve sayfa açıkken her 30 sn'de bir
- * (resources/js/header-stats.js → GET /ust-cubuk-sayilar) aynı yerden okunur.
+ * Sayfa açılırken (components/admin/header-*.blade.php) ve sayfa açıkken düzenli aralıkla
+ * (resources/js/header-stats.js → GET /ust-cubuk-sayilar, 15 sn'de bir) aynı yerden okunur.
  */
 class HeaderStats
 {
@@ -32,16 +32,16 @@ class HeaderStats
     }
 
     /**
-     * Analitik sayfasındaki "Bugün" ile aynı hesap.
+     * Şu an sitede (son 5 dk) + bugünün ziyaretçi ve tıklaması: Analitik sayfasındakiyle aynı hesap.
      *
-     * @return array{visitors: int, clicks: int}
+     * @return array{active: int, visitors: int, clicks: int}
      */
     public static function today(): array
     {
-        return Cache::remember('admin-header-today', now()->addSeconds(20), function () {
+        return Cache::remember('admin-header-today', now()->addSeconds(10), function () {
             $kpis = (new Analytics(1))->kpis();
 
-            return ['visitors' => (int) $kpis['visitors']['value'], 'clicks' => (int) $kpis['clicks']['value']];
+            return ['active' => Analytics::activeNow(), 'visitors' => (int) $kpis['visitors']['value'], 'clicks' => (int) $kpis['clicks']['value']];
         });
     }
 
