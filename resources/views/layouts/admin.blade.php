@@ -148,6 +148,10 @@
                     <span class="hidden sm:inline">{{ __('Geri') }}</span>
                 </button>
             @endunless
+            {{-- Sitenin büyüklüğü (ülke, şehir, aktivite, blog); geniş ekranda, ortadaki tarihle çakışmasın diye 2xl'den itibaren --}}
+            @auth
+                <x-admin.header-stats class="hidden 2xl:flex" />
+            @endauth
             {{-- Tarih: çubuğun ortasında --}}
             <span class="pointer-events-none absolute left-1/2 hidden -translate-x-1/2 whitespace-nowrap text-sm font-semibold text-slate-700 md:block">{{ now()->locale(app()->getLocale())->translatedFormat('j F Y, l') }}</span>
             <div class="ml-auto flex items-center gap-2.5">
