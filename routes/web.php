@@ -57,6 +57,9 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::put('/ceviri/{type}/{id}/{locale}', [TranslationController::class, 'update'])->whereNumber('id')->name('translations.update');
     Route::get('/ceviri-durum', [TranslationController::class, 'jobs'])->name('translations.jobs');
 
+    // Üst çubuktaki sayılar (yayındaki içerik + bugünün ziyaretçi/tıklama); sayfa açıkken 30 sn'de bir okunur
+    Route::get('/ust-cubuk-sayilar', fn () => response()->json(\App\Support\HeaderStats::all()))->name('header-stats');
+
     // Bildirimler (sağ üstteki zil): okundu bilgisi kişiye özel
     Route::controller(\App\Http\Controllers\NotificationController::class)->prefix('bildirimler')->name('notifications.')->group(function () {
         Route::get('/', 'index')->name('index');

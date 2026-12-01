@@ -1,15 +1,10 @@
 {{--
     Üst çubukta sitenin büyüklüğü: ülke, şehir, aktivite, blog sayısı.
     Büyük sayı = sitede görünen (ön yüzün kuralıyla: resmi olmayan ürün/blog görünmez); üzerine gelince toplam da yazar.
-    5 dakika önbellekte tutulur; her sayfa açılışında 8 sorgu atmasın.
+    Sayılar App\Support\HeaderStats'tan gelir; sayfa açıkken resources/js/header-stats.js 30 sn'de bir yeniler (silindir gibi döner).
 --}}
 @php
-    $stats = \Illuminate\Support\Facades\Cache::remember('admin-header-stats', now()->addMinutes(5), fn () => [
-        'countries' => [\App\Models\Country::active()->count(), \App\Models\Country::count()],
-        'cities' => [\App\Models\City::visible()->count(), \App\Models\City::count()],
-        'activities' => [\App\Models\Activity::visible()->count(), \App\Models\Activity::count()],
-        'blogs' => [\App\Models\Blog::active()->whereNotNull('cover_path')->where('cover_path', '!=', '')->count(), \App\Models\Blog::count()],
-    ]);
+    $stats = \App\Support\HeaderStats::live();
     $isAdmin = auth()->user()?->can('admin');
     $items = [
         ['key' => 'countries', 'label' => __('Ülke'), 'tone' => 'bg-cyan-50 text-cyan-700 ring-cyan-100', 'dot' => 'bg-cyan-500', 'url' => $isAdmin ? route('locations.index') : null,
@@ -36,7 +31,7 @@
             <span class="grid size-6 place-items-center rounded-full text-white {{ $item['dot'] }}">
                 <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item['icon'] !!}</svg>
             </span>
-            <span class="text-sm font-bold tabular-nums">{{ number_format($live, 0, ',', '.') }}</span>
+            <span class="text-sm font-bold tabular-nums" data-roll="{{ $item['key'] }}">{{ number_format($live, 0, ',', '.') }}</span>
             <span class="opacity-75">{{ $item['label'] }}</span>
         </{{ $item['url'] ? 'a' : 'span' }}>
     @endforeach

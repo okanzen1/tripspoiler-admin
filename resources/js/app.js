@@ -17,6 +17,7 @@ import './confirm-dialog';
 import './live-refresh';
 import './translation-jobs';
 import './notifications';
+import './header-stats';
 
 // Zengin metin editörü sadece gereken sayfalarda yüklensin
 if (document.querySelector('[data-rich-editor]')) {

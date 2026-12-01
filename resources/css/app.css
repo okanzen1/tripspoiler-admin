@@ -113,3 +113,36 @@ a img {
     -webkit-user-drag: none;
     user-drag: none;
 }
+
+/* Üst çubuk sayıları (resources/js/header-stats.js): her hane silindir gibi döner */
+.roll-digit {
+    display: inline-block;
+    height: 1.25em;
+    overflow: hidden;
+    vertical-align: bottom;
+    line-height: 1.25em;
+    /* üst ve alt kenarı hafifçe soldur: dönen silindir hissi */
+    mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+}
+.roll-strip {
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.9s cubic-bezier(0.22, 1.2, 0.36, 1);
+    will-change: transform;
+}
+.roll-strip > span {
+    height: 1.25em;
+    text-align: center;
+}
+.roll-pulse {
+    animation: roll-pulse 1.2s ease-out;
+}
+@keyframes roll-pulse {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); transform: scale(1); }
+    25% { transform: scale(1.06); }
+    100% { box-shadow: 0 0 0 10px transparent; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .roll-strip { transition: none; }
+    .roll-pulse { animation: none; }
+}
