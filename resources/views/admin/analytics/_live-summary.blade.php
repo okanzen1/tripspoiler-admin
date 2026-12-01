@@ -18,7 +18,7 @@
             </span>
             {{ __('Şu an sitede') }}
         </p>
-        <p class="mt-2 text-5xl font-extrabold tracking-tight tabular-nums">{{ $live['active'] }}</p>
+        <p class="mt-2 text-5xl font-extrabold tracking-tight tabular-nums" data-roll="active">{{ $live['active'] }}</p>
         <p class="mt-1 text-xs text-white/85">{{ __('son 5 dakikada · bugün :count tekil ziyaretçi', ['count' => $live['today']]) }}</p>
         <p class="mt-3 inline-flex rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium text-white/90">
             {{ __('Son ziyaret') }}:&nbsp;

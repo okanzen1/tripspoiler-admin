@@ -114,24 +114,27 @@ a img {
     user-drag: none;
 }
 
-/* Üst çubuk sayıları (resources/js/header-stats.js): her hane silindir gibi döner */
+/* Dönen sayılar (resources/js/roll.js): her hane 0–9'luk dikey şerit. Dururken rakam tam ve net görünür;
+   kenar soldurması (silindir hissi) yalnızca dönerken (.is-rolling) uygulanır. */
 .roll-digit {
     display: inline-block;
-    height: 1.25em;
+    position: relative;
+    height: 1.2em;
+    line-height: 1.2em;
     overflow: hidden;
-    vertical-align: bottom;
-    line-height: 1.25em;
-    /* üst ve alt kenarı hafifçe soldur: dönen silindir hissi */
-    mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+    vertical-align: top;
+}
+.roll-digit.is-rolling {
+    mask-image: linear-gradient(to bottom, transparent 0, #000 25%, #000 75%, transparent 100%);
 }
 .roll-strip {
-    display: flex;
-    flex-direction: column;
+    display: block;
     transition: transform 0.9s cubic-bezier(0.22, 1.2, 0.36, 1);
-    will-change: transform;
 }
 .roll-strip > span {
-    height: 1.25em;
+    display: block;
+    height: 1.2em;
+    line-height: 1.2em;
     text-align: center;
 }
 .roll-pulse {
@@ -145,4 +148,17 @@ a img {
 @media (prefers-reduced-motion: reduce) {
     .roll-strip { transition: none; }
     .roll-pulse { animation: none; }
+}
+
+/* Analitik: yeni gelen ziyaretçi satırı yukarıdan kayarak gelir ve kısa bir an yeşil parlar (resources/js/analytics-live.js) */
+.row-arrive {
+    animation: row-arrive 1.6s ease-out;
+}
+@keyframes row-arrive {
+    0% { opacity: 0; transform: translateY(-10px); background-color: rgb(209 250 229); }
+    20% { opacity: 1; transform: translateY(0); }
+    100% { background-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .row-arrive { animation: none; }
 }

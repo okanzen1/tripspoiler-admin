@@ -167,7 +167,7 @@
         </x-admin.card>
     @else
         {{-- KPI'lar: tıklanınca grafik o metriğe geçer --}}
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" role="tablist" aria-label="{{ __('Metrik') }}">
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" role="tablist" aria-label="{{ __('Metrik') }}" data-page-part="kpis">
             @foreach ($metrics as $key => $metric)
                 <button type="button" role="tab" data-metric="{{ $key }}" aria-selected="{{ $key === 'clicks' ? 'true' : 'false' }}"
                     class="group rounded-2xl border border-slate-300/60 bg-gradient-to-br to-white p-5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md aria-selected:ring-1 {{ $metric['tone'] }}">
@@ -177,7 +177,7 @@
                             <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $metric['icon'] !!}</svg>
                         </span>
                     </div>
-                    <p class="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-slate-900">{{ $metric['format']($kpis[$key]['value']) }}</p>
+                    <p class="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-slate-900" data-roll="kpi-{{ $key }}">{{ $metric['format']($kpis[$key]['value']) }}</p>
                     <div class="mt-3 flex items-center gap-2">
                         <x-admin.delta :change="$kpis[$key]['change']" />
                         @if ($kpis[$key]['change'] !== null)
@@ -231,7 +231,7 @@
                             <th class="px-6 py-3 text-right font-medium">{{ __('Tıklama oranı') }}</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-slate-100" data-page-part="top-pages">
                         @forelse ($topPages as $page)
                             <tr class="transition hover:bg-amber-50/50">
                                 <td class="max-w-md px-6 py-3.5">
@@ -242,8 +242,8 @@
                                         <a href="{{ route('analytics.heatmap', ['page' => $page->path]) }}" class="truncate font-medium text-slate-800 hover:text-rose-700 hover:underline" title="{{ __('Sıcaklık haritasını aç') }}: {{ $page->path }}">{{ $page->path }}</a>
                                     </div>
                                 </td>
-                                <td class="px-6 py-3.5 text-right tabular-nums text-slate-600">{{ $fmt($page->views) }}</td>
-                                <td class="px-6 py-3.5 text-right"><span class="rounded-full bg-amber-100 px-2.5 py-0.5 font-bold tabular-nums text-amber-800">{{ $fmt($page->clicks) }}</span></td>
+                                <td class="px-6 py-3.5 text-right tabular-nums text-slate-600" data-roll="views-{{ md5($page->path) }}">{{ $fmt($page->views) }}</td>
+                                <td class="px-6 py-3.5 text-right"><span class="rounded-full bg-amber-100 px-2.5 py-0.5 font-bold tabular-nums text-amber-800" data-roll="clicks-{{ md5($page->path) }}">{{ $fmt($page->clicks) }}</span></td>
                                 <td class="px-6 py-3.5 text-right tabular-nums text-slate-600">{{ $page->ctr === null ? '—' : '%' . number_format($page->ctr, 1, ',', '.') }}</td>
                             </tr>
                         @empty
@@ -255,7 +255,7 @@
         </x-admin.card>
 
         {{-- Dağılımlar --}}
-        <div class="mt-5 grid gap-5 md:grid-cols-2">
+        <div class="mt-5 grid gap-5 md:grid-cols-2" data-page-part="shares">
             <x-admin.share-bars :title="__('Partnerler')" :items="$partners" unit="tıklama" color="amber" icon='<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />' />
             <x-admin.share-bars :title="__('Trafik kaynakları')" :items="$sources" unit="oturum" color="violet" icon='<path d="M4 12h10M10 6l6 6-6 6M20 4v16" />' />
             <x-admin.share-bars :title="__('Cihazlar')" :items="$devices" color="emerald" icon='<rect x="2.5" y="4.5" width="19" height="12" rx="2" /><path d="M8 20h8M12 16.5V20" />' />
@@ -288,27 +288,6 @@
             form.addEventListener('submit', send);
         })();
 
-        // Canlı bölüm: sekme görünürken 10 sn'de bir, sayfanın filtreleriyle yenilenir (sayfa yenilenmez).
-        (() => {
-            const root = document.querySelector('[data-live-analytics]');
-            if (!root) return;
-            const table = root.querySelector('[data-live-part="visitors"]');
-            const refresh = async () => {
-                if (document.hidden) return;
-                try {
-                    const res = await fetch(root.dataset.url + location.search, { headers: { Accept: 'text/html' }, credentials: 'same-origin' });
-                    if (!res.ok || res.redirected) return;
-                    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-                    doc.querySelectorAll('[data-live-part]').forEach((part) => {
-                        const target = root.querySelector(`[data-live-part="${part.dataset.livePart}"]`);
-                        if (target) target.innerHTML = part.innerHTML;
-                    });
-                    root.querySelector('[data-live-shown]').textContent = table.querySelector('[data-live-count]')?.textContent ?? '0';
-                    root.querySelector('[data-live-active]').textContent = table.querySelector('[data-live-active-count]')?.textContent ?? '0';
-                } catch { /* bir sonraki turda tekrar */ }
-            };
-            setInterval(refresh, 10000);
-            document.addEventListener('visibilitychange', () => !document.hidden && refresh());
-        })();
+        // Canlı yenileme (sayfa yenilenmeden): resources/js/analytics-live.js
     </script>
 @endpush

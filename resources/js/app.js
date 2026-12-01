@@ -27,6 +27,10 @@ if (document.querySelector('[data-rich-editor]')) {
 if (document.querySelector('[data-heatmap]')) {
     import('./heatmap');
 }
+// Analitik sayfası canlı yenilenir (sayılar döner, yeni ziyaretçi kayarak gelir)
+if (document.querySelector('[data-live-analytics]')) {
+    import('./analytics-live');
+}
 // Grafik kütüphanesi sadece analitik sayfasında yüklensin
 if (document.getElementById('analytics-chart')) {
     import('./analytics-chart');

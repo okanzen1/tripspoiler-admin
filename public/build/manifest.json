@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-C0tCjAP8.css",
+    "file": "assets/app-zzu59bpL.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -9,19 +9,29 @@
     ]
   },
   "resources/js/analytics-chart.js": {
-    "file": "assets/analytics-chart-90UqT0om.js",
+    "file": "assets/analytics-chart-Dh32xkvN.js",
     "name": "analytics-chart",
     "src": "resources/js/analytics-chart.js",
     "isDynamicEntry": true
   },
+  "resources/js/analytics-live.js": {
+    "file": "assets/analytics-live-XbHDM_Gk.js",
+    "name": "analytics-live",
+    "src": "resources/js/analytics-live.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.js"
+    ]
+  },
   "resources/js/app.js": {
-    "file": "assets/app-BBwLYOAr.js",
+    "file": "assets/app-DXWdmx9q.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "dynamicImports": [
       "resources/js/rich-editor.js",
       "resources/js/heatmap.js",
+      "resources/js/analytics-live.js",
       "resources/js/analytics-chart.js"
     ]
   },
@@ -32,7 +42,7 @@
     "isDynamicEntry": true
   },
   "resources/js/rich-editor.js": {
-    "file": "assets/rich-editor-2BJ-bYjH.js",
+    "file": "assets/rich-editor-D25PC8dN.js",
     "name": "rich-editor",
     "src": "resources/js/rich-editor.js",
     "isDynamicEntry": true,

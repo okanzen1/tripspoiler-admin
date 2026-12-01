@@ -51,9 +51,9 @@ function init() {
     const source = document.getElementById('analytics-data');
     if (!canvas || !source) return;
 
-    const { daily, labels } = JSON.parse(source.textContent);
+    let { daily, labels } = JSON.parse(source.textContent);
     const title = document.querySelector('[data-chart-title]');
-    const tabs = [...document.querySelectorAll('[data-metric]')];
+    const tabs = () => [...document.querySelectorAll('[data-metric]')];
     let metric = 'clicks';
 
     const gradient = (ctx) => {
@@ -130,10 +130,22 @@ function init() {
         chart.data.datasets[0].pointHoverBackgroundColor = COLORS[key];
         chart.update();
         title.textContent = labels[key];
-        tabs.forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.metric === key)));
+        tabs().forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.metric === key)));
     };
 
-    tabs.forEach((tab) => tab.addEventListener('click', () => select(tab.dataset.metric)));
+    // Kartlar canlı yenilemede (analytics/index) yeniden çizilir: tıklama belgeden dinlenir
+    document.addEventListener('click', (e) => {
+        const tab = e.target.closest('[data-metric]');
+        if (tab) select(tab.dataset.metric);
+    });
+
+    // Canlı yenileme yeni günlük veriyi gönderir: çizgi yumuşakça yeni değerlere kayar, seçili metrik korunur
+    document.addEventListener('analytics:data', (e) => {
+        ({ daily, labels } = e.detail);
+        chart.data.labels = daily.labels;
+        chart.options.animation = { duration: 900, easing: 'easeOutQuart' };
+        select(metric);
+    });
 }
 
 init();
