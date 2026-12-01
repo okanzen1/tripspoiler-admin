@@ -156,6 +156,8 @@
             <span class="pointer-events-none absolute left-1/2 hidden -translate-x-1/2 whitespace-nowrap text-sm font-semibold text-slate-700 md:block">{{ now()->locale(app()->getLocale())->translatedFormat('j F Y, l') }}</span>
             <div class="ml-auto flex items-center gap-2.5">
                 @auth
+                    {{-- Bugünün ziyaretçi ve affiliate tıklama sayısı (sağda; solda yayındaki içerik sayıları var) --}}
+                    <x-admin.header-today class="me-2 hidden 2xl:flex" />
                     <x-admin.notification-bell />
                 @endauth
                 <x-admin.locale-switch />
