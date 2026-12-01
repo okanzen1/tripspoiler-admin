@@ -19,7 +19,7 @@
 @endphp
 
 <div {{ $attributes->merge(['class' => 'items-center gap-1.5']) }}>
-    <span class="me-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+    <span class="me-0.5 inline-flex items-center gap-1.5 text-xs font-semibold leading-none text-emerald-700">
         <span class="relative flex size-2"><span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60"></span><span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span></span>
         {{ __('Yayında') }}
     </span>
@@ -31,8 +31,8 @@
             <span class="grid size-6 place-items-center rounded-full text-white {{ $item['dot'] }}">
                 <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item['icon'] !!}</svg>
             </span>
-            <span class="text-sm font-bold tabular-nums" data-roll="{{ $item['key'] }}">{{ number_format($live, 0, ',', '.') }}</span>
-            <span class="opacity-75">{{ $item['label'] }}</span>
+            <span class="text-sm font-bold leading-none tabular-nums" data-roll="{{ $item['key'] }}">{{ number_format($live, 0, ',', '.') }}</span>
+            <span class="leading-none opacity-75">{{ $item['label'] }}</span>
         </{{ $item['url'] ? 'a' : 'span' }}>
     @endforeach
 </div>

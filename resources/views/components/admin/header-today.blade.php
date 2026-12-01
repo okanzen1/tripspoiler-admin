@@ -15,7 +15,7 @@
 @endphp
 
 <a href="{{ route('analytics.index') }}" title="{{ __('Bugünün sayıları — Analitik') }}" {{ $attributes->merge(['class' => 'items-center gap-1.5']) }}>
-    <span class="me-0.5 text-xs font-semibold text-slate-500">{{ __('Bugün') }}</span>
+    <span class="me-0.5 text-xs font-semibold leading-none text-slate-500">{{ __('Bugün') }}</span>
     @foreach ($items as $item)
         <span class="inline-flex items-center gap-1.5 rounded-full py-1 pl-1 pr-3 text-xs font-medium ring-1 {{ $item['tone'] }}">
             <span class="relative grid size-6 place-items-center rounded-full text-white {{ $item['dot'] }}">
@@ -25,8 +25,8 @@
                 @endif
                 <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item['icon'] !!}</svg>
             </span>
-            <span class="text-sm font-bold tabular-nums" data-roll="{{ $item['key'] }}">{{ number_format($item['value'], 0, ',', '.') }}</span>
-            <span class="opacity-75">{{ $item['label'] }}</span>
+            <span class="text-sm font-bold leading-none tabular-nums" data-roll="{{ $item['key'] }}">{{ number_format($item['value'], 0, ',', '.') }}</span>
+            <span class="leading-none opacity-75">{{ $item['label'] }}</span>
         </span>
     @endforeach
 </a>
