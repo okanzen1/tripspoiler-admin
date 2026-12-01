@@ -114,17 +114,13 @@ a img {
     user-drag: none;
 }
 
-/* Dönen sayılar (resources/js/roll.js): her hane 0–9'luk dikey şerit. Dururken rakam tam ve net görünür;
-   kenar soldurması (silindir hissi) yalnızca dönerken (.is-rolling) uygulanır. */
+/* Dönen sayılar (resources/js/roll.js): dururken sayı düz yazıdır; yalnızca dönerken her hane bir şerit olur.
+   Şerit, metnin kendi satır yüksekliğini kullanır (1lh) ki dönüş biterken düz yazıyla aynı hizada dursun. */
 .roll-digit {
     display: inline-block;
-    position: relative;
-    height: 1.2em;
-    line-height: 1.2em;
+    height: 1lh;
     overflow: hidden;
-    vertical-align: top;
-}
-.roll-digit.is-rolling {
+    vertical-align: bottom;
     mask-image: linear-gradient(to bottom, transparent 0, #000 25%, #000 75%, transparent 100%);
 }
 .roll-strip {
@@ -133,8 +129,7 @@ a img {
 }
 .roll-strip > span {
     display: block;
-    height: 1.2em;
-    line-height: 1.2em;
+    height: 1lh;
     text-align: center;
 }
 .roll-pulse {

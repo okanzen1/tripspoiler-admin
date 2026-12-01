@@ -1,7 +1,7 @@
 // Üst çubuktaki sayılar (components/admin/header-stats + header-today): sayfa yenilenmeden 15 sn'de bir güncellenir.
 // Değişen rakam silindir gibi döner (resources/js/roll.js), kutu kısa bir an parlar.
 // Sekme arka plandayken sorgulamaz; sekmeye dönünce hemen yeniler.
-import { pulse, roll } from './roll';
+import { initRolls, pulse, roll } from './roll';
 
 const header = document.querySelector('[data-header-stats]');
 const fields = header ? [...header.querySelectorAll('[data-roll]')] : [];
@@ -23,7 +23,7 @@ async function refresh() {
 }
 
 if (header && fields.length) {
-    fields.forEach((el) => roll(el, el.textContent, false));
+    initRolls(header);
     setInterval(refresh, 15_000);
     document.addEventListener('visibilitychange', () => !document.hidden && refresh());
 }
