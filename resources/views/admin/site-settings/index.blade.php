@@ -81,6 +81,12 @@
             '',
             $weatherPages->isNotEmpty() ? __('✓ :pages', ['pages' => $weatherPages->implode(', ')]) : __('Hiçbir sayfada açık değil'), $weatherPages->isNotEmpty(),
             'bg-sky-500', '<path d="M7 18a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19 11a3.5 3.5 0 0 1-.5 7z" />'];
+        // Yılbaşı süsü: ara sıra ekranın üstünden Noel Baba kızağı geçer (site: partials/xmas). Yalnızca 1 Aralık – 6 Ocak.
+        $xmasSeason = now()->month === 12 || (now()->month === 1 && now()->day <= 6);
+        $rows['xmas'] = ['xmas', route('site-settings.index'), 'Yılbaşı süsü', 'Ara sıra (dakikada bir kadar) ekranın üstünden geyikli kızağıyla Noel Baba uçup geçer. Düğmelerin önünü kapatmaz; 1 Aralık – 6 Ocak arası çalışır, sonra kendiliğinden durur.',
+            '',
+            $xmasSeason ? __('✓ Yılbaşı dönemi (6 Ocak\'a kadar)') : __('Dönem dışı: 1 Aralık\'ta kendiliğinden başlar'), $xmasSeason,
+            'bg-red-500', '<path d="M12 3 7 10h3l-4 6h4v5h4v-5h4l-4-6h3z" />'];
     @endphp
 
     <x-admin.card class="overflow-hidden">
@@ -165,6 +171,11 @@
                                     <span class="absolute inset-x-0 top-6 flex h-4 items-center gap-2 overflow-hidden whitespace-nowrap border-b border-slate-200 bg-slate-50 px-2 text-[7px] font-semibold text-slate-700">
                                         <span>1 € = 38,5 ₺</span><span>1 $ = 34,1 ₺</span><span>1 £ = 44,9 ₺</span>
                                     </span>
+                                    @break
+                                @case('xmas')
+                                    <span class="absolute inset-0 bg-gradient-to-b from-sky-900 to-indigo-950"></span>
+                                    <span class="absolute left-3 top-2.5 text-lg" style="transform: rotate(-8deg)">🛷🦌🦌</span>
+                                    <span class="absolute bottom-1.5 right-2 text-[10px] text-white/80">✦ ✧ ✦</span>
                                     @break
                                 @default
                                     @php $sectionModel = \App\Models\SectionText::for($section); @endphp

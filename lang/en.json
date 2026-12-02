@@ -1204,5 +1204,9 @@
     "Ürün düğmelerinde kullan": "Use on product buttons",
     "Ürün düğmelerinde kullan (isteğe bağlı)": "Use on product buttons (optional)",
     "Seçersen kampanya süresince seçili partnerin bu türdeki ürünlerinde \"Bilet al\" bağlantısı bu kodla gider ve düğme yeşil, \"-%X\" yazılı olur. Kampanya bitince kendiliğinden eski haline döner.": "If selected, during the campaign the booking link of the chosen partner's products of these types uses this code and the button turns green with \"-X%\". It reverts automatically when the campaign ends.",
-    "İndirim yüzdesi": "Discount percent"
+    "İndirim yüzdesi": "Discount percent",
+    "Yılbaşı süsü": "Holiday decoration",
+    "Ara sıra (dakikada bir kadar) ekranın üstünden geyikli kızağıyla Noel Baba uçup geçer. Düğmelerin önünü kapatmaz; 1 Aralık – 6 Ocak arası çalışır, sonra kendiliğinden durur.": "Now and then (about once a minute) Santa flies across the top of the screen in his reindeer sleigh. It never covers buttons; runs 1 December – 6 January, then stops by itself.",
+    "✓ Yılbaşı dönemi (6 Ocak'a kadar)": "✓ Holiday season (until 6 January)",
+    "Dönem dışı: 1 Aralık'ta kendiliğinden başlar": "Off season: starts by itself on 1 December"
 }
