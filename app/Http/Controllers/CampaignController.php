@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
  */
 class CampaignController extends Controller
 {
-    private const FIELDS = ['partner_id', 'code', 'url', 'starts_at', 'ends_at', 'active'];
+    private const FIELDS = ['partner_id', 'code', 'activity_types', 'discount_percent', 'url', 'starts_at', 'ends_at', 'active'];
 
     private const TRANSLATED = ['title', 'description', 'badge', 'note'];
 

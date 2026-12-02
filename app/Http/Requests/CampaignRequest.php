@@ -21,6 +21,8 @@ class CampaignRequest extends FormRequest
             'ends_at' => $this->input('ends_at') ?: null,
             'partner_id' => $this->input('partner_id') ?: null,
             'active' => $this->boolean('active'),
+            'activity_types' => array_values(array_filter((array) $this->input('activity_types', []))) ?: null,
+            'discount_percent' => $this->input('discount_percent') ?: null,
         ]);
     }
 
@@ -37,6 +39,9 @@ class CampaignRequest extends FormRequest
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
             'active' => ['boolean'],
+            'activity_types' => ['nullable', 'array'],
+            'activity_types.*' => ['in:' . implode(',', array_keys(\App\Models\PartnerLink::TYPES))],
+            'discount_percent' => ['nullable', 'integer', 'min:1', 'max:90'],
         ];
     }
 

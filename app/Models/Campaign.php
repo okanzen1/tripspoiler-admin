@@ -14,7 +14,7 @@ class Campaign extends Model
 {
     use HasTranslations;
 
-    protected $fillable = ['partner_id', 'code', 'url', 'starts_at', 'ends_at', 'active', 'sort_order'];
+    protected $fillable = ['partner_id', 'code', 'activity_types', 'discount_percent', 'url', 'starts_at', 'ends_at', 'active', 'sort_order'];
 
     /** Çok dilli alanlar; panel İngilizce (en) düzenler, diğer diller Çeviriler'den */
     public array $translatable = ['title', 'description', 'badge', 'note'];
@@ -26,7 +26,7 @@ class Campaign extends Model
 
     protected function casts(): array
     {
-        return ['active' => 'boolean', 'starts_at' => 'date', 'ends_at' => 'date'];
+        return ['active' => 'boolean', 'starts_at' => 'date', 'ends_at' => 'date', 'activity_types' => 'array', 'discount_percent' => 'integer'];
     }
 
     public function partner(): BelongsTo

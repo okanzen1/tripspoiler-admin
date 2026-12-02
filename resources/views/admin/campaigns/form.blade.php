@@ -3,7 +3,7 @@
 @php
     $editing = $campaign->exists;
     $steps = ['Kampanya', 'Kod ve bağlantı', 'Tarih ve yayın'];
-    $stepFields = [['title', 'description', 'badge', 'note', 'partner_id'], ['code', 'url'], ['starts_at', 'ends_at', 'active']];
+    $stepFields = [['title', 'description', 'badge', 'note', 'partner_id'], ['code', 'url', 'activity_types', 'discount_percent'], ['starts_at', 'ends_at', 'active']];
     if (!$editing) {
         $steps[] = 'Onay';
     }
@@ -83,6 +83,26 @@
             <x-admin.input name="code" :label="__('İndirim kodu')" :value="$campaign->code" maxlength="60" placeholder="TRIPSPOILER10" autocomplete="off" class="font-mono uppercase tracking-wider" />
             <x-admin.input name="url" :label="__('Bağlantı')" :value="$campaign->url" maxlength="1000" placeholder="https://www.megapass.com/…" autocomplete="off"
                 :hint="__('Partnerin affiliate bağlantısı ya da site içi adres (/activities/…). Tıklamalar Analitik\'te partnere sayılır.')" />
+
+            {{-- Ürün düğmeleri: seçilen partnerin bu türdeki ürünlerinde "Bilet al" linki bu kodla gider, düğmede "-%X" yazar --}}
+            <fieldset class="rounded-2xl bg-emerald-50/60 p-4 ring-1 ring-emerald-100">
+                <legend class="sr-only">{{ __('Ürün düğmelerinde kullan') }}</legend>
+                <p class="text-sm font-semibold text-slate-800">{{ __('Ürün düğmelerinde kullan (isteğe bağlı)') }}</p>
+                <p class="mt-1 text-xs text-slate-500">{{ __('Seçersen kampanya süresince seçili partnerin bu türdeki ürünlerinde "Bilet al" bağlantısı bu kodla gider ve düğme yeşil, "-%X" yazılı olur. Kampanya bitince kendiliğinden eski haline döner.') }}</p>
+                @php $types = (array) old('activity_types', $campaign->activity_types ?? []); @endphp
+                <div class="mt-3 flex flex-wrap gap-2">
+                    @foreach (\App\Models\PartnerLink::TYPES as $value => $label)
+                        <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 has-[:checked]:ring-2 has-[:checked]:ring-emerald-500">
+                            <input type="checkbox" name="activity_types[]" value="{{ $value }}" class="rounded border-slate-300 text-emerald-600" @checked(in_array($value, $types, true))>
+                            {{ __($label) }}
+                        </label>
+                    @endforeach
+                </div>
+                <div class="mt-3 max-w-[12rem]">
+                    <x-admin.input type="number" name="discount_percent" :label="__('İndirim yüzdesi')" :value="$campaign->discount_percent" min="1" max="90" placeholder="5" />
+                </div>
+                @error('activity_types.*') <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p> @enderror
+            </fieldset>
         </section>
 
         <section data-step hidden class="space-y-5">
