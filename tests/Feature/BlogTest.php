@@ -42,6 +42,18 @@ class BlogTest extends TestCase
         $this->assertSame(['C', 'B', 'A'], \App\Models\Blog::orderBy('sort_order')->get()->pluck('title')->all());
     }
 
+    public function test_publish_all_drafts_with_or_without_cover(): void
+    {
+        $make = fn ($t, $active, $cover) => Blog::create(['slug' => \Illuminate\Support\Str::slug($t), 'title' => ['en' => $t], 'active' => $active, 'cover_path' => $cover]);
+        $make('With cover', false, 'blog/a.jpg'); $make('No cover', false, null); $make('Live', true, 'blog/b.jpg');
+
+        $this->actingAs($this->editor)->get(route('blogs.index'))->assertOk()->assertSee('Tümünü yayına aç');
+        $this->actingAs($this->editor)->patch(route('blogs.publish-all'))->assertRedirect();
+        $this->assertSame(0, Blog::where('active', false)->count());
+        $this->assertNotNull(Blog::where('slug', 'no-cover')->value('published_at'));
+        $this->actingAs($this->editor)->get(route('blogs.index'))->assertDontSee('Tümünü yayına aç');
+    }
+
     public function test_editor_can_create_blog_with_cover_tags_and_activities(): void
     {
         $this->actingAs($this->editor)->post(route('blogs.store'), [

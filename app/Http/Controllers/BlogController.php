@@ -246,6 +246,15 @@ class BlogController extends Controller
         return response()->json(['message' => __('Sıra kaydedildi. Blog sayfasında hemen görünür.')]);
     }
 
+    /** Taslaktaki bütün yazıları tek seferde yayına alır (kapaklı kapaksız; kapaksız olan sitede resim eklenince görünür) */
+    public function publishAll()
+    {
+        $drafts = Blog::where('active', false)->get();
+        $drafts->each(fn (Blog $blog) => $blog->update(['active' => true, 'published_at' => $blog->published_at ?? now()]));
+
+        return back()->with('success', __(':n yazı yayına alındı.', ['n' => $drafts->count()]));
+    }
+
     public function toggle(Request $request, Blog $blog)
     {
         $blog->update(['active' => !$blog->active]);

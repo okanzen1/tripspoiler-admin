@@ -10,6 +10,15 @@
             <svg class="size-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7Z"/></svg>
             {{ __('Öne çıkan yazılar') }}
         </a>
+        @if ($totalCount > $activeCount)
+            <form method="POST" action="{{ route('blogs.publish-all') }}" data-confirm="{{ __('Taslaktaki :n yazının hepsi yayına alınsın mı? Kapaksız olanlar resim eklenince sitede görünür.', ['n' => $totalCount - $activeCount]) }}">
+                @csrf @method('PATCH')
+                <button type="submit" class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-50">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                    {{ __('Tümünü yayına aç') }} <span class="rounded-full bg-emerald-50 px-1.5 text-xs tabular-nums">{{ $totalCount - $activeCount }}</span>
+                </button>
+            </form>
+        @endif
         <a href="{{ route('blogs.order') }}"
             class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-white">
             <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
