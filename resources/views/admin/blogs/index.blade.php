@@ -33,7 +33,7 @@
     @php
         $missingCovers = \App\Support\MissingImages::blogs();
     @endphp
-    <x-admin.badge-note :count="$missingCovers" :text="__('Menüdeki kırmızı sayı: :n yazının kapak resmi yok. Kapaksız yazı sitede resimsiz görünür.', ['n' => $missingCovers])"
+    <x-admin.badge-note :count="$missingCovers" :text="__('Menüdeki kırmızı sayı: :n yazının kapak resmi yok. Kapaksız yazı yayında olsa bile sitede görünmez; resim eklenince kendiliğinden yayına girer.', ['n' => $missingCovers])"
         :href="route('blogs.index', ['cover' => 'no'])" :link="__('Kapaksızları göster')" />
     <x-admin.card class="overflow-hidden">
         <x-admin.filter-bar :search="$search" placeholder="Başlık ya da URL ara…"
