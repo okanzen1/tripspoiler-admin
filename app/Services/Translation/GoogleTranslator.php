@@ -24,6 +24,9 @@ class GoogleTranslator
     /** İstekler arası bekleme (mikrosaniye) */
     private const PAUSE = 300_000;
 
+    /** Çeviride marka adının yerine konan işaret (11 dilde denendi, Google dokunmuyor) */
+    private const BRAND_TOKEN = 'TS_BRAND_1';
+
     /** Sitedeki dil kodu → Google dil kodu */
     private const TARGETS = ['zh' => 'zh-CN'];
 
@@ -264,6 +267,9 @@ class GoogleTranslator
         }
         $this->first = false;
 
+        // Marka adı çevrilmesin ("TripSpoiler" → "Gezi Spoyleri", "旅行剧透"…): Google'ın dokunmadığı bir işaretle korunur
+        $text = preg_replace('/trip\s?spoiler/i', self::BRAND_TOKEN, $text);
+
         $client = $this->client ??= (new GoogleTranslate())->setSource('en')->setOptions(['timeout' => 30]);
         $client->setTarget(self::TARGETS[$locale] ?? $locale);
 
@@ -272,7 +278,7 @@ class GoogleTranslator
             sleep($wait);
             $this->heartbeat && ($this->heartbeat)();
             try {
-                return (string) $client->translate($text);
+                return str_ireplace(self::BRAND_TOKEN, 'TripSpoiler', (string) $client->translate($text));
             } catch (Throwable $e) {
                 $last = $e;
             }
