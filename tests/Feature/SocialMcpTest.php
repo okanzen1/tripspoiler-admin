@@ -67,7 +67,10 @@ class SocialMcpTest extends TestCase
 
     public function test_endpoint_requires_login(): void
     {
-        $this->postJson('/mcp/social', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->assertUnauthorized();
+        $this->postJson('/mcp/social', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->assertUnauthorized()->assertHeader('WWW-Authenticate');
+        // Accept başlığı JSON olmasa da giriş sayfasına yönlenmez
+        $this->post('/mcp/social', [], ['Accept' => 'text/event-stream', 'Authorization' => 'Bearer bad'])->assertUnauthorized()->assertHeader('WWW-Authenticate');
+        $this->post('/mcp/social', [], ['Accept' => '*/*'])->assertUnauthorized();
     }
 
     public function test_editors_cannot_use_it(): void

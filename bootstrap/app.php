@@ -19,6 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: [App\Http\Middleware\MarkStaffDevice::COOKIE]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // MCP bağlantıları (Claude, ChatGPT) hangi Accept başlığını gönderirse göndersin giriş sayfasına yönlenmez:
+        // geçersiz / süresi dolmuş token → JSON 401 + WWW-Authenticate (istemci OAuth'u yeniler)
+        $exceptions->shouldRenderJsonWhen(fn (Illuminate\Http\Request $request) => $request->is('mcp', 'mcp/*', 'oauth/register') || $request->expectsJson());
+
         // Gönderilen veri php.ini post_max_size'ı aşınca PHP tüm formu atar: _method (PUT) kaybolur ve 405 olur,
         // ya da Laravel 413 verir. İkisinde de anlaşılır bir mesajla geri dön.
         $exceptions->render(function (Throwable $e, Illuminate\Http\Request $request) {
