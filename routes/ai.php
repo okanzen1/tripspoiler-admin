@@ -9,6 +9,11 @@ use Laravel\Mcp\Facades\Mcp;
 Mcp::oauthRoutes();
 Mcp::web('/mcp', TripSpoilerServer::class)->middleware(['auth:api', 'role:admin', 'throttle:120,1']);
 
+// SOSYAL MEDYA bağlantısı (ChatGPT › Ayarlar › Uygulamalar ve Bağlayıcılar › geliştirici modu → bu adres, OAuth):
+// yazıları okur, 1080x1350 paylaşım görseli hazırlar / dış görsel yükler, Metricool paylaşımlarını kaydeder.
+// Yalnızca admin; kullanıcı başına dakikada 60 istek (görsel araçları ayrıca dakikada 10). Günlük: storage/logs/social-*.log
+Mcp::web('/mcp/social', \App\Mcp\Servers\SocialServer::class)->middleware(['auth:api', 'role:admin', 'throttle:60,1']);
+
 // HERKESE AÇIK site bağlantısı: yapay zekâ asistanları sitede yayında olanı arar (sadece okur, giriş yok).
 // Tanıtım kartı ön yüzde: https://tripspoiler.com/.well-known/mcp/server-card.json
 Mcp::web('/mcp/site', \App\Mcp\Site\SiteServer::class)->middleware(['throttle:60,1']);

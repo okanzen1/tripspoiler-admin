@@ -73,6 +73,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Sosyal medya MCP bağlantısı (ChatGPT, /mcp/social): her araç çağrısı ve hata
+        'social' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/social.log'),
+            'level' => 'info',
+            'days' => 60,
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

@@ -57,6 +57,12 @@ class Blog extends Model
         return $this->hasMany(PinterestPin::class)->latest('id');
     }
 
+    /** Sosyal medya paylaşımları (ChatGPT / Metricool, App\Mcp\Social) */
+    public function socialPosts(): HasMany
+    {
+        return $this->hasMany(SocialPost::class);
+    }
+
     /** Sitedeki İngilizce adresi (Pinterest pininin bağlantısı) */
     public function siteUrl(): string
     {
