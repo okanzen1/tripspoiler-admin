@@ -21,6 +21,10 @@
     <x-admin.page-header :title="__('Social Media')" :breadcrumb="['Yönetim' => route('management.index')]"
         :description="__('ChatGPT bağlantısıyla Metricool\'a gönderilen Instagram ve TikTok paylaşımları. Görseller kayıttaki adreslerinden gösterilir, kopyalanmaz ve silinmez. Durumlar kendiliğinden değişmez: Metricool\'a bakıp “Durumu değiştir” ile elle güncelle.')">
         <x-slot:icon><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.5h.01" /></x-slot:icon>
+        <a href="{{ request()->fullUrl() }}" class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-900 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50">
+            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
+            {{ __('Yenile') }}
+        </a>
     </x-admin.page-header>
 @endsection
 
@@ -117,21 +121,53 @@
     @if ($view === 'calendar')
         @include('admin.social-media._calendar')
     @else
-        {{-- LİSTE: yazı başına bir kart, içinde Instagram ve TikTok kayıtları --}}
+        {{-- LİSTE: yazı başına bir satır (Instagram + TikTok birlikte); "Detay" ile tüm bilgiler açılır --}}
         <p class="mb-3 mt-6 text-sm text-slate-500">
             {{ __(':posts paylaşım · :articles yazı', ['posts' => $resultCount, 'articles' => $groups->total()]) }}
         </p>
 
+        @if ($groups->isNotEmpty())
+        <x-admin.card class="divide-y divide-slate-100 overflow-hidden">
+        @endif
         @forelse ($groups as $group)
             @php
                 $blog = $group['blog'];
                 $title = $blog?->getTranslation('title', 'en', false) ?: __('Silinmiş yazı');
                 $captions = $group['posts']->pluck('caption')->filter()->unique();
                 $sharedCaption = $captions->count() === 1 ? $group['posts']->first(fn ($p) => filled($p->caption)) : null;
+                $open = session('social_open') === $group['key'] || ($errors->any() && $group['posts']->contains('id', (int) old('post_id')));
             @endphp
-            <x-admin.card class="mb-4 overflow-hidden">
-                <div class="flex flex-col gap-5 p-4 sm:flex-row sm:p-5">
-                    {{-- görsel(ler) --}}
+            <details class="group/row" id="{{ $group['key'] }}" @if ($open) open @endif>
+                <summary class="flex cursor-pointer list-none items-center gap-3 px-4 py-3 transition hover:bg-slate-50/80 sm:gap-4 sm:px-5 [&::-webkit-details-marker]:hidden">
+                    <div class="w-11 shrink-0 sm:w-12">
+                        @include('admin.social-media._image', ['url' => $group['images'][0] ?? null, 'alt' => $title, 'small' => true])
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="truncate text-sm font-semibold text-slate-900">{{ $title }}</p>
+                        <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                            @foreach ($group['posts'] as $post)
+                                @php
+                                    $state = $post->needsStatusCheck() ? 'overdue' : $post->status;
+                                    $tone = ['scheduled' => 'bg-sky-50 text-sky-700 ring-sky-200', 'overdue' => 'bg-amber-50 text-amber-800 ring-amber-200', 'published' => 'bg-emerald-50 text-emerald-700 ring-emerald-200', 'failed' => 'bg-rose-50 text-rose-700 ring-rose-200', 'cancelled' => 'bg-slate-100 text-slate-500 ring-slate-200'][$state] ?? 'bg-slate-100 text-slate-600 ring-slate-200';
+                                    $label = $statusOptions[$state] ?? $post->status;
+                                @endphp
+                                <span title="{{ ucfirst($post->platform) }} · {{ $label }}" class="inline-flex items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 text-[11px] font-semibold ring-1 {{ $tone }}">
+                                    @include('admin.social-media._platform', ['platform' => $post->platform, 'compact' => true])
+                                    <span class="hidden sm:inline">{{ $label }}</span>
+                                    <span class="tabular-nums font-medium opacity-80">{{ $post->shared_at?->copy()->setTimezone(config('app.timezone'))->format('d.m H:i') }}</span>
+                                </span>
+                            @endforeach
+                        </div>
+                    </div>
+                    <span class="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-700 ring-1 ring-slate-200 transition group-open/row:bg-brand-900 group-open/row:text-white group-open/row:ring-brand-900">
+                        <span class="group-open/row:hidden">{{ __('Detay') }}</span>
+                        <span class="hidden group-open/row:inline">{{ __('Kapat') }}</span>
+                        <svg class="size-3.5 transition group-open/row:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                    </span>
+                </summary>
+
+                {{-- DETAY --}}
+                <div class="flex flex-col gap-5 border-t border-slate-100 bg-slate-50/40 p-4 sm:flex-row sm:p-5">
                     <div class="w-full max-w-56 shrink-0 sm:w-44 sm:max-w-none lg:w-52">
                         @include('admin.social-media._image', ['url' => $group['images'][0] ?? null, 'alt' => $title])
                         @if (count($group['images']) > 1)
@@ -144,28 +180,19 @@
                     </div>
 
                     <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div class="min-w-0">
-                                <h2 class="text-base font-semibold leading-snug text-slate-900">{{ $title }}</h2>
-                                @if ($blog)
-                                    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                                        <a href="{{ $blog->siteUrl() }}" target="_blank" rel="noopener" class="inline-flex max-w-full items-center gap-1 truncate font-medium text-brand-700 hover:underline">
-                                            <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
-                                            <span class="truncate">{{ \Illuminate\Support\Str::after($blog->siteUrl(), '://') }}</span>
-                                        </a>
-                                        <a href="{{ route('blogs.edit', $blog) }}" class="text-slate-500 hover:text-brand-900 hover:underline">{{ __('Panelde aç') }}</a>
-                                    </div>
-                                @endif
+                        <h2 class="text-base font-semibold leading-snug text-slate-900">{{ $title }}</h2>
+                        @if ($blog)
+                            <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                                <a href="{{ $blog->siteUrl() }}" target="_blank" rel="noopener" class="inline-flex max-w-full items-center gap-1 truncate font-medium text-brand-700 hover:underline">
+                                    <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
+                                    <span class="truncate">{{ \Illuminate\Support\Str::after($blog->siteUrl(), '://') }}</span>
+                                </a>
+                                <a href="{{ route('blogs.edit', $blog) }}" class="text-slate-500 hover:text-brand-900 hover:underline">{{ __('Panelde aç') }}</a>
                             </div>
-                            <div class="flex gap-1">
-                                @foreach ($group['posts']->pluck('platform')->unique() as $platform)
-                                    @include('admin.social-media._platform', ['platform' => $platform, 'compact' => true])
-                                @endforeach
-                            </div>
-                        </div>
+                        @endif
 
                         {{-- platform kayıtları --}}
-                        <div class="mt-4 divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+                        <div class="mt-4 divide-y divide-slate-100 rounded-xl bg-white ring-1 ring-slate-200">
                             @foreach ($group['posts'] as $post)
                                 <div class="p-3.5">
                                     <div class="flex flex-wrap items-center gap-2">
@@ -216,13 +243,16 @@
                         @endif
                     </div>
                 </div>
-            </x-admin.card>
+            </details>
         @empty
             <x-admin.card class="px-6 py-14 text-center">
                 <p class="text-sm font-semibold text-slate-700">{{ $dirty ? __('Bu filtrelere uyan paylaşım yok.') : __('Henüz paylaşım kaydı yok.') }}</p>
                 <p class="mt-1 text-xs text-slate-500">{{ __('ChatGPT bağlantısı Metricool\'a gönderdiği her paylaşımı buraya kaydeder.') }}</p>
             </x-admin.card>
         @endforelse
+        @if ($groups->isNotEmpty())
+        </x-admin.card>
+        @endif
 
         @if ($groups->hasPages())
             <div class="mt-4">{{ $groups->links() }}</div>

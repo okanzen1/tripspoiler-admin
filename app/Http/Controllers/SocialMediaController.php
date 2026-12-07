@@ -84,7 +84,8 @@ class SocialMediaController extends Controller
         $post->error = $data['status'] === 'failed' ? ($data['error'] ?? null) : null;
         $post->save();
 
-        return back()->with('success', __('Paylaşım durumu güncellendi.'));
+        // güncellenen yazının satırı açık gelsin
+        return back()->with('success', __('Paylaşım durumu güncellendi.'))->with('social_open', $post->blog_id ? 'blog-' . $post->blog_id : 'post-' . $post->id);
     }
 
     /** Sayılar (filtreden bağımsız) */

@@ -71,8 +71,9 @@ class SocialMediaPanelTest extends TestCase
         $response->assertSee(['4 paylaşım · 2 yazı', 'mc-ig-1', 'mc-tt-1', 'mc-tt-2', 'TikTok account disconnected', 'https://www.instagram.com/p/ABC123/', 'Gönderiyi aç']);
         $response->assertSee($this->rome->siteUrl());
 
-        // görsel kayıttaki adresinden, tembel yüklenir; aynı görsel tekrar gösterilmez; hata göstergesi hazır
-        $this->assertSame(1, substr_count($html, 'src="https://admin.example/storage/media/social/2026/12/rome.jpg"'));
+        // görsel kayıttaki adresinden, tembel yüklenir: satırda küçük + detayda büyük (aynı adres; iki platform için tekrar edilmez); hata göstergesi hazır
+        $this->assertSame(2, substr_count($html, 'src="https://admin.example/storage/media/social/2026/12/rome.jpg"'));
+        $response->assertSee(['Detay', 'Yenile', '<details class="group/row" id="blog-' . $this->rome->id . '"'], false);
         $response->assertSee(['loading="lazy"', 'data-social-error', 'data-social-lightbox', 'aspect-[4/5]', 'https://broken.example/missing.jpg'], false);
 
         // açıklama ve hashtag'ler; iki platformda aynı açıklama bir kez
@@ -173,7 +174,7 @@ class SocialMediaPanelTest extends TestCase
 
         // yayınlandı: zaman boşsa planlanan zaman alınır, link kaydedilir; görsel ve plan değişmez
         $this->from(route('social-media.index'))->patch(route('social-media.update', $post), ['status' => 'published', 'post_url' => 'https://www.tiktok.com/@tripspoiler/video/9'])
-            ->assertRedirect(route('social-media.index'))->assertSessionHas('success');
+            ->assertRedirect(route('social-media.index'))->assertSessionHas('success')->assertSessionHas('social_open', 'blog-' . $this->rome->id);
         $post->refresh();
         $this->assertSame('published', $post->status);
         $this->assertTrue($post->published_at->equalTo($planned));
