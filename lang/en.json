@@ -1213,7 +1213,6 @@
     "ChatGPT ile Metricool'a gönderilen Instagram ve TikTok paylaşımları: görseller, açıklamalar, takvim.": "Instagram and TikTok posts sent to Metricool via ChatGPT: images, captions, calendar.",
     ":published yayında · :scheduled planlandı": ":published live · :scheduled scheduled",
     "Henüz kayıt yok": "No records yet",
-    "ChatGPT bağlantısıyla Metricool'a gönderilen Instagram ve TikTok paylaşımları. Görseller kayıttaki adreslerinden gösterilir; bu sayfa hiçbir şeyi değiştirmez ya da silmez.": "Instagram and TikTok posts sent to Metricool through the ChatGPT connection. Images are shown from their stored URLs; this page never changes or deletes anything.",
     "Toplam paylaşım": "Total posts",
     "Yayınlandı": "Published",
     "Planlandı": "Scheduled",
@@ -1223,7 +1222,6 @@
     ":count tanesinin saati geçti": ":count past their time",
     ":count iptal edildi": ":count cancelled",
     ":count planlanmış gönderinin saati geçti ama yayınlandığı bildirilmedi.": ":count scheduled posts are past their time but were not reported as published.",
-    "Bu kayıtlar yayınlandı sayılmaz. ChatGPT'ye \"Metricool'da saati geçen gönderilerin durumunu kontrol et ve kayıtları güncelle\" demen yeterli.": "These are not counted as published. Ask ChatGPT to \"check the status of past-due posts in Metricool and update the records\".",
     "Bunları göster": "Show them",
     "Liste": "List",
     "Takvim": "Calendar",
@@ -1258,5 +1256,14 @@
     "Bu ay": "This month",
     "Bu ay :count paylaşım": ":count posts this month",
     "Bu ay paylaşım yok.": "No posts this month.",
-    "Planlanan saat geçti ama yayınlandığı bildirilmedi. Metricool'dan kontrol edilip güncellenmeli.": "The planned time has passed but publishing was not reported. Check it in Metricool and update."
+    "Planlanan saat geçti ama yayınlandığı bildirilmedi. Metricool'dan kontrol edilip güncellenmeli.": "The planned time has passed but publishing was not reported. Check it in Metricool and update.",
+    "ChatGPT bağlantısıyla Metricool'a gönderilen Instagram ve TikTok paylaşımları. Görseller kayıttaki adreslerinden gösterilir, kopyalanmaz ve silinmez. Durumlar kendiliğinden değişmez: Metricool'a bakıp “Durumu değiştir” ile elle güncelle.": "Instagram and TikTok posts sent to Metricool through the ChatGPT connection. Images are shown from their stored URLs; never copied or deleted. Statuses never change by themselves: check Metricool and update them with “Change status”.",
+    "Bu kayıtlar yayınlandı sayılmaz. Metricool'da kontrol edip her gönderide “Durumu değiştir” ile güncelle.": "These are not counted as published. Check them in Metricool and update each with “Change status”.",
+    "Durumu değiştir": "Change status",
+    "Gerçekleşen yayın zamanı": "Actual publish time",
+    "Yalnız “Yayınlandı” seçilirse kaydedilir.": "Saved only when “Published” is selected.",
+    "Gönderi linki (Instagram / TikTok)": "Post link (Instagram / TikTok)",
+    "Hata notu": "Error note",
+    "Yalnız “Başarısız” için": "Only for “Failed”",
+    "Paylaşım durumu güncellendi.": "Post status updated."
 }

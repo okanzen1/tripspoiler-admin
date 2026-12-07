@@ -258,6 +258,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::post('/pinterest/aktivite/{activity}', [\App\Http\Controllers\PinterestController::class, 'sendActivity'])->middleware('throttle:20,1')->name('pinterest.send-activity');
     // Social Media: ChatGPT bağlantısının (/mcp/social) kaydettiği Instagram / TikTok paylaşımları (yalnızca görüntüleme)
     Route::get('/sosyal-medya', [\App\Http\Controllers\SocialMediaController::class, 'index'])->name('social-media.index');
+    Route::patch('/sosyal-medya/{post}', [\App\Http\Controllers\SocialMediaController::class, 'update'])->whereNumber('post')->name('social-media.update');
     Route::get('/islem-kaydi', [\App\Http\Controllers\ActivityLogController::class, 'index'])->name('activity-logs.index');
     // Silinen resimler (çöp kutusu, 30 gün)
     Route::get('/silinen-resimler', [\App\Http\Controllers\MediaTrashController::class, 'index'])->name('media-trash.index');

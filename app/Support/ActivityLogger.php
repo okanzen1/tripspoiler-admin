@@ -54,6 +54,7 @@ class ActivityLogger
         'city_guide_topic' => ['Rehber konusu', 'city-guide-topics.edit'],
         'country' => ['Ülke', null],
         'faq' => ['SSS', 'faqs.edit'],
+        'social_post' => ['Sosyal medya paylaşımı', 'social-media.index'],
         'feature' => ['Özellik kartı', 'features.edit'],
         'hero_text' => ['Anasayfa hero yazısı', null],
         'language' => ['Dil', null],

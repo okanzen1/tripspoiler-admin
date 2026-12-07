@@ -160,6 +160,43 @@ class SocialMediaPanelTest extends TestCase
             ->assertHasErrors();
     }
 
+    public function test_admin_updates_status_by_hand(): void
+    {
+        $post = SocialPost::where('metricool_post_id', 'mc-tt-1')->first();
+        $planned = $post->shared_at;
+
+        // editör değiştiremez
+        $this->actingAs(User::factory()->create())->patch(route('social-media.update', $post), ['status' => 'published']);
+        $this->assertSame('scheduled', $post->fresh()->status);
+
+        $this->actingAs($this->admin)->get(route('social-media.index'))->assertSee(['Durumu değiştir', route('social-media.update', $post)]);
+
+        // yayınlandı: zaman boşsa planlanan zaman alınır, link kaydedilir; görsel ve plan değişmez
+        $this->from(route('social-media.index'))->patch(route('social-media.update', $post), ['status' => 'published', 'post_url' => 'https://www.tiktok.com/@tripspoiler/video/9'])
+            ->assertRedirect(route('social-media.index'))->assertSessionHas('success');
+        $post->refresh();
+        $this->assertSame('published', $post->status);
+        $this->assertTrue($post->published_at->equalTo($planned));
+        $this->assertTrue($post->shared_at->equalTo($planned));
+        $this->assertSame('https://www.tiktok.com/@tripspoiler/video/9', $post->post_url);
+        $this->assertSame('https://admin.example/storage/media/social/2026/12/rome.jpg', $post->image_url);
+
+        // verilen gerçek zaman
+        $this->patch(route('social-media.update', $post), ['status' => 'published', 'published_at' => '2026-12-06T19:12']);
+        $this->assertSame('2026-12-06 19:12', $post->fresh()->published_at->format('Y-m-d H:i'));
+
+        // başarısız: hata notu kalır, yayın zamanı silinir
+        $this->patch(route('social-media.update', $post), ['status' => 'failed', 'error' => 'Video rejected']);
+        $post->refresh();
+        $this->assertSame(['failed', 'Video rejected', null], [$post->status, $post->error, $post->published_at]);
+
+        // geçersiz girişler
+        $this->patch(route('social-media.update', $post), ['status' => 'live'])->assertSessionHasErrors('status');
+        $this->patch(route('social-media.update', $post), ['status' => 'published', 'post_url' => 'javascript:alert(1)'])->assertSessionHasErrors('post_url');
+        $this->assertSame(4, SocialPost::count());
+        $this->assertSame([], Storage::disk('media')->allFiles());
+    }
+
     public function test_hashtags_are_split_from_the_caption(): void
     {
         $post = new SocialPost(['caption' => "Rome on a budget!  Tips inside.\n\n#Rome #travel_tips #roma2026 #rome email@x.com C#"]);

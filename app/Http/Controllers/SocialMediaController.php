@@ -10,7 +10,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Yönetim › Social Media: ChatGPT bağlantısının (/mcp/social, log_social_post) kaydettiği Instagram / TikTok paylaşımları.
- * Yalnızca okur: görseller kayıttaki adreslerinden (image_url) doğrudan gösterilir; indirilmez, kopyalanmaz, silinmez.
+ * Görseller kayıttaki adreslerinden (image_url) doğrudan gösterilir; indirilmez, kopyalanmaz, silinmez.
+ * Durum otomatik değişmez: admin Metricool'a bakıp elle günceller (update) ya da ChatGPT log_social_post ile günceller.
  * Aynı yazının Instagram ve TikTok kayıtları tek kartta toplanır. Liste ve takvim görünümü; tarih / platform / durum filtresi.
  */
 class SocialMediaController extends Controller
@@ -61,6 +62,29 @@ class SocialMediaController extends Controller
             'stats' => self::stats(),
             'resultCount' => $posts->count(),
         ]);
+    }
+
+    /** Elle durum güncelleme: durum, gerçekleşen yayın zamanı, gönderi linki, hata notu. Görsel ve planlanan zaman değişmez. */
+    public function update(Request $request, SocialPost $post)
+    {
+        $data = $request->validate([
+            'status' => ['required', 'in:' . implode(',', SocialPost::STATUSES)],
+            'published_at' => ['nullable', 'date'],
+            'post_url' => ['nullable', 'url:https', 'max:1000'],
+            'error' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $published = $data['status'] === 'published';
+        $post->status = $data['status'];
+        // gerçekleşen zaman yalnızca yayınlandıysa; boş bırakılırsa eski değer (yoksa planlanan zaman) kalır
+        $post->published_at = $published
+            ? (filled($data['published_at'] ?? null) ? Carbon::parse($data['published_at'], config('app.timezone')) : ($post->published_at ?? $post->shared_at))
+            : null;
+        $post->post_url = $data['post_url'] ?? null;
+        $post->error = $data['status'] === 'failed' ? ($data['error'] ?? null) : null;
+        $post->save();
+
+        return back()->with('success', __('Paylaşım durumu güncellendi.'));
     }
 
     /** Sayılar (filtreden bağımsız) */

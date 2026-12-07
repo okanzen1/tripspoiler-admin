@@ -19,7 +19,7 @@
 
 @section('header')
     <x-admin.page-header :title="__('Social Media')" :breadcrumb="['Yönetim' => route('management.index')]"
-        :description="__('ChatGPT bağlantısıyla Metricool\'a gönderilen Instagram ve TikTok paylaşımları. Görseller kayıttaki adreslerinden gösterilir; bu sayfa hiçbir şeyi değiştirmez ya da silmez.')">
+        :description="__('ChatGPT bağlantısıyla Metricool\'a gönderilen Instagram ve TikTok paylaşımları. Görseller kayıttaki adreslerinden gösterilir, kopyalanmaz ve silinmez. Durumlar kendiliğinden değişmez: Metricool\'a bakıp “Durumu değiştir” ile elle güncelle.')">
         <x-slot:icon><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.5h.01" /></x-slot:icon>
     </x-admin.page-header>
 @endsection
@@ -52,7 +52,7 @@
             <svg class="mt-0.5 size-5 shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
             <div class="min-w-0 flex-1">
                 <p class="font-semibold">{{ __(':count planlanmış gönderinin saati geçti ama yayınlandığı bildirilmedi.', ['count' => $stats['overdue']]) }}</p>
-                <p class="mt-0.5 text-amber-800">{{ __('Bu kayıtlar yayınlandı sayılmaz. ChatGPT\'ye "Metricool\'da saati geçen gönderilerin durumunu kontrol et ve kayıtları güncelle" demen yeterli.') }}</p>
+                <p class="mt-0.5 text-amber-800">{{ __('Bu kayıtlar yayınlandı sayılmaz. Metricool\'da kontrol edip her gönderide “Durumu değiştir” ile güncelle.') }}</p>
             </div>
             <a href="{{ request()->fullUrlWithQuery(['status' => 'overdue', 'page' => null]) }}" class="rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-amber-900 shadow-sm ring-1 ring-amber-200 transition hover:bg-amber-100">{{ __('Bunları göster') }}</a>
         </div>
@@ -206,6 +206,7 @@
                                     @if (!$sharedCaption && filled($post->caption))
                                         @include('admin.social-media._caption', ['post' => $post])
                                     @endif
+                                    @include('admin.social-media._status-form', ['post' => $post])
                                 </div>
                             @endforeach
                         </div>
