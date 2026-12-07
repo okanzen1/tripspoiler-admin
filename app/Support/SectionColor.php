@@ -25,6 +25,7 @@ class SectionColor
         'help-requests' => 'pink',
         'management' => 'orange',
         'pinterest' => 'rose',
+        'social-media' => 'pink',
         'indexnow' => 'sky',
         'search-console' => 'emerald',
         'locations' => 'cyan',

@@ -35,3 +35,7 @@ if (document.querySelector('[data-live-analytics]')) {
 if (document.getElementById('analytics-chart')) {
     import('./analytics-chart');
 }
+// Social Media sayfası: büyük görsel penceresi ve açılmayan görsel göstergesi
+if (document.querySelector('[data-social-lightbox]')) {
+    import('./social-media');
+}

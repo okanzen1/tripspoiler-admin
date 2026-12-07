@@ -22,6 +22,7 @@ class GetSharedArticles extends SocialTool
             'article' => $schema->string()->description('Only this article (id or slug)'),
             'days' => $schema->integer()->description('Only the last N days (by share date)'),
             'limit' => $schema->integer()->description('Default 50, max 200'),
+            'needs_status_check' => $schema->boolean()->description('Only scheduled posts whose planned time has passed (status not updated yet)'),
         ];
     }
 
@@ -33,6 +34,7 @@ class GetSharedArticles extends SocialTool
             'article' => ['nullable', 'string', 'max:255'],
             'days' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:200'],
+            'needs_status_check' => ['nullable', 'boolean'],
         ]);
         $blogId = !empty($data['article']) ? $this->article($data['article'])->id : null;
 
@@ -40,6 +42,7 @@ class GetSharedArticles extends SocialTool
             ->when($data['platform'] ?? null, fn ($q, $p) => $q->where('platform', $p))
             ->when($data['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->when($blogId, fn ($q, $id) => $q->where('blog_id', $id))
+            ->when($data['needs_status_check'] ?? false, fn ($q) => $q->overdue())
             ->when($data['days'] ?? null, fn ($q, $d) => $q->where(fn ($q) => $q->where('shared_at', '>=', now()->subDays($d))
                 ->orWhere(fn ($q) => $q->whereNull('shared_at')->where('created_at', '>=', now()->subDays($d)))))
             ->orderByRaw('COALESCE(shared_at, created_at) DESC')->orderByDesc('id')

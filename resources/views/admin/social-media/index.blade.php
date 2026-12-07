@@ -1,0 +1,232 @@
+@extends('layouts.admin')
+
+@section('title', 'Social Media')
+
+@php
+    $statusOptions = [
+        'scheduled' => __('Planlandı'),
+        'overdue' => __('Saati geçti · doğrulanmadı'),
+        'published' => __('Yayınlandı'),
+        'failed' => __('Başarısız'),
+        'cancelled' => __('İptal edildi'),
+    ];
+    $platformOptions = ['instagram' => 'Instagram', 'tiktok' => 'TikTok'];
+    $dirty = collect($filters)->except('view', 'month')->filter()->isNotEmpty();
+    $viewUrl = fn ($v) => request()->fullUrlWithQuery(['view' => $v === 'list' ? null : $v, 'page' => null, 'month' => null]);
+    $fmt = fn ($d) => $d?->copy()->setTimezone(config('app.timezone'))->format('d.m.Y H:i');
+    $field = 'h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-brand-900 focus:ring-4 focus:ring-brand-900/10';
+@endphp
+
+@section('header')
+    <x-admin.page-header :title="__('Social Media')" :breadcrumb="['Yönetim' => route('management.index')]"
+        :description="__('ChatGPT bağlantısıyla Metricool\'a gönderilen Instagram ve TikTok paylaşımları. Görseller kayıttaki adreslerinden gösterilir; bu sayfa hiçbir şeyi değiştirmez ya da silmez.')">
+        <x-slot:icon><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.5h.01" /></x-slot:icon>
+    </x-admin.page-header>
+@endsection
+
+@section('content')
+    {{-- SAYILAR --}}
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        @foreach ([
+            ['', __('Toplam paylaşım'), $stats['total'], 'from-brand-900 to-brand-700', null],
+            ['published', __('Yayınlandı'), $stats['published'], 'from-emerald-600 to-emerald-500', null],
+            ['scheduled', __('Planlandı'), $stats['scheduled'], 'from-sky-600 to-sky-500', $stats['overdue'] ? __(':count tanesinin saati geçti', ['count' => $stats['overdue']]) : null],
+            ['failed', __('Başarısız'), $stats['failed'], 'from-rose-600 to-rose-500', $stats['cancelled'] ? __(':count iptal edildi', ['count' => $stats['cancelled']]) : null],
+        ] as [$status, $label, $count, $gradient, $note])
+            <a href="{{ request()->fullUrlWithQuery(['status' => $status ?: null, 'page' => null]) }}"
+                @class(['relative isolate overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg sm:p-5', $gradient,
+                    'ring-4 ring-brand-900/15' => ($filters['status'] ?? '') === $status && $status !== ''])>
+                <span class="pointer-events-none absolute -right-6 -top-8 -z-10 size-24 rounded-full bg-white/10" aria-hidden="true"></span>
+                <p class="text-xs font-semibold uppercase tracking-wide text-white/75">{{ $label }}</p>
+                <p class="mt-1 text-3xl font-extrabold tabular-nums">{{ $count }}</p>
+                @if ($note)
+                    <p class="mt-0.5 text-xs font-medium text-white/85">{{ $note }}</p>
+                @endif
+            </a>
+        @endforeach
+    </div>
+
+    {{-- planlanan saati geçmiş kayıtlar: yayınlandı sayılmaz --}}
+    @if ($stats['overdue'])
+        <div class="mt-5 flex flex-wrap items-start gap-3 rounded-2xl bg-amber-50 px-5 py-4 text-sm text-amber-900 ring-1 ring-amber-200">
+            <svg class="mt-0.5 size-5 shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+            <div class="min-w-0 flex-1">
+                <p class="font-semibold">{{ __(':count planlanmış gönderinin saati geçti ama yayınlandığı bildirilmedi.', ['count' => $stats['overdue']]) }}</p>
+                <p class="mt-0.5 text-amber-800">{{ __('Bu kayıtlar yayınlandı sayılmaz. ChatGPT\'ye "Metricool\'da saati geçen gönderilerin durumunu kontrol et ve kayıtları güncelle" demen yeterli.') }}</p>
+            </div>
+            <a href="{{ request()->fullUrlWithQuery(['status' => 'overdue', 'page' => null]) }}" class="rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-amber-900 shadow-sm ring-1 ring-amber-200 transition hover:bg-amber-100">{{ __('Bunları göster') }}</a>
+        </div>
+    @endif
+
+    {{-- GÖRÜNÜM + FİLTRELER --}}
+    <x-admin.card class="mt-5">
+        <form method="GET" action="{{ route('social-media.index') }}" class="flex flex-col gap-4 p-5 xl:flex-row xl:items-end">
+            @if ($view === 'calendar')
+                <input type="hidden" name="view" value="calendar" />
+            @endif
+
+            <div class="inline-flex h-10 shrink-0 self-start rounded-xl bg-slate-100 p-1 text-sm font-medium xl:self-end">
+                @foreach (['list' => [__('Liste'), '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />'], 'calendar' => [__('Takvim'), '<rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />']] as $key => [$label, $icon])
+                    <a href="{{ $viewUrl($key) }}" @class(['flex items-center gap-1.5 rounded-lg px-3.5 transition', 'bg-white text-brand-900 shadow-sm' => $view === $key, 'text-slate-500 hover:text-slate-800' => $view !== $key])>
+                        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icon !!}</svg>{{ $label }}
+                    </a>
+                @endforeach
+            </div>
+
+            <div class="grid flex-1 grid-cols-2 gap-3 md:grid-cols-4">
+                @if ($view === 'calendar')
+                    <label class="col-span-2 block text-xs font-semibold text-slate-500 md:col-span-2">{{ __('Ay') }}
+                        <input type="month" name="month" value="{{ $month->format('Y-m') }}" onchange="this.form.submit()" class="mt-1 block w-full {{ $field }}" />
+                    </label>
+                @else
+                    <label class="block text-xs font-semibold text-slate-500">{{ __('Başlangıç') }}
+                        <input type="date" name="from" value="{{ $filters['from'] ?? '' }}" class="mt-1 block w-full {{ $field }}" />
+                    </label>
+                    <label class="block text-xs font-semibold text-slate-500">{{ __('Bitiş') }}
+                        <input type="date" name="to" value="{{ $filters['to'] ?? '' }}" class="mt-1 block w-full {{ $field }}" />
+                    </label>
+                @endif
+                <label class="block text-xs font-semibold text-slate-500">{{ __('Platform') }}
+                    <select name="platform" onchange="this.form.submit()" class="mt-1 block w-full {{ $field }}">
+                        <option value="">{{ __('Tümü') }}</option>
+                        @foreach ($platformOptions as $value => $label)
+                            <option value="{{ $value }}" @selected(($filters['platform'] ?? '') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="block text-xs font-semibold text-slate-500">{{ __('Durum') }}
+                    <select name="status" onchange="this.form.submit()" class="mt-1 block w-full {{ $field }}">
+                        <option value="">{{ __('Tümü') }}</option>
+                        @foreach ($statusOptions as $value => $label)
+                            <option value="{{ $value }}" @selected(($filters['status'] ?? '') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-2">
+                <button type="submit" class="h-10 rounded-xl bg-brand-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800">{{ __('Filtrele') }}</button>
+                @if ($dirty)
+                    <a href="{{ route('social-media.index', array_filter(['view' => $view === 'calendar' ? 'calendar' : null, 'month' => $filters['month'] ?? null])) }}"
+                        class="inline-flex h-10 items-center rounded-xl px-3 text-sm font-medium text-red-600 transition hover:bg-red-50">{{ __('Temizle') }}</a>
+                @endif
+            </div>
+        </form>
+    </x-admin.card>
+
+    @if ($view === 'calendar')
+        @include('admin.social-media._calendar')
+    @else
+        {{-- LİSTE: yazı başına bir kart, içinde Instagram ve TikTok kayıtları --}}
+        <p class="mb-3 mt-6 text-sm text-slate-500">
+            {{ __(':posts paylaşım · :articles yazı', ['posts' => $resultCount, 'articles' => $groups->total()]) }}
+        </p>
+
+        @forelse ($groups as $group)
+            @php
+                $blog = $group['blog'];
+                $title = $blog?->getTranslation('title', 'en', false) ?: __('Silinmiş yazı');
+                $captions = $group['posts']->pluck('caption')->filter()->unique();
+                $sharedCaption = $captions->count() === 1 ? $group['posts']->first(fn ($p) => filled($p->caption)) : null;
+            @endphp
+            <x-admin.card class="mb-4 overflow-hidden">
+                <div class="flex flex-col gap-5 p-4 sm:flex-row sm:p-5">
+                    {{-- görsel(ler) --}}
+                    <div class="w-full max-w-56 shrink-0 sm:w-44 sm:max-w-none lg:w-52">
+                        @include('admin.social-media._image', ['url' => $group['images'][0] ?? null, 'alt' => $title])
+                        @if (count($group['images']) > 1)
+                            <div class="mt-2 grid grid-cols-4 gap-1.5">
+                                @foreach (array_slice($group['images'], 1) as $url)
+                                    @include('admin.social-media._image', ['url' => $url, 'alt' => $title, 'small' => true])
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <h2 class="text-base font-semibold leading-snug text-slate-900">{{ $title }}</h2>
+                                @if ($blog)
+                                    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                                        <a href="{{ $blog->siteUrl() }}" target="_blank" rel="noopener" class="inline-flex max-w-full items-center gap-1 truncate font-medium text-brand-700 hover:underline">
+                                            <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
+                                            <span class="truncate">{{ \Illuminate\Support\Str::after($blog->siteUrl(), '://') }}</span>
+                                        </a>
+                                        <a href="{{ route('blogs.edit', $blog) }}" class="text-slate-500 hover:text-brand-900 hover:underline">{{ __('Panelde aç') }}</a>
+                                    </div>
+                                @endif
+                            </div>
+                            <div class="flex gap-1">
+                                @foreach ($group['posts']->pluck('platform')->unique() as $platform)
+                                    @include('admin.social-media._platform', ['platform' => $platform, 'compact' => true])
+                                @endforeach
+                            </div>
+                        </div>
+
+                        {{-- platform kayıtları --}}
+                        <div class="mt-4 divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+                            @foreach ($group['posts'] as $post)
+                                <div class="p-3.5">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        @include('admin.social-media._platform', ['platform' => $post->platform])
+                                        @include('admin.social-media._status', ['post' => $post])
+                                        @if ($post->post_url)
+                                            <a href="{{ $post->post_url }}" target="_blank" rel="noopener" class="ml-auto inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-slate-700">
+                                                {{ __('Gönderiyi aç') }}
+                                                <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+                                            </a>
+                                        @endif
+                                    </div>
+                                    <dl class="mt-2.5 grid grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-3">
+                                        <div>
+                                            <dt class="text-slate-400">{{ __('Planlanan') }}</dt>
+                                            <dd class="font-medium tabular-nums text-slate-700">{{ $fmt($post->shared_at) ?? '—' }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-slate-400">{{ __('Gerçekleşen') }}</dt>
+                                            <dd class="font-medium tabular-nums text-slate-700">
+                                                @if ($post->publishedTime())
+                                                    {{ $fmt($post->publishedTime()) }}
+                                                @elseif ($post->needsStatusCheck())
+                                                    <span class="text-amber-700">{{ __('Doğrulanmadı') }}</span>
+                                                @else
+                                                    —
+                                                @endif
+                                            </dd>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <dt class="text-slate-400">{{ __('Metricool kimliği') }}</dt>
+                                            <dd class="truncate font-mono text-[11px] text-slate-700" title="{{ $post->metricool_post_id }}">{{ $post->metricool_post_id ?: '—' }}</dd>
+                                        </div>
+                                    </dl>
+                                    @if ($post->status === 'failed' && $post->error)
+                                        <p class="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800">{{ $post->error }}</p>
+                                    @endif
+                                    @if (!$sharedCaption && filled($post->caption))
+                                        @include('admin.social-media._caption', ['post' => $post])
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+
+                        @if ($sharedCaption)
+                            @include('admin.social-media._caption', ['post' => $sharedCaption, 'both' => $group['posts']->count() > 1])
+                        @endif
+                    </div>
+                </div>
+            </x-admin.card>
+        @empty
+            <x-admin.card class="px-6 py-14 text-center">
+                <p class="text-sm font-semibold text-slate-700">{{ $dirty ? __('Bu filtrelere uyan paylaşım yok.') : __('Henüz paylaşım kaydı yok.') }}</p>
+                <p class="mt-1 text-xs text-slate-500">{{ __('ChatGPT bağlantısı Metricool\'a gönderdiği her paylaşımı buraya kaydeder.') }}</p>
+            </x-admin.card>
+        @endforelse
+
+        @if ($groups->hasPages())
+            <div class="mt-4">{{ $groups->links() }}</div>
+        @endif
+    @endif
+
+    @include('admin.social-media._lightbox')
+@endsection

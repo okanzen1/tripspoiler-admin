@@ -1,0 +1,140 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\SocialPost;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+
+/**
+ * Yönetim › Social Media: ChatGPT bağlantısının (/mcp/social, log_social_post) kaydettiği Instagram / TikTok paylaşımları.
+ * Yalnızca okur: görseller kayıttaki adreslerinden (image_url) doğrudan gösterilir; indirilmez, kopyalanmaz, silinmez.
+ * Aynı yazının Instagram ve TikTok kayıtları tek kartta toplanır. Liste ve takvim görünümü; tarih / platform / durum filtresi.
+ */
+class SocialMediaController extends Controller
+{
+    /** Durum filtresi: kayıttaki durumlar + "planlanan saat geçti, durum bildirilmedi" */
+    public const STATUS_FILTERS = ['scheduled', 'overdue', 'published', 'failed', 'cancelled'];
+
+    private const GROUPS_PER_PAGE = 12;
+
+    public function index(Request $request)
+    {
+        $filters = $request->validate([
+            'view' => ['nullable', 'in:list,calendar'],
+            'platform' => ['nullable', 'in:' . implode(',', SocialPost::PLATFORMS)],
+            'status' => ['nullable', 'in:' . implode(',', self::STATUS_FILTERS)],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'month' => ['nullable', 'date_format:Y-m'],
+        ]);
+        $view = $filters['view'] ?? 'list';
+        $tz = config('app.timezone');
+
+        $query = SocialPost::query()->with('blog:id,title,slug')
+            ->when($filters['platform'] ?? null, fn ($q, $p) => $q->where('platform', $p))
+            ->when($filters['status'] ?? null, fn ($q, $s) => $s === 'overdue' ? $q->overdue() : $q->where('status', $s));
+
+        if ($view === 'calendar') {
+            $month = isset($filters['month'])
+                ? Carbon::createFromFormat('!Y-m', $filters['month'], $tz)
+                : (isset($filters['from']) ? Carbon::parse($filters['from'], $tz)->startOfMonth() : now($tz)->startOfMonth());
+            $posts = $this->between($query, $month->copy()->startOfMonth(), $month->copy()->endOfMonth())->get();
+
+            $data = ['month' => $month, 'days' => $this->calendar($month, $posts)];
+        } else {
+            $from = isset($filters['from']) ? Carbon::parse($filters['from'], $tz)->startOfDay() : null;
+            $to = isset($filters['to']) ? Carbon::parse($filters['to'], $tz)->endOfDay() : null;
+            $posts = $this->between($query, $from, $to)->limit(2000)->get();
+
+            $groups = self::group($posts);
+            $page = LengthAwarePaginator::resolveCurrentPage();
+            $data = ['groups' => new LengthAwarePaginator($groups->forPage($page, self::GROUPS_PER_PAGE)->values(), $groups->count(),
+                self::GROUPS_PER_PAGE, $page, ['path' => $request->url(), 'query' => $request->query()])];
+        }
+
+        return view('admin.social-media.index', $data + [
+            'view' => $view,
+            'filters' => $filters,
+            'stats' => self::stats(),
+            'resultCount' => $posts->count(),
+        ]);
+    }
+
+    /** Sayılar (filtreden bağımsız) */
+    public static function stats(): array
+    {
+        $byStatus = SocialPost::query()->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status');
+
+        return [
+            'total' => (int) $byStatus->sum(),
+            'published' => (int) ($byStatus['published'] ?? 0),
+            'scheduled' => (int) ($byStatus['scheduled'] ?? 0),
+            'failed' => (int) ($byStatus['failed'] ?? 0),
+            'cancelled' => (int) ($byStatus['cancelled'] ?? 0),
+            'overdue' => SocialPost::overdue()->count(),
+        ];
+    }
+
+    /** Tarih aralığı planlanan zamana göre (planı olmayan kayıtta kayıt zamanı) */
+    private function between($query, ?Carbon $from, ?Carbon $to)
+    {
+        $date = 'COALESCE(shared_at, created_at)';
+
+        return $query
+            ->when($from, fn ($q) => $q->whereRaw("{$date} >= ?", [$from->format('Y-m-d H:i:s')]))
+            ->when($to, fn ($q) => $q->whereRaw("{$date} <= ?", [$to->format('Y-m-d H:i:s')]))
+            ->orderByRaw("{$date} DESC")->orderByDesc('id');
+    }
+
+    /**
+     * Aynı yazının kayıtları tek grupta (Instagram + TikTok); yazısı silinmiş kayıt tek başına.
+     *
+     * @return Collection<int, array{key: string, blog: ?\App\Models\Blog, posts: Collection, images: list<string>, date: ?Carbon}>
+     */
+    public static function group(Collection $posts): Collection
+    {
+        return $posts->groupBy(fn (SocialPost $p) => $p->blog_id ? 'blog-' . $p->blog_id : 'post-' . $p->id)
+            ->map(function (Collection $items, string $key) {
+                // önce Instagram, sonra TikTok; ana görsel ilk kaydınki
+                $items = $items->sortBy(fn (SocialPost $p) => [array_search($p->platform, SocialPost::PLATFORMS), -($p->shared_at?->timestamp ?? 0)])->values();
+
+                return [
+                    'key' => $key,
+                    'blog' => $items->first()->blog,
+                    'posts' => $items,
+                    'images' => $items->pluck('image_url')->filter()->unique()->values()->all(),
+                    'date' => $items->map(fn (SocialPost $p) => $p->shared_at ?? $p->created_at)->filter()->max(),
+                ];
+            })
+            ->sortByDesc(fn ($g) => $g['date']?->timestamp ?? 0)
+            ->values();
+    }
+
+    /**
+     * Ay takvimi: pazartesiden başlayan haftalar; her gün o günün kayıtları yazıya göre gruplu.
+     *
+     * @return list<array{date: Carbon, inMonth: bool, groups: Collection}>
+     */
+    private function calendar(Carbon $month, Collection $posts): array
+    {
+        $tz = config('app.timezone');
+        $byDay = $posts->groupBy(fn (SocialPost $p) => ($p->shared_at ?? $p->created_at)->copy()->setTimezone($tz)->format('Y-m-d'));
+        $start = $month->copy()->startOfMonth()->startOfWeek(Carbon::MONDAY);
+        $end = $month->copy()->endOfMonth()->endOfWeek(Carbon::SUNDAY);
+
+        $days = [];
+        for ($day = $start->copy(); $day <= $end; $day->addDay()) {
+            $days[] = [
+                'date' => $day->copy(),
+                'inMonth' => $day->month === $month->month,
+                'groups' => self::group(($byDay[$day->format('Y-m-d')] ?? collect())->values())
+                    ->sortBy(fn ($g) => $g['posts']->min(fn ($p) => $p->shared_at?->timestamp ?? 0))->values(),
+            ];
+        }
+
+        return $days;
+    }
+}

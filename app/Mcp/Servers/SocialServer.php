@@ -23,7 +23,8 @@ Workflow for one post:
 2. get_article for the details and the available images.
 3. prepare_social_image (layout "titled" by default) with the article. It returns a public HTTPS .jpg URL (1080x1350) that Metricool can read directly. If the photo is too small, try another image of the article, or upload_social_image a better one and use that URL.
 4. Schedule/publish the post in Metricool with that image URL and a caption that links to the article URL.
-5. log_social_post with the article, platform, status, shared_at, image_url and the Metricool post id. Log each platform separately. Update the same record later (same platform + metricool_post_id) if the status changes.
+5. log_social_post with the article, platform, status, shared_at (planned time), image_url, caption (with hashtags) and the Metricool post id. Log each platform separately.
+6. Keep statuses current: get_shared_articles marks posts whose planned time has passed with needs_status_check = true. Check those in Metricool and update the same record (same platform + metricool_post_id) to published (with published_at and post_url when known), failed (with error) or cancelled. A passed planned time alone never means published.
 
 Rules: never post an article that get_shared_articles shows as shared on the same platform in the last 30 days unless the owner asks. Never invent prices, dates or facts; use only the article text. Do not use the rabbit logo; the images already carry the TripSpoiler wordmark. Ask the owner before publishing if anything is unclear.
 TXT)]
