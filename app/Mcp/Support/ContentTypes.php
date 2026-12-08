@@ -214,8 +214,14 @@ class ContentTypes
             // Resim: adres → indir, panel gibi küçült ve kaydet; boş → kaldır
             if ($method = ($spec['images'] ?? [])[$field] ?? null) {
                 $uploader = app(ImageUploader::class);
+                // banner resimleri silinmez: eskisi resim geçmişinde kalır (panelde "Önceki resimler")
+                $historySlot = $model instanceof Models\PageBanner && $model->page_key
+                    ? Models\ImageHistory::bannerSlot($model->page_key, $model->city_id, $field === 'image_mobile') : null;
+                if ($historySlot) {
+                    Models\ImageHistory::remember($historySlot, $model->getAttribute($field));
+                }
                 if (blank($value)) {
-                    $uploader->delete($model->getAttribute($field));
+                    $historySlot || $uploader->delete($model->getAttribute($field));
                     $model->setAttribute($field, null);
                     continue;
                 }
@@ -224,7 +230,10 @@ class ContentTypes
                     if (!$response->successful() || !str_starts_with((string) $response->header('Content-Type'), 'image/')) {
                         throw new RuntimeException('not an image');
                     }
-                    $model->setAttribute($field, $uploader->{$method}($response->body(), $model->getAttribute($field)));
+                    $model->setAttribute($field, $uploader->{$method}($response->body(), $historySlot ? null : $model->getAttribute($field)));
+                    if ($historySlot) {
+                        Models\ImageHistory::remember($historySlot, $model->getAttribute($field));
+                    }
                 } catch (Throwable $e) {
                     $warnings[] = "Image for {$field} could not be downloaded from {$value}.";
                 }

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ImageHistory;
+
 use App\Models\Activity;
 use App\Models\Blog;
 use App\Models\HeroText;
@@ -97,7 +99,10 @@ class SiteSettingsController extends Controller
 
         if ($request->hasFile('hero_image')) {
             try {
-                $heroPath = $this->uploader->hero($request->file('hero_image'), Setting::get('hero_image'));
+                // eski resim silinmez: resim geçmişinde kalır, "Önceki resimler"den geri seçilir (App\Models\ImageHistory)
+                $heroPath = $this->uploader->hero($request->file('hero_image'));
+                ImageHistory::remember('hero', Setting::get('hero_image'));
+                ImageHistory::remember('hero', $heroPath);
                 Setting::put('hero_image', $heroPath);
                 Setting::put('hero_image_xs', $heroPath); // telefon kopyası da hazır (site srcset'e ekler)
             } catch (\Throwable $e) {
@@ -107,9 +112,13 @@ class SiteSettingsController extends Controller
         }
 
         if ($request->hasFile('hero_image_mobile')) {
-            Setting::put('hero_image_mobile', $this->uploader->heroMobile($request->file('hero_image_mobile'), Setting::get('hero_image_mobile')));
+            $mobilePath = $this->uploader->heroMobile($request->file('hero_image_mobile'));
+            ImageHistory::remember('hero_mobile', Setting::get('hero_image_mobile'));
+            ImageHistory::remember('hero_mobile', $mobilePath);
+            Setting::put('hero_image_mobile', $mobilePath);
         } elseif ($request->boolean('remove_hero_image_mobile')) {
-            $this->uploader->delete(Setting::get('hero_image_mobile'));
+            // kaldırılan resim de silinmez, geçmişte kalır
+            ImageHistory::remember('hero_mobile', Setting::get('hero_image_mobile'));
             Setting::put('hero_image_mobile', null);
         }
 

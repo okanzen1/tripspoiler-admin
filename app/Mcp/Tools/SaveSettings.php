@@ -31,14 +31,16 @@ class SaveSettings extends PanelTool
 
             if ($method = SettingKeys::IMAGES[$key] ?? null) {
                 $uploader = app(ImageUploader::class);
-                if (blank($value)) {
-                    $uploader->delete(Setting::get($key));
-                } else {
+                // hero resimleri silinmez: eskisi resim geçmişinde kalır (panelde "Önceki resimler")
+                $slot = $key === 'hero_image' ? 'hero' : 'hero_mobile';
+                \App\Models\ImageHistory::remember($slot, Setting::get($key));
+                if (filled($value)) { // boşsa kaldırılır; dosya geçmişte kalır
                     $response = Http::timeout(30)->withHeaders(['User-Agent' => 'Mozilla/5.0 TripSpoiler'])->get($value);
                     if (!$response->successful() || !str_starts_with((string) $response->header('Content-Type'), 'image/')) {
                         throw new \RuntimeException("Could not download an image from {$value}.");
                     }
-                    $value = $uploader->{$method}($response->body(), Setting::get($key));
+                    $value = $uploader->{$method}($response->body());
+                    \App\Models\ImageHistory::remember($slot, $value);
                 }
             }
 

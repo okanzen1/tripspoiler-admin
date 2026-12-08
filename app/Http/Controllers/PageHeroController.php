@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\City;
+use App\Models\ImageHistory;
 use App\Models\Page;
 use App\Models\PageBanner;
 use App\Services\ImageUploader;
@@ -147,18 +148,25 @@ class PageHeroController extends Controller
         }
 
         $banner = PageBanner::firstOrNew(['page_key' => $pageKey, 'city_id' => $cityId]);
+        // değiştirilen ya da kaldırılan resim silinmez: resim geçmişinde kalır, "Önceki resimler"den geri seçilir
+        $slot = ImageHistory::bannerSlot($pageKey, $cityId);
+        $mobileSlot = ImageHistory::bannerSlot($pageKey, $cityId, true);
 
         if ($desktop) {
-            $banner->image = $this->uploader->hero($desktop, $banner->image);
+            ImageHistory::remember($slot, $banner->image);
+            $banner->image = $this->uploader->hero($desktop);
+            ImageHistory::remember($slot, $banner->image);
         } elseif ($removeDesktop && $banner->image) {
-            $this->uploader->delete($banner->image);
+            ImageHistory::remember($slot, $banner->image);
             $banner->image = null;
         }
 
         if ($mobile) {
-            $banner->image_mobile = $this->uploader->heroMobile($mobile, $banner->image_mobile);
+            ImageHistory::remember($mobileSlot, $banner->image_mobile);
+            $banner->image_mobile = $this->uploader->heroMobile($mobile);
+            ImageHistory::remember($mobileSlot, $banner->image_mobile);
         } elseif ($removeMobile && $banner->image_mobile) {
-            $this->uploader->delete($banner->image_mobile);
+            ImageHistory::remember($mobileSlot, $banner->image_mobile);
             $banner->image_mobile = null;
         }
 

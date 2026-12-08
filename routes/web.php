@@ -261,6 +261,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::patch('/sosyal-medya/{post}', [\App\Http\Controllers\SocialMediaController::class, 'update'])->whereNumber('post')->name('social-media.update');
     Route::get('/islem-kaydi', [\App\Http\Controllers\ActivityLogController::class, 'index'])->name('activity-logs.index');
     // Silinen resimler (çöp kutusu, 30 gün)
+    // Banner resim geçmişi: önceki resmi geri kullan (hiçbir dosya silinmez)
+    Route::post('/resim-gecmisi/kullan', [\App\Http\Controllers\ImageHistoryController::class, 'apply'])->name('image-history.apply');
     Route::get('/silinen-resimler', [\App\Http\Controllers\MediaTrashController::class, 'index'])->name('media-trash.index');
     Route::post('/silinen-resimler/geri-al', [\App\Http\Controllers\MediaTrashController::class, 'restore'])->name('media-trash.restore');
     // Arka plan işleri: cron durumu, süren çeviriler, sıradaki ve başarısız işler

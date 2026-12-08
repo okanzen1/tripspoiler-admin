@@ -158,6 +158,7 @@
                     </label>
                     <p class="hidden rounded-xl px-3 py-2 text-xs font-medium ring-1" data-file-info="desktop"></p>
                     @error('hero_image') <p class="text-xs font-medium text-red-600">{{ $message }}</p> @enderror
+                    @include('admin.partials.image-history', ['slot' => 'hero', 'current' => $hero['image']])
                 </div>
             </div>
 
@@ -201,6 +202,7 @@
                             </div>
                             <p class="hidden text-xs font-medium" data-file-info="mobile"></p>
                             @error('hero_image_mobile') <p class="text-xs font-medium text-red-600">{{ $message }}</p> @enderror
+                            @include('admin.partials.image-history', ['slot' => 'hero_mobile', 'current' => $hero['image_mobile'], 'mobile' => true])
                         </div>
                     </div>
 
@@ -404,6 +406,7 @@
         </x-admin.card>
 
     </form>
+    @include('admin.partials.image-history-form')
 
     {{-- Yazıları çevir: ana formun içinde form olamayacağı için ayrı; 2. adımdaki buton form="hero-translate" ile bağlı --}}
     <form id="hero-translate" action="{{ route('translations.translate', ['hero', $heroText->id]) }}" method="POST" class="hidden" data-translate="hero:{{ $heroText->id }}"

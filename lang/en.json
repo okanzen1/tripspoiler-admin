@@ -1267,5 +1267,10 @@
     "Yalnız “Başarısız” için": "Only for “Failed”",
     "Paylaşım durumu güncellendi.": "Post status updated.",
     "Detay": "Details",
-    "Yenile": "Refresh"
+    "Yenile": "Refresh",
+    "Önceki resimler (:count)": "Previous images (:count)",
+    "silinmez; tıklayıp geri kullanabilirsin": "never deleted; click to use again",
+    "Bunu kullan": "Use this",
+    "Bu resmin dosyası bulunamadı.": "This image file was not found.",
+    "Resim değiştirildi. Sitede hemen görünür; eski resim \"Önceki resimler\" altında duruyor.": "Image changed. It shows on the site right away; the old image stays under \"Previous images\"."
 }

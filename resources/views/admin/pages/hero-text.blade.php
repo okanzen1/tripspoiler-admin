@@ -131,6 +131,10 @@
                 </div>
                 @error('general') <p class="mt-2 text-xs font-medium text-red-600">{{ $message }}</p> @enderror
                 @error('general_mobile') <p class="mt-2 text-xs font-medium text-red-600">{{ $message }}</p> @enderror
+                <div class="grid gap-x-5 lg:grid-cols-2">
+                    @include('admin.partials.image-history', ['slot' => \App\Models\ImageHistory::bannerSlot($page->key, null), 'current' => $general?->image])
+                    @include('admin.partials.image-history', ['slot' => \App\Models\ImageHistory::bannerSlot($page->key, null, true), 'current' => $general?->image_mobile, 'mobile' => true])
+                </div>
                 <p class="mt-4 text-xs text-slate-500">{{ __($spec['layout']) }}</p>
             </x-admin.card>
         @endif
@@ -338,6 +342,7 @@
                                                     @endif
                                                     <span class="text-xs font-medium text-emerald-700" data-file-name></span>
                                                 </div>
+                                                @include('admin.partials.image-history', ['slot' => \App\Models\ImageHistory::bannerSlot($page->key, $rowCity->id), 'current' => $banner?->image])
                                             </section>
 
                                             {{-- telefon --}}
@@ -366,6 +371,7 @@
                                                         @endif
                                                     </div>
                                                     <span class="mt-1 block text-xs font-medium text-emerald-700" data-file-name></span>
+                                                    @include('admin.partials.image-history', ['slot' => \App\Models\ImageHistory::bannerSlot($page->key, $rowCity->id, true), 'current' => $banner?->image_mobile, 'mobile' => true])
                                                 </div>
                                             </section>
 
@@ -444,6 +450,7 @@
             </x-admin.card>
         @endif
     </form>
+    @include('admin.partials.image-history-form')
 
     <script>
         (() => {
