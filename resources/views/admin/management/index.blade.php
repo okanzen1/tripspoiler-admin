@@ -48,6 +48,7 @@
                 'todo' => \App\Support\TranslationTodo::under(route('pages.index')),
                 'missing' => array_sum(\App\Support\MissingImages::cityBanners()),
                 'stat' => $pagesMissingSeo ? __(':count eksik', ['count' => $pagesMissingSeo]) : __('Tamam'),
+                'warn' => (bool) $pagesMissingSeo,
                 'color' => \App\Support\SectionColor::forRoute('pages'),
                 'icon' => '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" /><path d="M14 3v5h5" />',
             ],
@@ -77,6 +78,7 @@
                 'stat' => \App\Services\Pinterest::connected()
                     ? (\App\Services\Pinterest::enabled() ? __('Açık · günde :count', ['count' => \App\Services\Pinterest::daily()]) : __('Kapalı'))
                     : __('Bağlı değil'),
+                'warn' => !\App\Services\Pinterest::connected() || !\App\Services\Pinterest::enabled(),
                 'color' => 'rose',
                 'icon' => '<circle cx="12" cy="12" r="9" /><path d="M10.5 8.5c3-1.5 6 0 5.5 3s-3 4-4.5 3M11.5 10l-2.5 11" />',
             ],
@@ -99,6 +101,7 @@
                 'stat' => ($last = \App\Services\IndexNow::last()) && !$last['error']
                     ? __('Son: :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp($last['at'], config('app.timezone'))->format('d.m H:i')])
                     : (($last['error'] ?? null) ? __('Hata var') : __('Henüz gönderilmedi')),
+                'warn' => (bool) ($last['error'] ?? false),
                 'color' => 'sky',
                 'icon' => '<path d="M13 2 4 14h7l-1 8 9-12h-7Z" />',
             ],
@@ -163,6 +166,7 @@
                 'description' => 'Çeviriler ve sıradaki işler: ne sürüyor, ne bekliyor, ne başarısız oldu.',
                 'url' => route('queue.index'),
                 'stat' => ($failedJobs = \Illuminate\Support\Facades\DB::table('failed_jobs')->count()) ? __(':count başarısız', ['count' => $failedJobs]) : __(':count sırada', ['count' => \Illuminate\Support\Facades\DB::table('jobs')->count()]),
+                'warn' => (bool) $failedJobs,
                 'color' => \App\Support\SectionColor::forRoute('queue'),
                 'icon' => '<path d="M4 6h16M4 12h10M4 18h7" /><circle cx="18" cy="16" r="3" /><path d="M18 14.5V16l1 1" />',
             ],
@@ -210,7 +214,8 @@
                             @if ($card['missing'] ?? 0)
                                 <span class="rounded-full bg-rose-500 px-2.5 py-1 text-xs font-semibold text-white">{{ __(':count resim eksik', ['count' => $card['missing']]) }}</span>
                             @endif
-                            <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ \App\Support\SectionColor::classes($card['color'], 'soft') }}">{{ $card['stat'] }}</span>
+                            {{-- durum: yeşil = her şey yolunda; kırmızı sadece uyarıda (eksik, kapalı, hata) --}}
+                            <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ ($card['warn'] ?? false) ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700' }}">{{ $card['stat'] }}</span>
                         </span>
                     </div>
                     <h2 class="mt-5 text-lg font-semibold text-slate-900">{{ __($card['title']) }}</h2>
