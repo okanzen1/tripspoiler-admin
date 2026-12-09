@@ -58,19 +58,14 @@
                         $daySent = $dayPins->whereNotNull('pin_id')->count();
                         $isToday = $day->isToday();
                     @endphp
-                    <p class="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-white/70">
-                        {{ $day->format('d.m.Y') }} ·
-                        @if ($day->isFuture()) {{ __('gönderilecek (tahmini)') }}
-                        @elseif ($isToday) {{ __('bugün') }}
-                        @else {{ __('gönderilen') }} @endif
-                    </p>
+                    <p class="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-white/70">{{ $day->translatedFormat('d.m.Y, l') }}</p>
                     <p class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">
                         @if ($day->isFuture())
-                            {{ count($dayPlan) }} <span class="text-lg font-semibold text-white/80">/ {{ $daily }}</span>
+                            {{ count($dayPlan) }} <span class="text-lg font-semibold text-white/80">{{ __('pin gidecek') }}</span>
                         @elseif ($isToday)
-                            {{ $daySent }} <span class="text-lg font-semibold text-white/80">{{ __('gitti') }} · {{ __(':count sırada', ['count' => count($dayPlan)]) }}</span>
+                            {{ $daySent }} <span class="text-lg font-semibold text-white/80">{{ __('pin gitti') }} · {{ __(':count tane daha gidecek', ['count' => count($dayPlan)]) }}</span>
                         @else
-                            {{ $daySent }} <span class="text-lg font-semibold text-white/80">{{ __('pin') }}</span>
+                            {{ $daySent }} <span class="text-lg font-semibold text-white/80">{{ __('pin gitti') }}</span>
                         @endif
                     </p>
                 @endif
@@ -95,12 +90,36 @@
             </ol>
         </div>
         <dl class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            @foreach ([
-                [__('Sırada'), $queueCount + ($activitiesEnabled ? $activityQueueCount : 0), $activitiesEnabled ? __(':blogs blog · :activities aktivite', ['blogs' => $queueCount, 'activities' => $activityQueueCount]) : __('yayında, kapaklı')],
-                [__('Gönderilen'), $sentBlogs + $sentActivities, __(':blogs blog · :activities aktivite', ['blogs' => $sentBlogs, 'activities' => $sentActivities])],
-                [__('Gönderilemeyen'), $failing->count(), __('aşağıda listede')],
-                [__('Kapak resmi yok'), $noCover, __('resim eklenince sıraya girer')],
-            ] as [$label, $value, $hint])
+            @php
+                $queueAll = $queueCount + ($activitiesEnabled ? $activityQueueCount : 0);
+                if ($day) {
+                    $planItems = collect($dayPlan)->pluck('item');
+                    $planActs = $planItems->filter(fn ($i) => $i instanceof \App\Models\Activity)->count();
+                    $okPins = $dayPins->whereNotNull('pin_id');
+                    $okActs = $okPins->whereNotNull('activity_id')->count();
+                    $times = collect($dayPlan)->pluck('at');
+                    // sıra bitişi: bugün kalanlar + sonrası günde $daily
+                    $todayLeft = $day->isToday() ? count($dayPlan) : max(0, $daily - $sentToday);
+                    $finish = now()->addDays((int) ceil(max(0, $queueAll - $todayLeft) / max(1, $daily)));
+                }
+                $cards = !$day ? [
+                    [__('Sırada'), $queueAll, $activitiesEnabled ? __(':blogs blog · :activities aktivite', ['blogs' => $queueCount, 'activities' => $activityQueueCount]) : __('yayında, kapaklı')],
+                    [__('Gönderilen'), $sentBlogs + $sentActivities, __(':blogs blog · :activities aktivite', ['blogs' => $sentBlogs, 'activities' => $sentActivities])],
+                    [__('Gönderilemeyen'), $failing->count(), __('aşağıda listede')],
+                    [__('Kapak resmi yok'), $noCover, __('resim eklenince sıraya girer')],
+                ] : ($day->isFuture() ? [
+                    [__('O gün gidecek'), count($dayPlan), __(':blogs blog · :activities aktivite', ['blogs' => count($dayPlan) - $planActs, 'activities' => $planActs])],
+                    [__('Saatler'), $times->isNotEmpty() ? $times->first()->format('H:i') . '–' . $times->last()->format('H:i') : '—', __('yaklaşık saatte bir')],
+                    [__('O güne kadar gidecek'), $planBefore, __('bugünden o güne kadar, o gün hariç')],
+                    [__('O günden sonra sırada'), max(0, $queueAll - $planBefore - count($dayPlan)), __('sıra :date bitiyor', ['date' => $finish->format('d.m.Y')])],
+                ] : [
+                    [__('Gitti'), $okPins->count(), __(':blogs blog · :activities aktivite', ['blogs' => $okPins->count() - $okActs, 'activities' => $okActs])],
+                    [__('Bugün daha gidecek'), $day->isToday() ? count($dayPlan) : '—', $day->isToday() ? __('aşağıda saatleriyle') : __('geçmiş gün')],
+                    [__('Hata'), $dayPins->whereNull('pin_id')->count(), __('o gün gönderilemeyen')],
+                    [__('Elle gönderilen'), $dayPins->where('manual', true)->whereNotNull('pin_id')->count(), __('sırayı beklemeden')],
+                ]);
+            @endphp
+            @foreach ($cards as [$label, $value, $hint])
                 <div class="rounded-2xl bg-white/12 px-4 py-3 ring-1 ring-white/20 backdrop-blur-sm">
                     <dt class="text-xs font-semibold text-white/75">{{ $label }}</dt>
                     <dd class="mt-0.5 text-2xl font-extrabold tabular-nums">{{ $value }}</dd>
@@ -119,7 +138,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
                 <div>
                     <h2 class="text-sm font-semibold text-slate-900">{{ __(':date günü', ['date' => $day->format('d.m.Y')]) }}</h2>
-                    <p class="text-xs text-slate-500">{{ $dayPlan ? __('Sıradakiler tahminidir: yeni blog, elle gönderim ya da hata sırayı kaydırabilir.') : __('O gün yapılan gönderimler.') }}</p>
+                    <p class="text-xs text-slate-500">{{ $dayPlan ? __('Sıradakiler bu sırayla ve bu saatlerde gider.') : __('O gün yapılan gönderimler.') }}</p>
                 </div>
                 <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-600">{{ $rows->count() }}</span>
             </div>

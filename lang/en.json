@@ -1288,5 +1288,22 @@
     "Gitti": "Sent",
     "Hata": "Error",
     "Otomatik gönderim kapalı; bu gün bir şey gitmez.": "Automatic sending is off; nothing goes out that day.",
-    "Bu gün için gönderim yok.": "Nothing for this day."
+    "Bu gün için gönderim yok.": "Nothing for this day.",
+    "pin gidecek": "pins to send",
+    "pin gitti": "pins sent",
+    ":count tane daha gidecek": ":count more to go",
+    "O gün gidecek": "To send that day",
+    "Saatler": "Times",
+    "yaklaşık saatte bir": "about once an hour",
+    "O güne kadar gidecek": "Before that day",
+    "bugünden o güne kadar, o gün hariç": "from today until that day",
+    "O günden sonra sırada": "Left after that day",
+    "sıra :date bitiyor": "queue ends :date",
+    "Bugün daha gidecek": "Still to go today",
+    "aşağıda saatleriyle": "listed below with times",
+    "geçmiş gün": "past day",
+    "o gün gönderilemeyen": "failed that day",
+    "Elle gönderilen": "Sent manually",
+    "sırayı beklemeden": "without waiting",
+    "Sıradakiler bu sırayla ve bu saatlerde gider.": "Queued pins go out in this order at these times."
 }

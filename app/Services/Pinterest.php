@@ -328,13 +328,14 @@ class Pinterest
     }
 
     /**
-     * Seçilen ileri bir günde otomatik sıranın göndereceği tahmini liste: sendScheduled()'ın saat başı (:07) mantığı
+     * Seçilen ileri bir günde otomatik sıranın göndereceği liste (gönderici aynı sırayı kullanır): sendScheduled()'ın saat başı (:07) mantığı
      * bugünden o güne kadar taklit edilir. Yeni eklenen içerik, hata ve elle gönderim sırayı değiştirebilir.
      *
      * @return array<int, array{at: \Illuminate\Support\Carbon, item: Blog|Activity}>
      */
-    public static function plan(\Illuminate\Support\Carbon $day): array
+    public static function plan(\Illuminate\Support\Carbon $day, ?int &$before = null): array
     {
+        $before = 0;
         $today = now()->startOfDay();
         $days = (int) $today->diffInDays($day->copy()->startOfDay());
         if ($days < 0 || $days > 120) {
@@ -365,6 +366,8 @@ class Pinterest
                     $sent++;
                     if ($d === $days) {
                         $out[] = ['at' => $date->copy()->setTime($h, 7), 'item' => $item];
+                    } else {
+                        $before++;
                     }
                 }
             }

@@ -32,7 +32,8 @@ class PinterestController extends Controller
         $dayPins = $day && !$day->isFuture()
             ? PinterestPin::with(['blog', 'activity.cover'])->whereDate('created_at', $day)->orderBy('created_at')->get()
             : collect();
-        $dayPlan = $day && Pinterest::enabled() && Pinterest::connected() ? Pinterest::plan($day) : [];
+        $planBefore = 0;
+        $dayPlan = $day && Pinterest::enabled() && Pinterest::connected() ? Pinterest::plan($day, $planBefore) : [];
 
         $boards = [];
         $boardsError = null;
@@ -78,6 +79,7 @@ class PinterestController extends Controller
             'day' => $day,
             'dayPins' => $dayPins,
             'dayPlan' => $dayPlan,
+            'planBefore' => $planBefore,
             'maxTries' => Pinterest::MAX_TRIES,
             'trialBlocked' => Pinterest::trialBlocked(),
             'retryHours' => Pinterest::RETRY_HOURS,
