@@ -128,7 +128,7 @@
                 </div>
                 <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-600">{{ $queueCount }}</span>
             </div>
-            <ul class="divide-y divide-slate-100">
+            <ul class="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
                 @forelse ($next as $blog)
                     <li class="flex items-center gap-3 px-6 py-3">
                         <img src="{{ $thumb($blog) }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
@@ -159,7 +159,7 @@
                     </div>
                     <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-600">{{ $activityQueueCount }}</span>
                 </div>
-                <ul class="divide-y divide-slate-100">
+                <ul class="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
                     @forelse ($nextActivities as $activity)
                         <li class="flex items-center gap-3 px-6 py-3">
                             <img src="{{ $activity->cover?->url('sm') }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
@@ -190,7 +190,7 @@
                 </div>
                 <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-700">{{ $sentBlogs + $sentActivities }}</span>
             </div>
-            <ul class="divide-y divide-slate-100">
+            <ul class="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
                 @forelse ($sent as $pin)
                     <li class="flex items-center gap-3 px-6 py-3">
                         @if ($url = $pin->thumb())
