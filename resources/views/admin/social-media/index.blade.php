@@ -145,11 +145,16 @@
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-sm font-semibold text-slate-900">{{ $title }}</p>
                         <div class="mt-1 flex flex-wrap items-center gap-1.5">
-                            @foreach ($group['posts'] as $post)
+                            @php
+                                // satırda iptal edilen kayıt, aynı platformda yerine yenisi varsa gösterilmez (Detay'da durur); yenisi "Yeniden planlandı" olur
+                                $replaced = $group['posts']->where('status', 'cancelled')->pluck('platform')
+                                    ->intersect($group['posts']->where('status', '!=', 'cancelled')->pluck('platform'))->unique();
+                            @endphp
+                            @foreach ($group['posts']->reject(fn ($p) => $p->status === 'cancelled' && $replaced->contains($p->platform)) as $post)
                                 @php
                                     $state = $post->needsStatusCheck() ? 'overdue' : $post->status;
                                     $tone = ['scheduled' => 'bg-sky-50 text-sky-700 ring-sky-200', 'overdue' => 'bg-amber-50 text-amber-800 ring-amber-200', 'published' => 'bg-emerald-50 text-emerald-700 ring-emerald-200', 'failed' => 'bg-rose-50 text-rose-700 ring-rose-200', 'cancelled' => 'bg-slate-100 text-slate-500 ring-slate-200'][$state] ?? 'bg-slate-100 text-slate-600 ring-slate-200';
-                                    $label = $statusOptions[$state] ?? $post->status;
+                                    $label = $state === 'scheduled' && $replaced->contains($post->platform) ? __('Yeniden planlandı') : ($statusOptions[$state] ?? $post->status);
                                 @endphp
                                 <span title="{{ ucfirst($post->platform) }} · {{ $label }}" class="inline-flex items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 text-[11px] font-semibold ring-1 {{ $tone }}">
                                     @include('admin.social-media._platform', ['platform' => $post->platform, 'compact' => true])
