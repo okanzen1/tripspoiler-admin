@@ -154,7 +154,7 @@
                                 <span title="{{ ucfirst($post->platform) }} · {{ $label }}" class="inline-flex items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 text-[11px] font-semibold ring-1 {{ $tone }}">
                                     @include('admin.social-media._platform', ['platform' => $post->platform, 'compact' => true])
                                     <span class="hidden sm:inline">{{ $label }}</span>
-                                    <span class="tabular-nums font-medium opacity-80">{{ $post->shared_at?->copy()->setTimezone(config('app.timezone'))->format('d.m H:i') }}</span>
+                                    <span class="tabular-nums font-medium opacity-80">@php($at = $post->shared_at?->copy()->setTimezone(config('app.timezone'))){{ $at?->format($at->year === now()->year ? 'd.m H:i' : 'd.m.Y H:i') }}</span>
                                 </span>
                             @endforeach
                         </div>

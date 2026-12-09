@@ -48,9 +48,11 @@ class SocialMediaController extends Controller
         } else {
             $from = isset($filters['from']) ? Carbon::parse($filters['from'], $tz)->startOfDay() : null;
             $to = isset($filters['to']) ? Carbon::parse($filters['to'], $tz)->endOfDay() : null;
-            $posts = $this->between($query, $from, $to)->limit(2000)->get();
+            // başlangıç seçildiyse o günden ileri doğru (en yakın tarih üstte); yoksa en yeni üstte
+            $ascending = $from !== null;
+            $posts = $this->between($query, $from, $to, $ascending)->limit(2000)->get();
 
-            $groups = self::group($posts);
+            $groups = self::group($posts, $ascending);
             $page = LengthAwarePaginator::resolveCurrentPage();
             $data = ['groups' => new LengthAwarePaginator($groups->forPage($page, self::GROUPS_PER_PAGE)->values(), $groups->count(),
                 self::GROUPS_PER_PAGE, $page, ['path' => $request->url(), 'query' => $request->query()])];
@@ -104,14 +106,14 @@ class SocialMediaController extends Controller
     }
 
     /** Tarih aralığı planlanan zamana göre (planı olmayan kayıtta kayıt zamanı) */
-    private function between($query, ?Carbon $from, ?Carbon $to)
+    private function between($query, ?Carbon $from, ?Carbon $to, bool $ascending = false)
     {
         $date = 'COALESCE(shared_at, created_at)';
 
         return $query
             ->when($from, fn ($q) => $q->whereRaw("{$date} >= ?", [$from->format('Y-m-d H:i:s')]))
             ->when($to, fn ($q) => $q->whereRaw("{$date} <= ?", [$to->format('Y-m-d H:i:s')]))
-            ->orderByRaw("{$date} DESC")->orderByDesc('id');
+            ->orderByRaw("{$date} " . ($ascending ? 'ASC' : 'DESC'))->orderBy('id', $ascending ? 'asc' : 'desc');
     }
 
     /**
@@ -119,10 +121,10 @@ class SocialMediaController extends Controller
      *
      * @return Collection<int, array{key: string, blog: ?\App\Models\Blog, posts: Collection, images: list<string>, date: ?Carbon}>
      */
-    public static function group(Collection $posts): Collection
+    public static function group(Collection $posts, bool $ascending = false): Collection
     {
         return $posts->groupBy(fn (SocialPost $p) => $p->blog_id ? 'blog-' . $p->blog_id : 'post-' . $p->id)
-            ->map(function (Collection $items, string $key) {
+            ->map(function (Collection $items, string $key) use ($ascending) {
                 // önce Instagram, sonra TikTok; ana görsel ilk kaydınki
                 $items = $items->sortBy(fn (SocialPost $p) => [array_search($p->platform, SocialPost::PLATFORMS), -($p->shared_at?->timestamp ?? 0)])->values();
 
@@ -131,10 +133,10 @@ class SocialMediaController extends Controller
                     'blog' => $items->first()->blog,
                     'posts' => $items,
                     'images' => $items->pluck('image_url')->filter()->unique()->values()->all(),
-                    'date' => $items->map(fn (SocialPost $p) => $p->shared_at ?? $p->created_at)->filter()->max(),
+                    'date' => $items->map(fn (SocialPost $p) => $p->shared_at ?? $p->created_at)->filter()->{$ascending ? 'min' : 'max'}(),
                 ];
             })
-            ->sortByDesc(fn ($g) => $g['date']?->timestamp ?? 0)
+            ->sortBy(fn ($g) => $g['date']?->timestamp ?? 0, SORT_REGULAR, ! $ascending)
             ->values();
     }
 
