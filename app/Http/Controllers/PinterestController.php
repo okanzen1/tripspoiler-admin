@@ -18,8 +18,22 @@ class PinterestController extends Controller
 {
     public function __construct(private Pinterest $pinterest) {}
 
-    public function index()
+    public function index(Request $request)
     {
+        // seçilen gün: geçmiş/bugün = o gün gidenler; ileri gün = sıranın o gün göndereceği tahmini liste
+        $day = null;
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('gun'))) {
+            try {
+                $day = \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $request->query('gun'))->startOfDay();
+            } catch (\Throwable) {
+                $day = null;
+            }
+        }
+        $dayPins = $day && !$day->isFuture()
+            ? PinterestPin::with(['blog', 'activity.cover'])->whereDate('created_at', $day)->orderBy('created_at')->get()
+            : collect();
+        $dayPlan = $day && Pinterest::enabled() && Pinterest::connected() ? Pinterest::plan($day) : [];
+
         $boards = [];
         $boardsError = null;
         if (Pinterest::connected()) {
@@ -61,6 +75,9 @@ class PinterestController extends Controller
             'noCover' => (clone $published)->whereNull('cover_path')->whereDoesntHave('pinterestPins', fn ($q) => $q->whereNotNull('pin_id'))->count(),
             'sent' => PinterestPin::sent()->with(['blog', 'activity.cover'])->latest('id')->limit(300)->get(),
             'failing' => $failing,
+            'day' => $day,
+            'dayPins' => $dayPins,
+            'dayPlan' => $dayPlan,
             'maxTries' => Pinterest::MAX_TRIES,
             'trialBlocked' => Pinterest::trialBlocked(),
             'retryHours' => Pinterest::RETRY_HOURS,

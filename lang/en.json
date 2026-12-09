@@ -1272,5 +1272,21 @@
     "silinmez; tıklayıp geri kullanabilirsin": "never deleted; click to use again",
     "Bunu kullan": "Use this",
     "Bu resmin dosyası bulunamadı.": "This image file was not found.",
-    "Resim değiştirildi. Sitede hemen görünür; eski resim \"Önceki resimler\" altında duruyor.": "Image changed. It shows on the site right away; the old image stays under \"Previous images\"."
+    "Resim değiştirildi. Sitede hemen görünür; eski resim \"Önceki resimler\" altında duruyor.": "Image changed. It shows on the site right away; the old image stays under \"Previous images\".",
+    "Yarın": "Tomorrow",
+    "Toplam gönderilen": "Total sent",
+    "bugün :sent / :daily": "today :sent / :daily",
+    "gönderilecek (tahmini)": "to be sent (estimate)",
+    "bugün": "today",
+    "gönderilen": "sent",
+    "gitti": "sent",
+    ":count sırada": ":count queued",
+    "pin": "pins",
+    ":date günü": ":date",
+    "Sıradakiler tahminidir: yeni blog, elle gönderim ya da hata sırayı kaydırabilir.": "Queued items are an estimate: new blogs, manual sends or errors can shift the order.",
+    "O gün yapılan gönderimler.": "Pins sent that day.",
+    "Gitti": "Sent",
+    "Hata": "Error",
+    "Otomatik gönderim kapalı; bu gün bir şey gitmez.": "Automatic sending is off; nothing goes out that day.",
+    "Bu gün için gönderim yok.": "Nothing for this day."
 }

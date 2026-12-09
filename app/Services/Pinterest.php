@@ -328,6 +328,52 @@ class Pinterest
     }
 
     /**
+     * Seçilen ileri bir günde otomatik sıranın göndereceği tahmini liste: sendScheduled()'ın saat başı (:07) mantığı
+     * bugünden o güne kadar taklit edilir. Yeni eklenen içerik, hata ve elle gönderim sırayı değiştirebilir.
+     *
+     * @return array<int, array{at: \Illuminate\Support\Carbon, item: Blog|Activity}>
+     */
+    public static function plan(\Illuminate\Support\Carbon $day): array
+    {
+        $today = now()->startOfDay();
+        $days = (int) $today->diffInDays($day->copy()->startOfDay());
+        if ($days < 0 || $days > 120) {
+            return [];
+        }
+        $need = self::daily() * ($days + 1);
+        $blogs = self::queue()->limit($need)->get();
+        $activities = self::activitiesEnabled() ? self::activityQueue()->with(['cover', 'city'])->limit($need)->get() : collect();
+
+        $out = [];
+        for ($d = 0; $d <= $days; $d++) {
+            $date = $today->copy()->addDays($d);
+            $sent = $d === 0 ? self::sentToday() : 0;
+            // bugün: bu saatin :07 çalışması geçtiyse bir sonraki saatten başlar
+            $from = $d === 0 ? (int) now()->format('G') + (now()->minute >= 7 ? 1 : 0) : self::FIRST_HOUR;
+            for ($h = max(self::FIRST_HOUR, $from); $h <= self::LAST_HOUR; $h++) {
+                $left = self::daily() - $sent;
+                if ($left <= 0) {
+                    break;
+                }
+                $n = (int) ceil($left / (self::LAST_HOUR - $h + 1));
+                for ($i = 0; $i < $n; $i++) {
+                    $activityTurn = $sent % 2 === 1;
+                    $item = ($activityTurn ? $activities->shift() : $blogs->shift()) ?? ($activityTurn ? $blogs->shift() : $activities->shift());
+                    if (!$item) {
+                        break 3;
+                    }
+                    $sent++;
+                    if ($d === $days) {
+                        $out[] = ['at' => $date->copy()->setTime($h, 7), 'item' => $item];
+                    }
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Saat başı çalışır: günlük hakkı kalan saatlere bölerek gönderir (10/gün ≈ saatte 1).
      *
      * @return int gönderilmeye çalışılan blog sayısı

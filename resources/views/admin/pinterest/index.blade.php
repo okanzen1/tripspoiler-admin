@@ -32,8 +32,48 @@
         <div class="pointer-events-none absolute -right-16 -top-20 -z-10 size-72 rounded-full bg-white/10 blur-2xl" aria-hidden="true"></div>
         <div class="flex flex-wrap items-start justify-between gap-6">
             <div>
-                <p class="text-xs font-bold uppercase tracking-[0.18em] text-white/70">{{ __('Bugün gönderilen') }}</p>
-                <p class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{{ $sentToday }} <span class="text-lg font-semibold text-white/80">/ {{ $daily }}</span></p>
+                @php
+                    $chip = 'rounded-full px-3 py-1.5 text-xs font-semibold transition';
+                    $on = 'bg-white text-[#e60023] shadow-sm';
+                    $off = 'bg-white/15 text-white ring-1 ring-white/25 hover:bg-white/25';
+                    $todayStr = now()->toDateString();
+                    $tomorrowStr = now()->addDay()->toDateString();
+                    $dayStr = $day?->toDateString();
+                @endphp
+                {{-- gün filtresi: varsayılan toplam; bir gün seçilince o günün gönderilenleri / gidecekleri --}}
+                <form method="GET" action="{{ route('pinterest.index') }}" class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('pinterest.index') }}" class="{{ $chip }} {{ !$day ? $on : $off }}">{{ __('Toplam') }}</a>
+                    <a href="{{ route('pinterest.index', ['gun' => $todayStr]) }}" class="{{ $chip }} {{ $dayStr === $todayStr ? $on : $off }}">{{ __('Bugün') }}</a>
+                    <a href="{{ route('pinterest.index', ['gun' => $tomorrowStr]) }}" class="{{ $chip }} {{ $dayStr === $tomorrowStr ? $on : $off }}">{{ __('Yarın') }}</a>
+                    <input type="date" name="gun" value="{{ $dayStr }}" onchange="this.form.submit()"
+                        class="{{ $chip }} {{ $day && !in_array($dayStr, [$todayStr, $tomorrowStr]) ? $on : $off }} [color-scheme:dark] outline-none" />
+                </form>
+
+                @if (!$day)
+                    <p class="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-white/70">{{ __('Toplam gönderilen') }}</p>
+                    <p class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{{ $sentBlogs + $sentActivities }}
+                        <span class="text-lg font-semibold text-white/80">· {{ __('bugün :sent / :daily', ['sent' => $sentToday, 'daily' => $daily]) }}</span></p>
+                @else
+                    @php
+                        $daySent = $dayPins->whereNotNull('pin_id')->count();
+                        $isToday = $day->isToday();
+                    @endphp
+                    <p class="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-white/70">
+                        {{ $day->format('d.m.Y') }} ·
+                        @if ($day->isFuture()) {{ __('gönderilecek (tahmini)') }}
+                        @elseif ($isToday) {{ __('bugün') }}
+                        @else {{ __('gönderilen') }} @endif
+                    </p>
+                    <p class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">
+                        @if ($day->isFuture())
+                            {{ count($dayPlan) }} <span class="text-lg font-semibold text-white/80">/ {{ $daily }}</span>
+                        @elseif ($isToday)
+                            {{ $daySent }} <span class="text-lg font-semibold text-white/80">{{ __('gitti') }} · {{ __(':count sırada', ['count' => count($dayPlan)]) }}</span>
+                        @else
+                            {{ $daySent }} <span class="text-lg font-semibold text-white/80">{{ __('pin') }}</span>
+                        @endif
+                    </p>
+                @endif
                 <p class="mt-1 text-sm text-white/85">
                     @if ($ready)
                         {{ $boardId ? __(':board panosuna, 09:00–21:00 arası yaklaşık saatte bir.', ['board' => $boardName]) : __('Her şehrin kendi panosuna, 09:00–21:00 arası yaklaşık saatte bir.') }}
@@ -69,6 +109,50 @@
             @endforeach
         </dl>
     </div>
+
+    @if ($day)
+        @php
+            $rows = collect($dayPins)->map(fn ($pin) => ['at' => $pin->created_at, 'title' => $pin->title(), 'thumb' => $pin->thumb(), 'kind' => $pin->activity_id ? __('Aktivite') : __('Blog'), 'status' => $pin->pin_id ? 'sent' : 'failed', 'manual' => $pin->manual, 'url' => $pin->url(), 'error' => $pin->error])
+                ->concat(collect($dayPlan)->map(fn ($row) => ['at' => $row['at'], 'title' => $row['item'] instanceof \App\Models\Activity ? $row['item']->getTranslation('name', 'en', false) : $row['item']->getTranslation('title', 'en', false), 'thumb' => $row['item'] instanceof \App\Models\Activity ? $row['item']->cover?->url('sm') : $row['item']->coverUrl('sm'), 'kind' => $row['item'] instanceof \App\Models\Activity ? __('Aktivite') : __('Blog'), 'status' => 'planned', 'manual' => false, 'url' => null, 'error' => null]));
+        @endphp
+        <x-admin.card class="mt-6 overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-900">{{ __(':date günü', ['date' => $day->format('d.m.Y')]) }}</h2>
+                    <p class="text-xs text-slate-500">{{ $dayPlan ? __('Sıradakiler tahminidir: yeni blog, elle gönderim ya da hata sırayı kaydırabilir.') : __('O gün yapılan gönderimler.') }}</p>
+                </div>
+                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-600">{{ $rows->count() }}</span>
+            </div>
+            <ul class="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
+                @forelse ($rows as $row)
+                    <li class="flex items-center gap-3 px-6 py-3">
+                        <span class="w-12 shrink-0 text-sm font-semibold tabular-nums text-slate-500">{{ $row['at']->format('H:i') }}</span>
+                        @if ($row['thumb'])
+                            <img src="{{ $row['thumb'] }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                        @endif
+                        <div class="min-w-0 flex-1">
+                            <p class="line-clamp-1 text-sm font-medium text-slate-800">{{ $row['title'] ?? '—' }}</p>
+                            <p class="text-[11px] text-slate-400">{{ $row['kind'] }}@if ($row['status'] !== 'planned') · {{ $row['manual'] ? __('elle') : __('otomatik') }}@endif</p>
+                            @if ($row['status'] === 'failed' && $row['error'])
+                                <p class="line-clamp-1 text-[11px] text-red-600">{{ $row['error'] }}</p>
+                            @endif
+                        </div>
+                        @if ($row['status'] === 'sent')
+                            <a href="{{ $row['url'] }}" target="_blank" rel="noopener" class="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:underline">{{ __('Gitti') }} ↗</a>
+                        @elseif ($row['status'] === 'failed')
+                            <span class="shrink-0 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">{{ __('Hata') }}</span>
+                        @else
+                            <span class="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">{{ __('Sırada') }}</span>
+                        @endif
+                    </li>
+                @empty
+                    <li class="px-6 py-8 text-center text-sm text-slate-500">
+                        {{ $day->isFuture() && !$enabled ? __('Otomatik gönderim kapalı; bu gün bir şey gitmez.') : __('Bu gün için gönderim yok.') }}
+                    </li>
+                @endforelse
+            </ul>
+        </x-admin.card>
+    @endif
 
     @if ($trialBlocked)
         <div class="mt-6 rounded-2xl bg-amber-50 p-5 ring-1 ring-amber-200">
