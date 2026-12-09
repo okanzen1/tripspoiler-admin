@@ -25,19 +25,29 @@ class Visit extends Model
 
     /**
      * Gerçek ziyaretçiler: demo kayıtlar ve bot sayılan ziyaretçiler hariç (kayıtlar silinmez, sadece gösterilmez).
-     * Bot: Çin'den gelip hiçbir ziyaretinde kaynağı (arama motoru, site, utm) olmayan ziyaretçi.
+     * Bot: (1) Çin'den gelip hiçbir ziyaretinde kaynağı (arama motoru, site, utm) olmayan ziyaretçi; (2) aşağıdaki insan izlerinden hiçbiri olmayan.
      * Bunlar hep "Doğrudan", Chrome/Windows, tek sayfa (/ko/weather, /ko/reviews…); gerçek Çinliler cn.bing.com'dan gelir.
      */
     public function scopeHuman(Builder $query): Builder
     {
         $who = 'COALESCE(ip_hash, visitor_id)';
+        $column = \Illuminate\Support\Facades\DB::raw($who);
+        $hasSource = "COALESCE(NULLIF(utm_source, ''), NULLIF(referrer_host, '')) IS NOT NULL";
         $china = fn () => \Illuminate\Support\Facades\DB::table('visits')->where('country', 'CN')->selectRaw($who);
         // Çinli ama en az bir ziyaretinde kaynağı var (ör. cn.bing.com) → gerçek kişi, gösterilir
-        $sourced = $china()->whereRaw("COALESCE(NULLIF(utm_source, ''), NULLIF(referrer_host, '')) IS NOT NULL");
+        $chinaSourced = $china()->whereRaw($hasSource);
+
+        // İnsan izi olan ziyaretçiler: kaynağı var, telefon/tablet, sayfada 3 sn+ kaldı ya da süre henüz ölçülmedi
+        // (süre sayfadan çıkınca yazılır; şu an okuyan kişi gizlenmesin), ya da partnere tıkladı.
+        // İzi olmayan = bilgisayardan "Doğrudan" girip 0-2 sn'de çıkan, hiçbir şeye tıklamayan (ör. sunuculardan gelen Chrome/Linux)
+        $humanSign = \Illuminate\Support\Facades\DB::table('visits')->selectRaw($who)
+            ->where(fn ($w) => $w->whereRaw($hasSource)->orWhereNull('device')->orWhere('device', '!=', 'desktop')
+                ->orWhereNull('duration')->orWhere('duration', '>=', 3));
+        $clickers = \Illuminate\Support\Facades\DB::table('affiliate_clicks')->selectRaw($who);
 
         return $query->where('visitor_id', 'not like', 'demo_%')
-            ->where(fn ($w) => $w->whereNotIn(\Illuminate\Support\Facades\DB::raw($who), $china())
-                ->orWhereIn(\Illuminate\Support\Facades\DB::raw($who), $sourced));
+            ->where(fn ($w) => $w->whereNotIn($column, $china())->orWhereIn($column, $chinaSourced))
+            ->where(fn ($w) => $w->whereIn($column, $humanSign)->orWhereIn($column, $clickers));
     }
 
     public function prunable(): Builder
