@@ -53,6 +53,12 @@ class SocialMediaController extends Controller
             $posts = $this->between($query, $from, $to, $ascending)->limit(2000)->get();
 
             $groups = self::group($posts, $ascending);
+            if (! $ascending) {
+                // tarih seçilmediyse: bugünden ileriye doğru (bugün üstte), geçmiş paylaşımlar altta en yeniden eskiye
+                $today = now($tz)->startOfDay();
+                [$upcoming, $past] = $groups->partition(fn ($g) => $g['date'] && $g['date']->gte($today));
+                $groups = $upcoming->sortBy(fn ($g) => $g['upcoming']->timestamp)->values()->concat($past->values());
+            }
             $page = LengthAwarePaginator::resolveCurrentPage();
             $data = ['groups' => new LengthAwarePaginator($groups->forPage($page, self::GROUPS_PER_PAGE)->values(), $groups->count(),
                 self::GROUPS_PER_PAGE, $page, ['path' => $request->url(), 'query' => $request->query()])];
@@ -134,6 +140,8 @@ class SocialMediaController extends Controller
                     'posts' => $items,
                     'images' => $items->pluck('image_url')->filter()->unique()->values()->all(),
                     'date' => $items->map(fn (SocialPost $p) => $p->shared_at ?? $p->created_at)->filter()->{$ascending ? 'min' : 'max'}(),
+                    // bugünden sonraki en yakın paylaşım (yoksa null)
+                    'upcoming' => $items->map(fn (SocialPost $p) => $p->shared_at ?? $p->created_at)->filter(fn ($d) => $d->gte(now()->startOfDay()))->min(),
                 ];
             })
             ->sortBy(fn ($g) => $g['date']?->timestamp ?? 0, SORT_REGULAR, ! $ascending)
