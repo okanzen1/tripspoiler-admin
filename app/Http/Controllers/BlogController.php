@@ -42,7 +42,7 @@ class BlogController extends Controller
             ->withQueryString();
 
         // Son 30 günün okunması (analitikteki sayfa görüntülemeleri)
-        $views = Visit::where('page_type', 'blog')->whereIn('page_id', $blogs->pluck('id'))
+        $views = Visit::human()->where('page_type', 'blog')->whereIn('page_id', $blogs->pluck('id'))
             ->where('created_at', '>=', now()->subDays(30)->startOfDay())
             ->selectRaw('page_id, COUNT(*) as total')->groupBy('page_id')->pluck('total', 'page_id');
 

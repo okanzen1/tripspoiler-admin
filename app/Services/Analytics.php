@@ -201,7 +201,7 @@ class Analytics
     {
         $since = now(self::TIMEZONE)->subMinutes(5)->format('Y-m-d H:i:s');
 
-        return Visit::query()->where('visitor_id', 'not like', 'demo_%')->where('created_at', '>=', $since)
+        return Visit::query()->human()->where('created_at', '>=', $since)
             ->distinct()->count(DB::raw('COALESCE(ip_hash, visitor_id)'));
     }
 
@@ -210,7 +210,7 @@ class Analytics
         $now = now(self::TIMEZONE);
         $since = $now->copy()->subMinutes(5)->format('Y-m-d H:i:s');
         $today = $now->copy()->startOfDay()->format('Y-m-d H:i:s');
-        $real = fn () => Visit::query()->where('visitor_id', 'not like', 'demo_%');
+        $real = fn () => Visit::query()->human();
         $lastAt = $real()->max('created_at');
 
         return [
@@ -236,7 +236,7 @@ class Analytics
         $today = now(self::TIMEZONE)->toDateString();
         $from = $filters['from'] ?? $today;
         $to = $filters['to'] ?? $today;
-        $query = Visit::query()->where('visitor_id', 'not like', 'demo_%')
+        $query = Visit::query()->human()
             ->whereBetween('created_at', ["{$from} 00:00:00", "{$to} 23:59:59"])
             ->when($filters['country'] ?? null, fn ($q, $country) => $q->where('country', $country))
             ->when($filters['device'] ?? null, fn ($q, $device) => $q->where('device', $device))
@@ -361,7 +361,7 @@ class Analytics
 
     private function visits(CarbonImmutable $from, CarbonImmutable $to): Builder
     {
-        return $this->filtered(Visit::query()->whereBetween('created_at', [$from, $to]));
+        return $this->filtered(Visit::query()->human()->whereBetween('created_at', [$from, $to]));
     }
 
     private function clicks(CarbonImmutable $from, CarbonImmutable $to): Builder

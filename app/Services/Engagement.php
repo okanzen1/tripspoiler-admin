@@ -34,7 +34,7 @@ class Engagement
 
     private function visits()
     {
-        return Visit::query()->where('visitor_id', 'not like', 'demo_%')
+        return Visit::query()->human()
             ->whereBetween('created_at', [$this->start, $this->end])
             ->whereIn('device', $this->devices());
     }
