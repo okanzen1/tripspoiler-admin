@@ -26,6 +26,7 @@ class SectionColor
         'bulk-email' => 'blue',
         'subscribers' => 'teal',
         'help-requests' => 'pink',
+        'shop-requests' => 'fuchsia',
         'management' => 'orange',
         'pinterest' => 'rose',
         'social-media' => 'pink',

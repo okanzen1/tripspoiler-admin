@@ -118,6 +118,11 @@
                 <path d="M9 11a3 3 0 1 0 6 0 3 3 0 0 0-6 0Z" /><path d="M17.8 17.8A8.5 8.5 0 1 1 20.5 12c0 1.5-.4 3-1.1 4.2L21 21l-4.8-1.6" /><path d="M12 8v.01" />
             </x-admin.nav-link>
 
+            {{-- Mağaza talepleri: yanında yeni talep sayısı; satıcı 48 saattir cevap vermediyse kırmızı (ayrıca bildirim) --}}
+            <x-admin.nav-link route="shop-requests.index" :match="['shop-requests.*']" :label="__('Mağaza talepleri')" :badge="\Illuminate\Support\Facades\Schema::hasTable('shop_requests') ? \App\Models\ShopRequest::unanswered()->count() : 0" :badge-title="__('yeni talep')">
+                <path d="M6 7h12l1 13H5z" /><path d="M9 7a3 3 0 0 1 6 0" /><path d="m9.5 14 2 2 3.5-3.5" />
+            </x-admin.nav-link>
+
             <x-admin.nav-link route="subscribers.index" :match="['subscribers.*']" :label="__('Blog aboneleri')">
                 <path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4Z" /><path d="M8 9h8M8 13h5" />
             </x-admin.nav-link>

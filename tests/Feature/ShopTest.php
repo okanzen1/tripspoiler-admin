@@ -172,4 +172,61 @@ class ShopTest extends TestCase
         $this->actingAs($this->editor)->get(route('reviews.edit', $review))->assertRedirect(route('shop-products.edit', $product));
         $this->actingAs($this->editor)->get(route('faqs.index', ['scope' => 'shop']))->assertOk()->assertSee('Q');
     }
+
+    private function shopRequest(array $overrides = []): \App\Models\ShopRequest
+    {
+        $product = ShopProduct::create(['shop_seller_id' => $this->seller->id, 'name' => ['en' => 'Dress'], 'slug' => 'dress-' . uniqid()]);
+
+        return \App\Models\ShopRequest::create($overrides + [
+            'shop_product_id' => $product->id, 'shop_seller_id' => $this->seller->id, 'product_name' => 'Dress',
+            'name' => 'Ayşe Test', 'email' => 'ayse@example.test', 'phone' => '+49 151 2345678',
+            'details' => ['country' => 'Germany', 'quantity' => 1, 'message' => 'Ready in March?'], 'status' => 'new', 'consented_at' => now(),
+        ]);
+    }
+
+    public function test_requests_are_encrypted_listed_and_managed(): void
+    {
+        $item = $this->shopRequest();
+        $this->assertMatchesRegularExpression('/^SR-\d{5}$/', $item->reference);
+        $row = DB::table('shop_requests')->find($item->id);
+        foreach (['name', 'email', 'phone', 'details'] as $column) {
+            $this->assertStringNotContainsString('Ayşe', (string) $row->{$column});
+            $this->assertStringNotContainsString('example.test', (string) $row->{$column});
+        }
+
+        $this->actingAs($this->editor);
+        $this->get(route('shop-requests.index'))->assertOk()->assertSee($item->reference)->assertSee('Ayşe Test');
+        $this->get(route('shop-requests.index', ['q' => substr($item->reference, 3)]))->assertOk()->assertSee($item->reference);
+        $this->get(route('shop-requests.show', $item))->assertOk()->assertSee('Ready in March?')->assertSee('Germany');
+
+        $this->patch(route('shop-requests.update', $item), ['status' => 'replied'])->assertSessionHas('success');
+        $this->assertSame('replied', $item->fresh()->status);
+        $this->assertNotNull($item->fresh()->seller_replied_at);
+
+        $this->patch(route('shop-requests.update', $item), ['admin_note' => 'Called the seller'])->assertSessionHas('success');
+        $this->assertSame('Called the seller', $item->fresh()->admin_note);
+        $this->assertStringNotContainsString('Called', (string) DB::table('shop_requests')->value('admin_note'));
+    }
+
+    public function test_late_requests_are_flagged_and_notified_once(): void
+    {
+        $item = $this->shopRequest();
+        $item->forceFill(['created_at' => now()->subHours(50)])->save();
+
+        $this->assertTrue($item->fresh()->isLate());
+        $this->actingAs($this->editor)->get(route('shop-requests.index', ['status' => 'late']))->assertOk()->assertSee($item->reference)->assertSee('Cevap gecikti');
+
+        $this->artisan('notify:scan');
+        $this->artisan('notify:scan');
+        $late = DB::table('notifications')->where('data', 'like', '%' . $item->reference . '%')->count();
+        $this->assertSame(User::count(), $late); // her kullanıcıya bir kez
+    }
+
+    public function test_new_request_creates_notification(): void
+    {
+        $this->artisan('notify:scan'); // ilk çalışma: başlangıç noktası
+        $this->shopRequest();
+        $this->artisan('notify:scan');
+        $this->assertTrue(DB::table('notifications')->where('data', 'like', '%"kind":"shop"%')->exists());
+    }
 }

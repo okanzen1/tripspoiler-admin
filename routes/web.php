@@ -233,6 +233,12 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::patch('/yardim-talepleri/{helpRequest}', [\App\Http\Controllers\HelpRequestController::class, 'update'])->name('help-requests.update');
     Route::delete('/yardim-talepleri/{helpRequest}', [\App\Http\Controllers\HelpRequestController::class, 'destroy'])->name('help-requests.destroy');
 
+    // Mağaza talepleri (ürün sayfasındaki form)
+    Route::get('/magaza-talepleri', [\App\Http\Controllers\ShopRequestController::class, 'index'])->name('shop-requests.index');
+    Route::get('/magaza-talepleri/{shopRequest}', [\App\Http\Controllers\ShopRequestController::class, 'show'])->name('shop-requests.show');
+    Route::patch('/magaza-talepleri/{shopRequest}', [\App\Http\Controllers\ShopRequestController::class, 'update'])->name('shop-requests.update');
+    Route::delete('/magaza-talepleri/{shopRequest}', [\App\Http\Controllers\ShopRequestController::class, 'destroy'])->name('shop-requests.destroy');
+
     // Blog aboneleri
     Route::get('/blog-aboneleri', [BlogSubscriberController::class, 'index'])->name('subscribers.index');
     Route::get('/blog-aboneleri/indir', [BlogSubscriberController::class, 'export'])->name('subscribers.export');

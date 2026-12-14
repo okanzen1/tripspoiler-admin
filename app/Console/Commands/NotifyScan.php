@@ -27,6 +27,14 @@ class NotifyScan extends Command
             Notify::everyone('help', __('Yeni yardım talebi: :name', ['name' => $help->name ?: $help->email]), $help->reference, route('help-requests.show', $help));
         });
 
+        // Mağaza talepleri: yeni gelen ve satıcının 48 saattir cevaplamadığı (her talep için bir kez)
+        if (\Illuminate\Support\Facades\Schema::hasTable('shop_requests')) {
+            $this->scan('shop', \App\Models\ShopRequest::query(), function (\App\Models\ShopRequest $item) {
+                Notify::everyone('shop', __('Yeni mağaza talebi: :product', ['product' => $item->product_name]), $item->reference . ' · ' . ($item->name ?: ''), route('shop-requests.show', $item));
+            });
+            $this->lateShopRequests();
+        }
+
         // Ziyaretçinin bıraktığı, onay bekleyen yorumlar (panelden eklenenler zaten onaylı girilir)
         $this->scan('review', Review::where('approved', false)->with('activity'), function (Review $review) {
             Notify::everyone('review', __('Yeni yorum (:rating★): :name', ['rating' => $review->rating, 'name' => $review->name]),
@@ -57,6 +65,18 @@ class NotifyScan extends Command
         $items = (clone $query)->where('id', '>', $last)->orderBy('id')->limit(20)->get();
         Cache::forever($key, max((int) $last, $max));
         $items->each(fn ($item) => rescue(fn () => $notify($item)));
+    }
+
+    /** Satıcı 48 saattir cevap vermedi: bir kez haber ver (misafire mail gitmez; karar panelde) */
+    private function lateShopRequests(): void
+    {
+        $warned = (array) Cache::get('notify:shop_late', []);
+        foreach (\App\Models\ShopRequest::late()->whereNotIn('id', $warned)->limit(20)->get() as $item) {
+            rescue(fn () => Notify::everyone('shop', __('Satıcı 2 gündür cevap vermedi: :ref', ['ref' => $item->reference]),
+                trim($item->product_name . ' · ' . ($item->seller?->name ?? '')), route('shop-requests.show', $item)));
+            $warned[] = $item->id;
+        }
+        Cache::forever('notify:shop_late', array_slice($warned, -500));
     }
 
     /** Başarısız arka plan işleri: adminlere. Çeviri hataları zaten işi başlatana bildirilir, burada sayılmaz. */
