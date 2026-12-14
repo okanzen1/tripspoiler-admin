@@ -199,10 +199,18 @@
                 <template data-repeater-template>
                     @include('admin.partials.review-row', ['review' => []])
                 </template>
-                <button type="button" data-repeater-add
-                    class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-brand-900 ring-1 ring-brand-200 transition hover:bg-brand-50 disabled:opacity-40">
-                    <x-admin.icon name="plus" /> {{ __('Yorum ekle') }}
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" data-repeater-add
+                        class="inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold text-brand-900 ring-1 ring-brand-200 transition hover:bg-brand-50 disabled:opacity-40">
+                        <x-admin.icon name="plus" /> {{ __('Yorum ekle') }}
+                    </button>
+                    @if ($editing)
+                        <a href="{{ route('reviews.create', ['bulk' => 1, 'activity' => $activity->id]) }}"
+                            class="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-100">
+                            <x-admin.icon name="star" /> {{ __('Toplu yorum ekle') }}
+                        </a>
+                    @endif
+                </div>
             </div>
             @foreach ($errors->get('reviews*') as $messages)
                 <p class="text-xs font-medium text-red-600">{{ $messages[0] }}</p>
