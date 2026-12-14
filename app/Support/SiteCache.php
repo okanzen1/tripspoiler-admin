@@ -19,7 +19,8 @@ class SiteCache
         \App\Models\CityGuideSection::class, \App\Models\CityGuideTopic::class, \App\Models\Country::class, \App\Models\Faq::class,
         \App\Models\Feature::class, \App\Models\HeroText::class, \App\Models\Language::class, \App\Models\Page::class,
         \App\Models\PageBanner::class, \App\Models\Partner::class, \App\Models\PartnerLink::class, \App\Models\Redirect::class,
-        \App\Models\Review::class, \App\Models\SectionText::class, \App\Models\Step::class, \App\Models\Setting::class,
+        \App\Models\Review::class, \App\Models\SectionText::class, \App\Models\ShopCategory::class, \App\Models\ShopProduct::class,
+        \App\Models\ShopProductImage::class, \App\Models\ShopSeller::class, \App\Models\Step::class, \App\Models\Setting::class,
     ];
 
     /** Siteyi etkilemeyen, sık yazılan ayarlar (zamanlayıcı, Pinterest, Search Console…) */

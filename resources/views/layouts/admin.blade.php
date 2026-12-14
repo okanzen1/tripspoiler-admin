@@ -79,6 +79,9 @@
             <x-admin.nav-link route="activities.index" :todo="\App\Support\TranslationTodo::area('activities')" :seo="\App\Support\ContentTodo::area('activities')" :match="['activities.*']" :label="__('Aktiviteler')">
                 <path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4Z" /><path d="M14 7v2M14 12v1M14 16v1" />
             </x-admin.nav-link>
+            <x-admin.nav-link route="shop-products.index" :todo="\App\Support\TranslationTodo::area('shop')" :seo="\App\Support\ContentTodo::area('shop')" :match="['shop-products.*', 'shop-categories.*', 'shop-sellers.*']" :label="__('Mağaza')" :badge="\App\Support\MissingImages::shopProducts()" :badge-title="__('resmi eksik ürün')">
+                <path d="M6 7h12l1 13H5z" /><path d="M9 7a3 3 0 0 1 6 0" />
+            </x-admin.nav-link>
             <x-admin.nav-link route="attractions.index" :todo="\App\Support\TranslationTodo::area('attractions')" :seo="\App\Support\ContentTodo::area('attractions')" :match="['attractions.*']" :label="__('Yerler')" :badge="\App\Support\MissingImages::attractions()" :badge-title="__('resmi eksik yer')">
                 <path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6" />
             </x-admin.nav-link>

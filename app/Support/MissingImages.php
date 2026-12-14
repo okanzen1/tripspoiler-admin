@@ -17,6 +17,12 @@ class MissingImages
         return Blog::whereNull('cover_path')->count();
     }
 
+    /** Resmi olmayan mağaza ürünleri (sitede görünmezler) */
+    public static function shopProducts(): int
+    {
+        return \Illuminate\Support\Facades\Schema::hasTable('shop_products') ? \App\Models\ShopProduct::doesntHave('images')->count() : 0;
+    }
+
     /** Resmi olmayan yer sayfaları (Yerler) */
     public static function attractions(): int
     {

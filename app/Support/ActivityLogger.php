@@ -36,12 +36,16 @@ class ActivityLogger
     ];
 
     /** Hiçbir zaman yazılmayan alanlar */
-    private const HIDDEN = ['password', 'remember_token', 'created_at', 'updated_at', 'email_verified_at'];
+    private const HIDDEN = ['password', 'remember_token', 'contact_email', 'created_at', 'updated_at', 'email_verified_at'];
 
     /** Tür → [panelde görünen ad, düzenleme rotası] */
     public const TYPES = [
         'activity' => ['Aktivite', 'activities.edit'],
         'activity_image' => ['Aktivite görseli', null],
+        'shop_product' => ['Mağaza ürünü', 'shop-products.edit'],
+        'shop_product_image' => ['Mağaza ürünü görseli', null],
+        'shop_category' => ['Mağaza kategorisi', 'shop-categories.edit'],
+        'shop_seller' => ['Mağaza satıcısı', 'shop-sellers.edit'],
         'attraction' => ['Yer', 'attractions.edit'],
         'announcement' => ['Duyuru', 'announcements.edit'],
         'blog' => ['Blog yazısı', 'blogs.edit'],

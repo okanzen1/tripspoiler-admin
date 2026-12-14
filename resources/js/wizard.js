@@ -13,6 +13,8 @@ function summaryValue(form, name) {
         if (field.multiple) return field.files.length ? t(":count yeni görsel", { count: field.files.length }) : '—';
         return field.files[0]?.name ?? '—';
     }
+    // Çoklu seçim (name="x[]"): işaretlilerin hepsi
+    if (field?.type === 'checkbox' && name.endsWith('[]')) return fields.filter((el) => el.checked).map((el) => el.dataset.label ?? el.value).join(', ');
     if (field?.type === 'checkbox') return field.dataset.label ?? t('Evet');
     // Boş slug alanı: otomatik üretilecek değeri göster
     if (field?.value === '' && field.dataset.slugFrom && field.placeholder) return `${field.placeholder} (${t('otomatik')})`;

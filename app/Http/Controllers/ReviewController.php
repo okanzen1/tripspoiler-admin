@@ -19,13 +19,13 @@ class ReviewController extends Controller
         $activityId = $request->get('activity');
         $rating = in_array((int) $request->get('rating'), [1, 2, 3, 4, 5], true) ? (int) $request->get('rating') : null;
 
-        $reviews = Review::with('activity')
+        $reviews = Review::with(['activity', 'shopProduct'])
             // ad şifreli: adda arama, adı uyan yorumların id'leriyle (yorum metni açık, doğrudan aranır)
             ->when($search, fn ($q) => $q->where(fn ($q) => $q->where('comment', 'like', "%{$search}%")
                 ->orWhereIn('id', Review::query()->get(['id', 'name'])->filter(fn (Review $r) => str_contains(mb_strtolower((string) $r->name), mb_strtolower($search)))->modelKeys())))
             ->when($status === 'pending', fn ($q) => $q->pending())
             ->when($status === 'approved', fn ($q) => $q->approved())
-            ->when($activityId === 'general', fn ($q) => $q->whereNull('activity_id'))
+            ->when($activityId === 'general', fn ($q) => $q->general())
             ->when(is_numeric($activityId), fn ($q) => $q->where('activity_id', (int) $activityId))
             ->when($rating, fn ($q) => $q->where('rating', $rating))
             ->orderBy('approved') // önce onay bekleyenler
@@ -96,11 +96,17 @@ class ReviewController extends Controller
 
     public function edit(Review $review)
     {
+        // Mağaza ürününün yorumları ürünün sihirbazında (Yorumlar adımı) düzenlenir
+        if ($review->shop_product_id) {
+            return redirect()->route('shop-products.edit', $review->shop_product_id)->with('success', __('Bu yorum mağaza ürününe ait; ürünün Yorumlar adımında düzenlenir.'));
+        }
+
         return view('admin.reviews.form', $this->formData($review));
     }
 
     public function update(ReviewRequest $request, Review $review)
     {
+        abort_if($review->shop_product_id !== null, 404);
         $data = $request->validated();
         $date = \Illuminate\Support\Arr::pull($data, 'review_date');
         $review->fill($data);

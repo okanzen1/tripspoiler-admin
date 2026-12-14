@@ -8,13 +8,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Translatable\HasTranslations;
 
 /**
- * Sıkça sorulan soru: bir aktivitenin ya da blog yazısının sayfasında; ikisi de boşsa genel SSS.
+ * Sıkça sorulan soru: bir aktivitenin, mağaza ürününün ya da blog yazısının sayfasında; hepsi boşsa genel SSS.
  */
 class Faq extends Model
 {
     use HasTranslations;
 
-    protected $fillable = ['activity_id', 'blog_id', 'attraction_id', 'city_id', 'page_key', 'question', 'answer', 'sort_order', 'active'];
+    protected $fillable = ['activity_id', 'shop_product_id', 'blog_id', 'attraction_id', 'city_id', 'page_key', 'question', 'answer', 'sort_order', 'active'];
 
     /** Çok dilli alanlar; panel İngilizce (en) düzenler, diğer diller korunur */
     public array $translatable = ['question', 'answer'];
@@ -34,6 +34,11 @@ class Faq extends Model
         return $this->belongsTo(Activity::class);
     }
 
+    public function shopProduct(): BelongsTo
+    {
+        return $this->belongsTo(ShopProduct::class);
+    }
+
     public function blog(): BelongsTo
     {
         return $this->belongsTo(Blog::class);
@@ -51,7 +56,7 @@ class Faq extends Model
 
     public function scopeGeneral(Builder $query): void
     {
-        $query->whereNull('activity_id')->whereNull('blog_id')->whereNull('city_id')->whereNull('page_key');
+        $query->whereNull('activity_id')->whereNull('shop_product_id')->whereNull('blog_id')->whereNull('city_id')->whereNull('page_key');
     }
 
     /**

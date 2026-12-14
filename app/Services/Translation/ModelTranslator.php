@@ -40,6 +40,9 @@ class ModelTranslator
         'city-guide-section' => \App\Models\CityGuideSection::class,
         'city-guide-topic' => \App\Models\CityGuideTopic::class,
         'attraction' => \App\Models\Attraction::class,
+        'shop-product' => \App\Models\ShopProduct::class,
+        'shop-category' => \App\Models\ShopCategory::class,
+        'shop-seller' => \App\Models\ShopSeller::class,
     ];
 
     /**
@@ -85,7 +88,7 @@ class ModelTranslator
     public function children(Model $model): Collection
     {
         return match (true) {
-            $model instanceof Activity, $model instanceof Blog, $model instanceof \App\Models\Attraction => $model->faqs()->get(),
+            $model instanceof Activity, $model instanceof Blog, $model instanceof \App\Models\Attraction, $model instanceof \App\Models\ShopProduct => $model->faqs()->get(),
             default => collect(),
         };
     }
@@ -351,6 +354,9 @@ class ModelTranslator
             'city-guide' => ['url' => route('city-guides.show', $model->city_id), 'title' => __('Şehir rehberi: :city', ['city' => $model->city?->name])],
             'city-guide-section' => ['url' => route('city-guides.sections.edit', [$model->city_id, $model]), 'title' => $model->city?->name . ' · ' . ($model->getTranslation('title', 'en', false) ?: $model->topic?->getTranslation('name', 'en'))],
             'attraction' => ['url' => route('attractions.edit', $model), 'title' => __('Yer: :name', ['name' => $model->getTranslation('name', 'en')])],
+            'shop-product' => ['url' => route('shop-products.edit', $model), 'title' => __('Mağaza: :name', ['name' => $model->getTranslation('name', 'en')])],
+            'shop-category' => ['url' => route('shop-categories.edit', $model), 'title' => __('Mağaza kategorisi: :name', ['name' => $model->getTranslation('name', 'en')])],
+            'shop-seller' => ['url' => route('shop-sellers.edit', $model), 'title' => __('Satıcı: :name', ['name' => $model->name])],
             'city-guide-topic' => ['url' => route('city-guide-topics.edit', $model), 'title' => __('Rehber alanı: :name', ['name' => $model->getTranslation('name', 'en')])],
         };
     }

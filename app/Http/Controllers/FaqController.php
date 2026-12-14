@@ -17,19 +17,20 @@ class FaqController extends Controller
     {
         $search = trim((string) $request->get('search'));
         // Sekmeler: Anasayfa · Şehir sayfaları (Aktiviteler/Şehirler/Blog) · Aktivite detayı · Blog yazısı · Diğer sayfalar
-        $scope = in_array($request->get('scope'), ['general', 'city', 'activity', 'blog', 'other'], true) ? $request->get('scope') : null;
+        $scope = in_array($request->get('scope'), ['general', 'city', 'activity', 'shop', 'blog', 'other'], true) ? $request->get('scope') : null;
         $cityPages = ['activities', 'cities', 'blog'];
         $cityId = $request->integer('city') ?: null;
-        $cityScope = fn ($q) => $q->whereNull('activity_id')->whereNull('blog_id')->where(fn ($w) => $w->whereIn('page_key', $cityPages)->orWhere(fn ($c) => $c->whereNull('page_key')->whereNotNull('city_id')));
+        $cityScope = fn ($q) => $q->whereNull('activity_id')->whereNull('shop_product_id')->whereNull('blog_id')->where(fn ($w) => $w->whereIn('page_key', $cityPages)->orWhere(fn ($c) => $c->whereNull('page_key')->whereNotNull('city_id')));
         $otherScope = fn ($q) => $q->whereNotNull('page_key')->whereNotIn('page_key', $cityPages);
         $activityId = $request->integer('activity') ?: null;
         $blogId = $request->integer('blog') ?: null;
         $status = in_array($request->get('status'), ['active', 'passive'], true) ? $request->get('status') : null;
 
-        $faqs = Faq::with(['activity', 'blog', 'city', 'page'])
+        $faqs = Faq::with(['activity', 'shopProduct', 'blog', 'city', 'page'])
             ->when($search, fn ($q) => $q->where(fn ($q) => $q->where('question->en', 'like', "%{$search}%")->orWhere('answer->en', 'like', "%{$search}%")))
             ->when($scope === 'general', fn ($q) => $q->general())
             ->when($scope === 'activity', fn ($q) => $q->whereNotNull('activity_id'))
+            ->when($scope === 'shop', fn ($q) => $q->whereNotNull('shop_product_id'))
             ->when($scope === 'blog', fn ($q) => $q->whereNotNull('blog_id'))
             ->when($scope === 'city', $cityScope)
             ->when($scope === 'other', $otherScope)
@@ -37,10 +38,11 @@ class FaqController extends Controller
             ->when($activityId, fn ($q) => $q->where('activity_id', $activityId))
             ->when($blogId, fn ($q) => $q->where('blog_id', $blogId))
             ->when($status, fn ($q) => $q->where('active', $status === 'active'))
-            ->orderByRaw('page_key IS NOT NULL, city_id IS NOT NULL, activity_id IS NOT NULL, blog_id IS NOT NULL')
+            ->orderByRaw('page_key IS NOT NULL, city_id IS NOT NULL, activity_id IS NOT NULL, shop_product_id IS NOT NULL, blog_id IS NOT NULL')
             ->orderBy('page_key')
             ->orderBy('city_id')
             ->orderBy('activity_id')
+            ->orderBy('shop_product_id')
             ->orderBy('blog_id')
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -62,6 +64,7 @@ class FaqController extends Controller
                 'general' => Faq::general()->count(),
                 'city' => $cityScope(Faq::query())->count(),
                 'activity' => Faq::whereNotNull('activity_id')->count(),
+                'shop' => Faq::whereNotNull('shop_product_id')->count(),
                 'blog' => Faq::whereNotNull('blog_id')->count(),
                 'other' => $otherScope(Faq::query())->count(),
             ],
@@ -99,11 +102,17 @@ class FaqController extends Controller
 
     public function edit(Faq $faq)
     {
+        // Mağaza ürününün soruları ürünün sihirbazında (SSS adımı) düzenlenir
+        if ($faq->shop_product_id) {
+            return redirect()->route('shop-products.edit', $faq->shop_product_id)->with('success', __('Bu soru mağaza ürününe ait; ürünün SSS adımında düzenlenir.'));
+        }
+
         return view('admin.faqs.form', $this->formData($faq));
     }
 
     public function update(FaqRequest $request, Faq $faq)
     {
+        abort_if($faq->shop_product_id !== null, 404);
         $owner = $request->owner();
         $moved = $faq->activity_id !== $owner['activity_id'] || $faq->blog_id !== $owner['blog_id']
             || $faq->city_id !== $owner['city_id'] || $faq->page_key !== $owner['page_key'];
@@ -151,7 +160,7 @@ class FaqController extends Controller
         $faqs = Faq::whereIn('id', $ids)->get()->keyBy('id');
         $first = $faqs->first();
         abort_if(!$first || $faqs->count() !== count($ids), 422);
-        abort_if($faqs->contains(fn (Faq $faq) => $faq->activity_id !== $first->activity_id || $faq->blog_id !== $first->blog_id
+        abort_if($faqs->contains(fn (Faq $faq) => $faq->activity_id !== $first->activity_id || $faq->shop_product_id !== $first->shop_product_id || $faq->blog_id !== $first->blog_id
             || $faq->city_id !== $first->city_id || $faq->page_key !== $first->page_key), 422, __('Sorular farklı yerlerde.'));
 
         // Aynı sıra numarası olanlar (eski kayıtlar) ayrışsın diye boşlukları da sırayla doldur
@@ -173,6 +182,7 @@ class FaqController extends Controller
     {
         return match (true) {
             $faq->activity_id !== null => $faq->activity?->name ?? __('Aktivite'),
+            $faq->shop_product_id !== null => __('Mağaza') . ' · ' . ($faq->shopProduct?->name ?? ''),
             $faq->blog_id !== null => 'Blog · ' . ($faq->blog?->title ?? ''),
             $faq->city_id !== null => __('Şehir') . ' · ' . ($faq->city?->name ?? ''),
             $faq->page_key !== null => __('Sayfa') . ' · ' . ($faq->page?->name ?? $faq->page_key),
@@ -225,7 +235,7 @@ class FaqController extends Controller
      */
     private function siblings(Faq $faq)
     {
-        return Faq::where('activity_id', $faq->activity_id)->where('blog_id', $faq->blog_id)
+        return Faq::where('activity_id', $faq->activity_id)->where('shop_product_id', $faq->shop_product_id)->where('blog_id', $faq->blog_id)
             ->where('city_id', $faq->city_id)->where('page_key', $faq->page_key);
     }
 

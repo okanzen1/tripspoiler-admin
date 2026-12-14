@@ -89,6 +89,8 @@
                                 <span class="text-xs text-slate-500">{{ $review->created_at->locale(app()->getLocale())->translatedFormat('j M Y H:i') }}</span>
                                 @if ($review->activity)
                                     <a href="{{ route('activities.edit', $review->activity) }}" class="max-w-72 truncate rounded-md bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-900 hover:underline">{{ $review->activity->name }}</a>
+                                @elseif ($review->shopProduct)
+                                    <a href="{{ route('shop-products.edit', $review->shopProduct) }}" class="max-w-72 truncate rounded-md bg-fuchsia-50 px-2 py-0.5 text-xs font-medium text-fuchsia-700 hover:underline">{{ __('Mağaza') }} · {{ $review->shopProduct->name }}</a>
                                 @else
                                     <span class="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">{{ __('Genel') }}</span>
                                 @endif

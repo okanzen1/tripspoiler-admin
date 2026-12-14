@@ -2,23 +2,24 @@
 
 namespace App\Support;
 
-use App\Models\Activity;
+use Illuminate\Database\Eloquent\Model;
 
 /**
- * Aktivite sihirbazındaki yorum listesini kaydeder: formdan çıkarılanlar silinir, mevcutlar güncellenir
+ * Aktivite / mağaza ürünü sihirbazındaki yorum listesini kaydeder: formdan çıkarılanlar silinir, mevcutlar güncellenir
  * (e-posta ve tarih korunur), yeni satırlar elle eklenmiş yorum olarak kaydedilir. Boş satırlar atlanır.
  */
 class ReviewSync
 {
-    public static function sync(Activity $activity, array $rows): void
+    /** @param  Model  $owner  reviews() ilişkisi olan kayıt (Activity, ShopProduct) */
+    public static function sync(Model $owner, array $rows): void
     {
         $rows = collect($rows)->filter(fn ($row) => filled($row['name'] ?? null) && filled($row['comment'] ?? null))->values();
-        $existing = $activity->reviews()->get()->keyBy('id');
+        $existing = $owner->reviews()->get()->keyBy('id');
 
-        $activity->reviews()->whereNotIn('id', $rows->pluck('id')->filter())->delete();
+        $owner->reviews()->whereNotIn('id', $rows->pluck('id')->filter())->delete();
 
         foreach ($rows as $row) {
-            $review = $existing->get((int) ($row['id'] ?? 0)) ?? $activity->reviews()->make();
+            $review = $existing->get((int) ($row['id'] ?? 0)) ?? $owner->reviews()->make();
             $review->fill([
                 'name' => trim($row['name']),
                 'rating' => (int) $row['rating'],

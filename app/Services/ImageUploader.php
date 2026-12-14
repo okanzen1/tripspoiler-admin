@@ -69,6 +69,16 @@ class ImageUploader
     }
 
     /**
+     * Mağaza ürünü görseli: aktivite görseli gibi en fazla 1600x1200 + küçük kopya.
+     *
+     * @return array{path: string, width: int, height: int}
+     */
+    public function shop(UploadedFile|string $file): array
+    {
+        return $this->save('shop', $this->images->read($file)->scaleDown(1600, 1200), 82, small: true);
+    }
+
+    /**
      * Blog kapak görseli: en fazla 1600x1200 + küçük kopya.
      */
     public function cover(UploadedFile|string $file, ?string $replace = null): string

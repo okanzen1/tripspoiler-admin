@@ -19,6 +19,7 @@ class TranslationTodo
     /** Menüdeki yerler → kayıt türleri */
     public const AREAS = [
         'activities' => ['activity'],
+        'shop' => ['shop-product', 'shop-category', 'shop-seller'],
         'attractions' => ['attraction'],
         'blogs' => ['blog'],
         'city-guides' => ['city-guide', 'city-guide-section', 'city-guide-topic'],
@@ -153,7 +154,12 @@ class TranslationTodo
                     continue; // düzenleme sayfası bulunamayan eski kayıt
                 }
                 // SSS bir aktiviteye / blog yazısına aitse o kaydın listesinde de görünsün
-                $parent = $type === 'faq' ? ($model->activity_id ? 'activity:' . $model->activity_id : ($model->blog_id ? 'blog:' . $model->blog_id : null)) : null;
+                $parent = $type === 'faq' ? match (true) {
+                    (bool) $model->activity_id => 'activity:' . $model->activity_id,
+                    (bool) $model->shop_product_id => 'shop-product:' . $model->shop_product_id,
+                    (bool) $model->blog_id => 'blog:' . $model->blog_id,
+                    default => null,
+                } : null;
                 $items[] = ['type' => $type, 'id' => $model->getKey(), 'url' => $owner['url'], 'title' => (string) $owner['title'], 'locales' => $pending, 'missing' => $missing, 'parent' => $parent];
             }
         }

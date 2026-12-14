@@ -106,6 +106,17 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::patch('/aktiviteler-siralama', [ActivityController::class, 'reorder'])->name('activities.reorder');
     Route::patch('/aktiviteler/{activity}/durum', [ActivityController::class, 'toggle'])->name('activities.toggle');
     Route::patch('/aktiviteler/{activity}/populer', [ActivityController::class, 'togglePopular'])->name('activities.popular');
+    // Mağaza (sitede /shop): ürünler ve kategoriler; satıcılar (gerçek e-postaları) sadece admin'de
+    Route::resource('magaza/urunler', \App\Http\Controllers\ShopProductController::class)
+        ->except('show')->names('shop-products')->parameters(['urunler' => 'product']);
+    Route::patch('/magaza/urunler-siralama', [\App\Http\Controllers\ShopProductController::class, 'reorder'])->name('shop-products.reorder');
+    Route::patch('/magaza/urunler/{product}/durum', [\App\Http\Controllers\ShopProductController::class, 'toggle'])->name('shop-products.toggle');
+    Route::patch('/magaza/urunler/{product}/one-cikan', [\App\Http\Controllers\ShopProductController::class, 'toggleFeatured'])->name('shop-products.featured');
+    Route::resource('magaza/kategoriler', \App\Http\Controllers\ShopCategoryController::class)
+        ->except('show')->names('shop-categories')->parameters(['kategoriler' => 'category']);
+    Route::patch('/magaza/kategoriler-siralama', [\App\Http\Controllers\ShopCategoryController::class, 'reorder'])->name('shop-categories.reorder');
+    Route::patch('/magaza/kategoriler/{category}/durum', [\App\Http\Controllers\ShopCategoryController::class, 'toggle'])->name('shop-categories.toggle');
+
     // Partner bağlantıları: aktivite listesinin sonundaki "Aradığını bulamadın mı?" kartları
     Route::resource('partner-baglantilari', \App\Http\Controllers\PartnerLinkController::class)
         ->except('show')->names('partner-links')->parameters(['partner-baglantilari' => 'partnerLink']);
@@ -309,6 +320,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::put('/sayfalar/{page}/hero', [\App\Http\Controllers\PageHeroTextController::class, 'update'])->name('pages.hero-text.update');
     Route::get('/sayfalar/{page}/banner', [\App\Http\Controllers\PageHeroController::class, 'edit'])->name('pages.hero');
     Route::put('/sayfalar/{page}/banner', [\App\Http\Controllers\PageHeroController::class, 'update'])->name('pages.hero.update');
+
+    // Mağaza satıcıları: gerçek e-posta adresleri burada (sadece admin)
+    Route::resource('magaza/saticilar', \App\Http\Controllers\ShopSellerController::class)
+        ->except('show')->names('shop-sellers')->parameters(['saticilar' => 'seller']);
+    Route::patch('/magaza/saticilar/{seller}/durum', [\App\Http\Controllers\ShopSellerController::class, 'toggle'])->name('shop-sellers.toggle');
 
     Route::resource('partnerler', PartnerController::class)
         ->except('show')

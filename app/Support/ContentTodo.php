@@ -26,6 +26,7 @@ class ContentTodo
     /** Menüdeki yerler → kayıt türleri */
     public const AREAS = [
         'activities' => ['activity'],
+        'shop' => ['shop-product'],
         'attractions' => ['attraction'],
         'blogs' => ['blog'],
         'city-guides' => ['city-guide', 'city-guide-section'],
@@ -33,7 +34,7 @@ class ContentTodo
     ];
 
     /** Önbelleği silen modeller */
-    public const MODELS = [Activity::class, Attraction::class, Blog::class, Page::class, CityGuide::class, CityGuideSection::class, CityGuideTopic::class];
+    public const MODELS = [Activity::class, \App\Models\ShopProduct::class, Attraction::class, Blog::class, Page::class, CityGuide::class, CityGuideSection::class, CityGuideTopic::class];
 
     private static ?Collection $items = null;
 
@@ -105,6 +106,14 @@ class ContentTodo
 
         foreach (Activity::orderBy('city_id')->orderBy('sort_order')->get() as $m) {
             $add('activity', $m, route('activities.edit', $m), self::en($m, 'name') ?: '#' . $m->id, [
+                __('SEO başlığı') => self::filled($m, 'meta_title'),
+                __('SEO açıklaması') => self::filled($m, 'meta_description'),
+                __('Açıklama') => self::filled($m, 'description'),
+            ]);
+        }
+
+        foreach (\App\Models\ShopProduct::orderBy('sort_order')->get() as $m) {
+            $add('shop-product', $m, route('shop-products.edit', $m), self::en($m, 'name') ?: '#' . $m->id, [
                 __('SEO başlığı') => self::filled($m, 'meta_title'),
                 __('SEO açıklaması') => self::filled($m, 'meta_description'),
                 __('Açıklama') => self::filled($m, 'description'),

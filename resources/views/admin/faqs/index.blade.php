@@ -22,7 +22,7 @@
     <x-admin.todo-list :types="['faq']" />
     <x-admin.card class="overflow-hidden">
         <x-admin.filter-bar :search="$search" placeholder="Soru ya da cevapta ara…"
-            :tabs="['name' => 'scope', 'value' => $scope, 'options' => ['' => ['Tümü', array_sum($counts)], 'general' => ['Anasayfa', $counts['general']], 'city' => ['Aktiviteler · Şehirler · Blog', $counts['city']], 'activity' => ['Aktivite sayfası', $counts['activity']], 'blog' => ['Blog yazısı', $counts['blog']], 'other' => ['Diğer sayfalar', $counts['other']]]]"
+            :tabs="['name' => 'scope', 'value' => $scope, 'options' => ['' => ['Tümü', array_sum($counts)], 'general' => ['Anasayfa', $counts['general']], 'city' => ['Aktiviteler · Şehirler · Blog', $counts['city']], 'activity' => ['Aktivite sayfası', $counts['activity']], 'shop' => ['Mağaza ürünü', $counts['shop']], 'blog' => ['Blog yazısı', $counts['blog']], 'other' => ['Diğer sayfalar', $counts['other']]]]"
             :filters="array_values(array_filter([
                 $cities->isNotEmpty() && in_array($scope, [null, 'city'], true) ? ['name' => 'city', 'label' => 'Şehir', 'value' => $cityId, 'options' => $cities->pluck('name', 'id')->all(), 'icon' => 'pin'] : null,
                 $activities->isNotEmpty() && in_array($scope, [null, 'activity'], true) ? ['name' => 'activity', 'label' => 'Aktivite', 'value' => $activityId, 'options' => $activities->mapWithKeys(fn ($a) => [$a->id => \Illuminate\Support\Str::limit($a->name, 45)])->all(), 'icon' => 'ticket'] : null,
@@ -43,7 +43,7 @@
             </div>
             <ul class="divide-y divide-slate-100 border-t border-slate-100" data-sortable-grid data-sortable-list data-order-key="faqs" data-order-url="{{ route('faqs.reorder') }}">
                 @foreach ($faqs as $faq)
-                    <li class="flex items-start gap-3 py-4 pl-2 pr-6 transition hover:bg-slate-50/60" data-card="{{ $faq->id }}" data-group="{{ $faq->activity_id }}|{{ $faq->blog_id }}|{{ $faq->city_id }}|{{ $faq->page_key }}">
+                    <li class="flex items-start gap-3 py-4 pl-2 pr-6 transition hover:bg-slate-50/60" data-card="{{ $faq->id }}" data-group="{{ $faq->activity_id }}|{{ $faq->shop_product_id }}|{{ $faq->blog_id }}|{{ $faq->city_id }}|{{ $faq->page_key }}">
                         <span data-drag-handle draggable="true" title="{{ __('Sürükleyerek sırala') }}" aria-label="{{ __('Sürükleyerek sırala') }}"
                             class="mt-6 grid h-10 w-8 shrink-0 cursor-grab place-items-center rounded-lg text-slate-300 transition hover:bg-slate-100 hover:text-slate-600 active:cursor-grabbing">
                             <svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5" /><circle cx="15" cy="6" r="1.5" /><circle cx="9" cy="12" r="1.5" /><circle cx="15" cy="12" r="1.5" /><circle cx="9" cy="18" r="1.5" /><circle cx="15" cy="18" r="1.5" /></svg>
@@ -52,6 +52,8 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 @if ($faq->activity)
                                     <a href="{{ route('activities.edit', $faq->activity) }}" class="max-w-80 truncate rounded-md bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-900 hover:underline" title="{{ $faq->activity->name }}">{{ $faq->activity->name }}</a>
+                                @elseif ($faq->shopProduct)
+                                    <a href="{{ route('shop-products.edit', $faq->shopProduct) }}" class="max-w-80 truncate rounded-md bg-fuchsia-50 px-2 py-0.5 text-xs font-medium text-fuchsia-700 hover:underline" title="{{ $faq->shopProduct->name }}">{{ __('Mağaza') }} · {{ $faq->shopProduct->name }}</a>
                                 @elseif ($faq->page_key && $faq->city)
                                     <span class="rounded-md bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700">{{ $faq->page?->name ?? $faq->page_key }} · {{ $faq->city->name }}</span>
                                 @elseif ($faq->city)
