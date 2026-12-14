@@ -37,12 +37,14 @@ class Visit extends Model
         // Çinli ama en az bir ziyaretinde kaynağı var (ör. cn.bing.com) → gerçek kişi, gösterilir
         $chinaSourced = $china()->whereRaw($hasSource);
 
-        // İnsan izi olan ziyaretçiler: kaynağı var, telefon/tablet, sayfada 3 sn+ kaldı ya da süre henüz ölçülmedi
-        // (süre sayfadan çıkınca yazılır; şu an okuyan kişi gizlenmesin), ya da partnere tıkladı.
+        // İnsan izi olan ziyaretçiler: kaynağı var, telefon/tablet, sayfada 3 sn+ kaldı ya da son 30 dk içinde girdi ve süre
+        // henüz ölçülmedi (süre sayfadan çıkınca yazılır; şu an okuyan kişi gizlenmesin), ya da partnere tıkladı.
+        // 30 dk geçip süresi hâlâ yoksa ("bilinmiyor") sayfa hiç çalışmamış demektir → bot.
         // İzi olmayan = bilgisayardan "Doğrudan" girip 0-2 sn'de çıkan, hiçbir şeye tıklamayan (ör. sunuculardan gelen Chrome/Linux)
         $humanSign = \Illuminate\Support\Facades\DB::table('visits')->selectRaw($who)
             ->where(fn ($w) => $w->whereRaw($hasSource)->orWhereNull('device')->orWhere('device', '!=', 'desktop')
-                ->orWhereNull('duration')->orWhere('duration', '>=', 3));
+                ->orWhere(fn ($n) => $n->whereNull('duration')->where('created_at', '>=', now()->subMinutes(30)))
+                ->orWhere('duration', '>=', 3));
         $clickers = \Illuminate\Support\Facades\DB::table('affiliate_clicks')->selectRaw($who);
 
         return $query->where('visitor_id', 'not like', 'demo_%')
