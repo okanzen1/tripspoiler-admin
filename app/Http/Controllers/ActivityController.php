@@ -29,13 +29,16 @@ class ActivityController extends Controller
         $type = ActivityType::tryFrom((string) $request->get('type'));
         $popular = in_array($request->get('popular'), ['yes', 'no'], true) ? $request->get('popular') : null;
 
-        $activities = Activity::with(['city.country', 'partner', 'cover'])
+        // Durum dışındaki filtreler; sekmelerdeki sayılar (Tümü/Yayında/Pasif) da bunlara göre sayılır
+        $filtered = fn () => Activity::query()
             ->when($search, fn ($q) => $q->where(fn ($q) => $q->where('name->en', 'like', "%{$search}%")->orWhere('slug', 'like', "%{$search}%")))
-            ->when($status, fn ($q) => $q->where('active', $status === 'active'))
             ->when($cityId, fn ($q) => $q->where('city_id', $cityId))
             ->when($partnerId, fn ($q) => $q->where('partner_id', $partnerId))
             ->when($type, fn ($q) => $q->where('type', $type))
-            ->when($popular, fn ($q) => $q->where('is_popular', $popular === 'yes'))
+            ->when($popular, fn ($q) => $q->where('is_popular', $popular === 'yes'));
+
+        $activities = $filtered()->with(['city.country', 'partner', 'cover'])
+            ->when($status, fn ($q) => $q->where('active', $status === 'active'))
             ->orderBy('city_id')
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -68,6 +71,8 @@ class ActivityController extends Controller
             'filterCities' => City::with('country')->whereHas('activities')->orderBy('name')->get(),
             'activeCount' => Activity::active()->count(),
             'totalCount' => Activity::count(),
+            'filteredActive' => $filtered()->where('active', true)->count(),
+            'filteredTotal' => $filtered()->count(),
         ]);
     }
 

@@ -22,7 +22,7 @@
     <x-admin.content-todo :types="['activity']" />
     <x-admin.card class="overflow-hidden">
         <x-admin.filter-bar :search="$search" placeholder="Aktivite adı ya da URL ara…"
-            :tabs="['name' => 'status', 'value' => $status, 'options' => ['' => ['Tümü', $totalCount], 'active' => ['Yayında', $activeCount], 'passive' => ['Pasif', $totalCount - $activeCount]]]"
+            :tabs="['name' => 'status', 'value' => $status, 'options' => ['' => ['Tümü', $filteredTotal], 'active' => ['Yayında', $filteredActive], 'passive' => ['Pasif', $filteredTotal - $filteredActive]]]"
             :filters="[
                 ['name' => 'city', 'label' => 'Şehir', 'value' => $cityId, 'options' => $filterCities->mapWithKeys(fn ($c) => [$c->id => $c->country->flag . ' ' . $c->name])->all(), 'icon' => 'pin'],
                 ['name' => 'partner', 'label' => 'Partner', 'value' => $partnerId, 'options' => $filterPartners->all(), 'icon' => 'link'],
