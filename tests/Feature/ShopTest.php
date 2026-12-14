@@ -155,6 +155,11 @@ class ShopTest extends TestCase
         $this->get(route('shop-products.edit', $product))->assertOk();
         $this->get(route('shop-categories.index'))->assertOk()->assertSee('Wedding');
         $this->get(route('shop-sellers.edit', $this->seller))->assertOk()->assertSee('orders@atelier.test');
+
+        // Sayfalar › Mağaza: üst fotoğraf ve yazılar, bölümler
+        $page = \App\Models\Page::where('key', 'shop')->firstOrFail();
+        $this->get(route('pages.hero-text', $page))->assertOk()->assertSee('Local finds');
+        $this->get(route('pages.sections', $page))->assertOk()->assertSee('Ürün listesi');
     }
 
     public function test_shop_faq_and_review_open_in_product_wizard(): void

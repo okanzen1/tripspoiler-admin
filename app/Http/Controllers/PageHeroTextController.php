@@ -54,6 +54,12 @@ class PageHeroTextController extends Controller
             'title_highlight' => ['Vurgulu kısım', 'Başlığın kırmızı devamı.', 'your trip', 60],
             'description' => ['Açıklama', 'Başlığın altındaki kısa yazı.', 'Answer a few quick questions and we will help you…', 300],
         ],
+        'shop' => [
+            'eyebrow' => ['Üst etiket', 'Başlığın üstündeki küçük kırmızı yazı.', 'Shop', 40],
+            'title' => ['Başlık', 'Büyük beyaz başlık.', 'Local finds', 60],
+            'title_highlight' => ['Vurgulu kısım', 'Başlığın kırmızı devamı.', 'we love', 60],
+            'description' => ['Açıklama', 'Başlığın altındaki kısa yazı. "Satış yapmıyoruz, tanıtıyoruz" mesajı burada da geçsin.', 'Hand-picked products from local makers. We don\'t sell them ourselves: send a request and the seller gets back to you through TripSpoiler.', 300],
+        ],
         'campaigns' => [
             'eyebrow' => ['Üst etiket', 'Başlığın üstündeki küçük etiket.', 'Deals', 40],
             'title' => ['Başlık', 'Büyük başlık.', 'Travel deals & discount codes', 80],
@@ -83,7 +89,7 @@ class PageHeroTextController extends Controller
 
     /** Fotoğraflı hero'su olan sayfalar (kadraj + karartma) */
     // Blog, İletişim ve Gizlilik'te fotoğraflı banner yok: kadraj/karartma ayarı orada bir şeyi değiştirmez, gösterilmez
-    public const VISUAL = ['activities', 'cities', 'about', 'reviews', 'weather', 'time', 'plan'];
+    public const VISUAL = ['activities', 'cities', 'about', 'reviews', 'weather', 'time', 'plan', 'shop'];
 
     public const OVERLAYS = ['soft', 'medium', 'strong'];
 

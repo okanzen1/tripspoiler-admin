@@ -30,6 +30,7 @@ class PageSections
         'activities' => ['Aktivite listesi', 'Sayfanın asıl içeriği: filtreler, arama ve aktivite kartları. Kapatılamaz, yeri değiştirilebilir.'],
         'reviews' => ['Yorum listesi', 'Puan özeti, yıldız süzgeci ve yorumlar. Kapatılamaz, yeri değiştirilebilir.'],
         'post' => ['Yazı içeriği', 'Yazının kendisi ve içindeki aktiviteler. Kapatılamaz, yeri değiştirilebilir.'],
+        'shop' => ['Ürün listesi', 'Sayfanın asıl içeriği: "satış yapmıyoruz" kutusu, kategori düğmeleri ve ürün kartları. Kapatılamaz, yeri değiştirilebilir.'],
         'activity' => ['Aktivite içeriği', 'Galeri, bilgiler, açıklama ve "Uygunluğu kontrol et" kutusu. Kapatılamaz, yeri değiştirilebilir.'],
     ];
 
@@ -55,6 +56,7 @@ class PageSections
         'weather' => ['faq'],
         'time' => ['faq'],
         'plan' => ['faq', 'reviews'],
+        'shop' => ['faq', 'reviews'],
     ];
 
     /**
@@ -82,7 +84,7 @@ class PageSections
      * @return array<string, array{0: string, 1: string, 2: bool}>
      */
     /** Şehirle ilgisi olmayan sayfalar: şehre bağlı bölümler (popüler, blog, şehirler çağrısı) yok, SSS sadece sayfanın */
-    public const NO_CITY = ['contact', 'about', 'privacy', 'reviews', 'rates', 'campaigns', 'weather', 'time', 'plan'];
+    public const NO_CITY = ['contact', 'about', 'privacy', 'reviews', 'rates', 'campaigns', 'weather', 'time', 'plan', 'shop'];
 
     public const CITY_ONLY = ['popular', 'blog', 'city_entry', 'weather', 'time'];
 
