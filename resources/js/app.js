@@ -3,6 +3,7 @@ import './image-compress';
 import './wizard';
 import './toggle';
 import './view-on-site';
+import './tooltip';
 import './slug';
 import './inline-slug';
 import './image-upload';

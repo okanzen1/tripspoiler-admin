@@ -138,20 +138,26 @@ function openChatGpt(url) {
 function quickRow(input) {
     const slot = input.closest('[data-ai-row-slot]');
     const row = input.closest('li, tr') ?? slot;
-    const small = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition';
+    const small = 'grid size-9 shrink-0 place-items-center rounded-lg shadow-sm transition';
+    const svg = (paths) => `<svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    const ICON_OPEN = svg('<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>');
+    const ICON_PASTE = svg('<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>');
+    const ICON_BUSY = svg('<path d="M21 12a9 9 0 1 1-6.2-8.6"/>').replace('class="size-[18px]"', 'class="size-[18px] animate-spin"');
+    const pasteIdle = () => { paste.innerHTML = ICON_PASTE; paste.dataset.tip = t('Kopyaladığın resmi kaydet'); };
     const open = document.createElement('button');
     open.type = 'button';
     // Resmi yoksa parlak (yeşil + turuncu), resmi varsa soluk: hangi satırın eksik olduğu bir bakışta görünsün
     const paint = (hasImage) => {
-        open.className = small + (hasImage ? ' bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-700' : ' bg-emerald-600 text-white hover:bg-emerald-700');
-        paste.className = small + (hasImage ? ' bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-700' : ' bg-amber-500 text-white hover:bg-amber-600') + ' disabled:opacity-70';
+        open.className = small + (hasImage ? ' bg-white text-violet-500 ring-1 ring-slate-200 hover:bg-violet-50 hover:text-violet-700' : ' bg-violet-600 text-white hover:bg-violet-700');
+        paste.className = small + (hasImage ? ' bg-white text-amber-500 ring-1 ring-slate-200 hover:bg-amber-50 hover:text-amber-700' : ' bg-amber-500 text-white hover:bg-amber-600') + ' disabled:opacity-70';
     };
-    open.textContent = t('ChatGPT ile resim üret');
-    open.title = t('ChatGPT bu konunun tarifiyle yeni sekmede açılır');
+    open.innerHTML = ICON_OPEN;
+    open.dataset.tip = t('ChatGPT ile resim üret');
+    open.setAttribute('aria-label', t('ChatGPT ile resim üret'));
     const paste = document.createElement('button');
     paste.type = 'button';
-    paste.textContent = t('Kopyaladığın resmi kaydet');
-    paste.title = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
+    paste.setAttribute('aria-label', t('Kopyaladığın resmi kaydet'));
+    pasteIdle();
     paint(input.dataset.aiHasImage !== undefined);
     slot.append(open, paste);
 
@@ -176,7 +182,8 @@ function quickRow(input) {
         const file = input.files?.[0];
         if (!file) return;
         paste.disabled = open.disabled = true;
-        paste.textContent = t('Kaydediliyor…');
+        paste.innerHTML = ICON_BUSY;
+        paste.dataset.tip = t('Kaydediliyor…');
         const body = new FormData();
         body.append('image', file);
         try {
@@ -191,7 +198,7 @@ function quickRow(input) {
             toast(data.message || t('Kapak resmi kaydedildi.'));
         } catch (error) {
             paste.disabled = open.disabled = false;
-            paste.textContent = t('Kopyaladığın resmi kaydet');
+            pasteIdle();
             toast(error.message || t('Resim kaydedilemedi, tekrar dene.'), true);
         }
     });
@@ -219,7 +226,7 @@ function quickRow(input) {
             }
             // düğmeler yerinde kalır: istersen yeniden üretip tekrar kaydedebilirsin
             paste.disabled = open.disabled = false;
-            paste.textContent = t('Kopyaladığın resmi kaydet');
+            pasteIdle();
             input.value = '';
             paint(true);
             window.liveRefresh?.(); // menüdeki "resmi eksik" sayıları hemen düşsün

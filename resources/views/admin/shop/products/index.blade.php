@@ -130,15 +130,15 @@
                                 <td class="px-6 py-3">
                                     <div class="flex items-center justify-end gap-1.5">
                                         <x-admin.view-on-site :url="$product->siteUrl()" :active="$product->active" :toggle="route('shop-products.toggle', $product)" />
-                                        <a href="{{ route('shop-products.edit', $product) }}"
-                                            class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 ring-1 ring-blue-100 transition hover:bg-blue-100 hover:ring-blue-200">
-                                            <x-admin.icon name="pencil" /> <span class="hidden xl:inline">{{ __('Düzenle') }}</span>
+                                        <a href="{{ route('shop-products.edit', $product) }}" data-tip="{{ __('Düzenle') }}" aria-label="{{ __('Düzenle') }}"
+                                            class="grid size-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700 ring-1 ring-blue-100 transition hover:bg-blue-100 hover:ring-blue-200">
+                                            <x-admin.icon name="pencil" class="size-[18px]" />
                                         </a>
                                         <form action="{{ route('shop-products.destroy', $product) }}" method="POST" data-confirm="{{ __('":name" silinsin mi? Görselleri, soruları ve yorumlarıyla birlikte silinir.', ['name' => $product->name]) }}">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" title="{{ __('Sil') }}" aria-label="{{ $product->name }} sil"
-                                                class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600">
+                                            <button type="submit" data-tip="{{ __('Sil') }}" aria-label="{{ $product->name }} sil"
+                                                class="grid size-9 place-items-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600">
                                                 <x-admin.icon name="trash" class="size-[18px]" />
                                             </button>
                                         </form>

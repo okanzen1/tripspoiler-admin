@@ -119,20 +119,20 @@
                                 </td>
                                 <td class="px-6 py-3">
                                     <div class="flex items-center justify-end gap-1.5">
-                                        <a href="{{ route('reviews.create', ['bulk' => 1, 'activity' => $activity->id]) }}" title="{{ __('Bu aktiviteye toplu yorum ekle') }}"
-                                            class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-700 ring-1 ring-amber-100 transition hover:bg-amber-100 hover:ring-amber-200">
-                                            <x-admin.icon name="star" /> <span class="hidden xl:inline">{{ __('Yorum ekle') }}</span>
+                                        <a href="{{ route('reviews.create', ['bulk' => 1, 'activity' => $activity->id]) }}" data-tip="{{ __('Yorum ekle') }}" aria-label="{{ __('Yorum ekle') }}"
+                                            class="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-700 ring-1 ring-amber-100 transition hover:bg-amber-100 hover:ring-amber-200">
+                                            <x-admin.icon name="star" class="size-[18px]" />
                                         </a>
                                         <x-admin.view-on-site :url="$activity->siteUrl()" :active="$activity->active" :toggle="route('activities.toggle', $activity)" />
-                                        <a href="{{ route('activities.edit', $activity) }}"
-                                            class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 ring-1 ring-blue-100 transition hover:bg-blue-100 hover:ring-blue-200">
-                                            <x-admin.icon name="pencil" /> <span class="hidden xl:inline">{{ __('Düzenle') }}</span>
+                                        <a href="{{ route('activities.edit', $activity) }}" data-tip="{{ __('Düzenle') }}" aria-label="{{ __('Düzenle') }}"
+                                            class="grid size-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700 ring-1 ring-blue-100 transition hover:bg-blue-100 hover:ring-blue-200">
+                                            <x-admin.icon name="pencil" class="size-[18px]" />
                                         </a>
                                         <form action="{{ route('activities.destroy', $activity) }}" method="POST" data-confirm="{{ __('":name" silinsin mi? Görselleriyle birlikte silinir.', ['name' => $activity->name]) }}">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" title="{{ __('Sil') }}" aria-label="{{ $activity->name }} sil"
-                                                class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600">
+                                            <button type="submit" data-tip="{{ __('Sil') }}" aria-label="{{ $activity->name }} sil"
+                                                class="grid size-9 place-items-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600">
                                                 <x-admin.icon name="trash" class="size-[18px]" />
                                             </button>
                                         </form>
