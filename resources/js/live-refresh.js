@@ -101,6 +101,30 @@ export async function liveRefresh(form = null, { main = false } = {}) {
 
 window.liveRefresh = liveRefresh;
 
+// Soldaki menünün sayıları kendiliğinden de güncellensin (resim başka sekmeden/sayfadan gelse de):
+// sekmeye dönünce ve sekme açıkken dakikada bir; yalnızca menü değişir, sayfadaki hiçbir şeye dokunulmaz
+async function refreshNav() {
+    const currentNav = document.querySelector('[data-side-nav]');
+    if (!currentNav || document.hidden) return;
+    let doc;
+    try {
+        const res = await fetch(location.href, { headers: { Accept: 'text/html', 'X-Live-Refresh': '1' }, credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok || res.redirected) return;
+        doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    } catch {
+        return;
+    }
+    doc.querySelector('[data-side-nav]')?.querySelectorAll('a[href]').forEach((fresh) => {
+        const old = currentNav.querySelector(`a[href="${CSS.escape(fresh.getAttribute('href'))}"]`);
+        if (old && old.outerHTML !== fresh.outerHTML) old.replaceWith(document.importNode(fresh, true));
+    });
+}
+
+if (document.querySelector('[data-side-nav]')) {
+    setInterval(refreshNav, 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshNav(); });
+}
+
 /** Silinen satırı/kartı listeden yumuşakça kaldır; bulunamazsa içerik yerinde yenilenir */
 export async function removeRow(form) {
     const row = form.closest('tr, li, [data-card]');
