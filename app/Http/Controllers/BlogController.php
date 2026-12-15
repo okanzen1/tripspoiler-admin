@@ -25,14 +25,16 @@ class BlogController extends Controller
         $cover = in_array($request->get('cover'), ['yes', 'no'], true) ? $request->get('cover') : null;
         $kind = array_key_exists((string) $request->get('kind'), Blog::KINDS) ? $request->get('kind') : null;
 
-        $blogs = Blog::with(['city.country', 'cities.country'])->withCount('activities')
-            ->withExists(['pinterestPins as on_pinterest' => fn ($q) => $q->whereNotNull('pin_id')])
+        $filtered = Blog::query()
             ->when($search, fn ($q) => $q->where(fn ($q) => $q->where('title->en', 'like', "%{$search}%")->orWhere('slug', 'like', "%{$search}%")))
             ->when($status, fn ($q) => $q->where('active', $status === 'active'))
             ->when($cityId === 'none', fn ($q) => $q->doesntHave('cities'))
             ->when(is_numeric($cityId), fn ($q) => $q->whereHas('cities', fn ($c) => $c->whereKey((int) $cityId)))
             ->when($cover, fn ($q) => $cover === 'yes' ? $q->whereNotNull('cover_path') : $q->whereNull('cover_path'))
-            ->when($kind, fn ($q) => $q->where('kind', $kind))
+            ->when($kind, fn ($q) => $q->where('kind', $kind));
+
+        $blogs = (clone $filtered)->with(['city.country', 'cities.country'])->withCount('activities')
+            ->withExists(['pinterestPins as on_pinterest' => fn ($q) => $q->whereNotNull('pin_id')])
             // sitedeki sırayla (şehir şehir; sıralanmamış yeni yazılar başta, sonra sürüklenen sıra, sonra en yeni)
             ->orderBy('city_id')
             ->orderByRaw('sort_order = 0 desc')->orderBy('sort_order')
@@ -54,8 +56,18 @@ class BlogController extends Controller
             }
         }
 
+        // "Eksik resimleri ChatGPT'de üret": sadece bu sayfa değil, süzgece uyan bütün kapaksız yazılar (resources/js/ai-image.js)
+        $coverJobs = (clone $filtered)->whereNull('cover_path')->with('cities')->orderByDesc('id')->get(['id', 'title'])
+            ->map(fn (Blog $blog) => [
+                'key' => route('chatgpt-image.status', ['blog', $blog->id]),
+                'title' => $blog->title,
+                'context' => $blog->cities->isEmpty() ? '' : 'City: ' . $blog->cities->pluck('name')->join(', '),
+                'auto' => \App\Support\QuickCover::autoUrl('blog', $blog->id),
+            ])->values();
+
         return view('admin.blogs.index', [
             'blogs' => $blogs,
+            'coverJobs' => $coverJobs,
             'positions' => $positions,
             'views' => $views,
             'search' => $search,

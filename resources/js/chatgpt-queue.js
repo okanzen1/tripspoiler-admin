@@ -17,11 +17,11 @@ const rows = new Map(); // durum adresi → satırın düğme işlevleri { busy,
 const load = () => {
     try {
         const queue = JSON.parse(localStorage.getItem(STORE));
-        if (queue?.running && queue?.waiting) return { pausedUntil: 0, ...queue, failed: {} }; // kırmızı (hata) durumu artık yok
+        if (queue?.running && queue?.waiting) return { pausedUntil: 0, tried: {}, ...queue, failed: {} }; // kırmızı (hata) durumu artık yok
     } catch {
         // bozuksa sıfırla
     }
-    return { running: [], waiting: [], failed: {}, pausedUntil: 0 };
+    return { running: [], waiting: [], failed: {}, pausedUntil: 0, tried: {} };
 };
 
 // "6 saat 35 dakika sonra" → bekleme süresi (+2 dk pay); okunamazsa 1 saat
@@ -107,6 +107,7 @@ async function pump() {
                 if (done) {
                     delete queue.failed[entry.key];
                     rows.get(entry.key)?.saved(status.url);
+                    window.dispatchEvent(new CustomEvent('ts-cover-saved', { detail: entry.key }));
                     toast(t('ChatGPT\'deki resim kaydedildi.'));
                 } else {
                     // Olmadı: kırmızı yok, yeniden deneme yok; satır "üretilmemiş" hâline döner (istersen yeniden basarsın)
@@ -129,6 +130,7 @@ async function pump() {
             const [entry] = queue.waiting.splice(next, 1);
             const baseline = await statusOf(entry.statusUrl);
             queue.running.push({ key: entry.key, url: entry.url, statusUrl: entry.statusUrl, retries: entry.retries || 0, baseline: baseline?.url ?? '', baselineError: baseline?.errorAt ?? null, startedAt: Date.now() });
+            queue.tried[entry.key] = Date.now(); // "Eksik resimleri üret" bunu bir daha almasın
             save(queue); // önce kaydet: başka sekme aynısını açmasın
             openChatGpt(entry.url);
         }
@@ -172,15 +174,45 @@ export function generate(entry) {
 /** "Tümünü yap": verilenlerin hepsini sıranın sonuna ekle (zaten sırada/üretilmekte olanlar atlanır) */
 export function generateMany(entries) {
     const queue = load();
+    // 12 saat içinde denenmiş olanlar (yapılamayanlar dahil) toplu üretimde bir daha alınmaz; tek tek satırdan basılabilir
+    const DAY = 12 * 3600 * 1000;
+    Object.keys(queue.tried).forEach((key) => { if (Date.now() - queue.tried[key] > DAY) delete queue.tried[key]; });
     const taken = new Set([...queue.running, ...queue.waiting].map((entry) => entry.key));
-    const fresh = entries.filter((entry) => !taken.has(entry.key));
-    if (!fresh.length) return toast(t('Hepsi zaten sırada.'));
+    const fresh = entries.filter((entry) => !taken.has(entry.key) && !queue.tried[entry.key]);
+    const skipped = entries.length - fresh.length;
+    if (!fresh.length) {
+        save(queue);
+        return toast(t('Yeni alınacak resim yok: hepsi ya sırada ya da daha önce denendi. Tek tek denemek için satırdaki düğmeye bas.'));
+    }
     queue.waiting.push(...fresh);
     save(queue);
-    toast(paused(queue)
+    const note = skipped ? ' ' + t('(:n tanesi daha önce denendiği için alınmadı.)', { n: skipped }) : '';
+    toast((paused(queue)
         ? t(':n resim sıraya alındı. ChatGPT\'nin günlük sınırı dolu; saat :time\'de kendiliğinden başlar.', { n: fresh.length, time: clock(queue.pausedUntil) })
-        : t(':n resim sıraya alındı, tek tek yapılacak. Panelin bir sekmesi açık kalsın.', { n: fresh.length }));
+        : t(':n resim sıraya alındı, tek tek yapılacak. Panelin bir sekmesi açık kalsın.', { n: fresh.length })) + note);
     pump();
+}
+
+/** Toplu üretimde alınabilecekler: sırada olmayan ve 12 saatte denenmemiş olanlar */
+export function untried(keys) {
+    const queue = load();
+    const taken = new Set([...queue.running, ...queue.waiting].map((entry) => entry.key));
+    return keys.filter((key) => !taken.has(key) && !(queue.tried[key] && Date.now() - queue.tried[key] < 12 * 3600 * 1000));
+}
+
+/** Sırada ve üretilmekte olan resim sayısı (bütün panel sayfaları için) */
+export const queueSize = () => {
+    const queue = load();
+    return queue.running.length + queue.waiting.length;
+};
+
+/** "Durdur": sıradakiler ve üretilenler bırakılır, yeni ChatGPT açılmaz */
+export function stopAll() {
+    const queue = load();
+    queue.running = [];
+    queue.waiting = [];
+    save(queue);
+    toast(t('Durduruldu. Açık kalan ChatGPT sekmesini kapatabilirsin.'));
 }
 
 /** Satırı tanıt: düğmesi sıradaki durumuna göre boyansın */

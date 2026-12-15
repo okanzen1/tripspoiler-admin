@@ -4,7 +4,7 @@
 // ChatGPT'de resmi kopyalayıp panelde Ctrl+V yapınca resim, son kullanılan resim alanına yerleşir.
 import { t } from './i18n';
 import { toast } from './toast';
-import { generate, generateMany, openChatGpt, register } from './chatgpt-queue';
+import { generate, generateMany, openChatGpt, queueSize, register, stopAll, untried } from './chatgpt-queue';
 
 const RULES = [
     'The main subject of the image must be exactly the topic of the title above; make it clearly recognizable and the focus of the picture.',
@@ -183,7 +183,7 @@ function quickRow(input) {
     }
     const job = () => ({ key, url: 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(input)) + '&tsauto=1' + jobFor(input), statusUrl: key });
     // "Tümünü yap" düğmesi resmi olmayan satırları buradan toplar
-    if (key) quickRows.push({ missing: () => !hasImageNow, job });
+    if (key) quickRows.push({ key, missing: () => !hasImageNow, job });
     open.addEventListener('click', () => {
         active = input;
         if (!key) return openChatGpt(job().url);
@@ -263,35 +263,73 @@ function jobFor(input) {
 function allButton(holder) {
     const button = document.createElement('button');
     button.type = 'button';
+    const svg = (paths, size) => `<svg class="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
     const SPARK = '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>';
+    const STOP = '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>';
     const tile = holder.dataset.aiAll === 'tile'; // blog: toplu iş kartı; şehir rehberi: başlık düğmesi
-    if (tile) {
-        holder.className = 'contents';
-        button.className = 'group flex w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-violet-200 disabled:pointer-events-none disabled:opacity-60';
-        button.innerHTML = '<span class="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-sm"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SPARK + '</svg></span>'
-            + '<span class="min-w-0 flex-1"><span data-title class="block text-sm font-semibold text-slate-900"></span><span data-sub class="block text-xs text-slate-500"></span></span>'
-            + '<b class="text-2xl font-bold tabular-nums text-violet-600"></b>';
-    } else {
-        button.className = 'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-violet-700 ring-1 ring-violet-200 transition hover:bg-violet-50 disabled:cursor-default disabled:text-slate-400 disabled:ring-slate-200 disabled:hover:bg-transparent';
-        button.innerHTML = '<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SPARK + '</svg><span data-title></span><b class="rounded-full bg-violet-50 px-1.5 text-xs font-semibold tabular-nums"></b>';
+    if (tile) holder.className = 'contents';
+    let running = false;
+    // Sunucu bütün sayfalardaki kapaksızları verdiyse (blog) onlar; yoksa bu sayfadaki satırlar
+    let serverJobs = null;
+    try {
+        serverJobs = holder.dataset.aiJobs ? JSON.parse(holder.dataset.aiJobs) : null;
+    } catch {
+        serverJobs = null;
     }
-    button.dataset.tip = t('Bu sayfada resmi olmayanların hepsi tek tek ChatGPT\'de üretilir, bitince kendiliğinden kaydedilir');
-    const refresh = () => {
-        const n = quickRows.filter((row) => row.missing()).length;
-        button.disabled = !n;
-        button.querySelector('[data-title]').textContent = n ? t('Eksik resimleri ChatGPT\'de üret') : t('Eksik resim yok');
-        const sub = button.querySelector('[data-sub]');
-        if (sub) sub.textContent = n ? t('Bu sayfadakiler, sırayla tek tek') : t('Bu sayfadaki yazıların hepsinin kapağı var');
-        button.querySelector('b').textContent = n || '';
-        button.querySelector('b').hidden = !n;
+    const saved = new Set(); // bu arada resmi gelenler
+    window.addEventListener('ts-cover-saved', (event) => saved.add(event.detail));
+    const asInput = (job) => ({ dataset: { aiTitle: job.title, aiContext: job.context, aiSize: holder.dataset.aiSize || '1600x900', autoUrl: job.auto } });
+    const missingJobs = () => serverJobs
+        ? serverJobs.filter((job) => !saved.has(job.key)).map((job) => ({ key: job.key, statusUrl: job.key, url: 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(asInput(job))) + '&tsauto=1' + jobFor(asInput(job)) }))
+        : quickRows.filter((row) => row.missing()).map((row) => row.job());
+    // sayı: daha önce denenmemiş eksikler (tekrar basınca aynıları alınmaz)
+    const missingCount = () => untried(serverJobs
+        ? serverJobs.filter((job) => !saved.has(job.key)).map((job) => job.key)
+        : quickRows.filter((row) => row.missing()).map((row) => row.key)).length;
+
+    // İki hâl: üretim sürmüyorsa "Eksik resimleri üret" (mor), sürüyorsa "Durdur" (kırmızı)
+    const render = () => {
+        const left = queueSize();
+        running = left > 0;
+        const n = missingCount();
+        const count = running ? left : n;
+        const title = running ? t('Üretim sürüyor · durdur') : n ? t('Eksik resimleri ChatGPT\'de üret') : t('Eksik resim yok');
+        const sub = running ? t('Kalan :n resim. Basınca hepsi durur', { n: left }) : n ? (serverJobs ? t('Bütün sayfalardakiler, sırayla tek tek') : t('Bu sayfadakiler, sırayla tek tek')) : t('Hepsinin kapağı var');
+        const key = [running, count, title].join('|');
+        if (button.dataset.key === key) return;
+        button.dataset.key = key;
+        button.disabled = !running && !n;
+        button.dataset.tip = running ? t('Sıradaki ve üretilen bütün resimleri durdurur') : t('Resmi olmayanların hepsi tek tek ChatGPT\'de üretilir, bitince kendiliğinden kaydedilir');
+        if (tile) {
+            button.className = 'group flex w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-md disabled:pointer-events-none disabled:opacity-60 '
+                + (running ? 'ring-rose-200 hover:ring-rose-300' : 'ring-slate-200/70 hover:ring-violet-200');
+            button.innerHTML = `<span class="grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-sm ${running ? 'bg-gradient-to-br from-rose-500 to-red-600' : 'bg-gradient-to-br from-violet-500 to-fuchsia-500'}">${svg(running ? STOP : SPARK, 'size-5')}</span>`
+                + `<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-slate-900"></span><span class="block text-xs text-slate-500"></span></span>`
+                + `<b class="text-2xl font-bold tabular-nums ${running ? 'text-rose-600' : 'text-violet-600'}"></b>`;
+            const [titleEl, subEl] = button.querySelectorAll('.flex-1 > span');
+            titleEl.textContent = title;
+            subEl.textContent = sub;
+        } else {
+            button.className = 'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ring-1 transition disabled:cursor-default disabled:text-slate-400 disabled:ring-slate-200 disabled:hover:bg-transparent '
+                + (running ? 'text-rose-700 ring-rose-200 hover:bg-rose-50' : 'text-violet-700 ring-violet-200 hover:bg-violet-50');
+            button.innerHTML = `${svg(running ? STOP : SPARK, 'size-4')}<span></span><b class="rounded-full px-1.5 text-xs font-semibold tabular-nums ${running ? 'bg-rose-50' : 'bg-violet-50'}"></b>`;
+            button.querySelector('span').textContent = title;
+        }
+        const badge = button.querySelector('b');
+        badge.textContent = count || '';
+        badge.hidden = !count;
     };
     button.addEventListener('click', () => {
-        const missing = quickRows.filter((row) => row.missing());
-        if (missing.length) generateMany(missing.map((row) => row.job()));
+        if (running) stopAll();
+        else {
+            const jobs = missingJobs();
+            if (jobs.length) generateMany(jobs);
+        }
+        render();
     });
     holder.append(button);
-    refresh();
-    setInterval(refresh, 2000); // resim geldikçe sayı düşsün
+    render();
+    setInterval(render, 1000); // sıra ve resimler değiştikçe
 }
 
 inputs.forEach((input) => {

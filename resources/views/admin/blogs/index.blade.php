@@ -37,8 +37,8 @@
         :href="route('blogs.index', ['cover' => 'no'])" :link="__('Kapaksızları göster')" />
     {{-- Toplu işler: başlık kalabalık olmasın diye ayrı kartlarda (simge · ne yapar · kaç tane) --}}
     <div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {{-- "Eksik resimleri üret": bu sayfadaki kapaksız yazılar sırayla ChatGPT'de (resources/js/ai-image.js) --}}
-        <div data-ai-all="tile"></div>
+        {{-- "Eksik resimleri üret": süzgece uyan bütün kapaksız yazılar (tüm sayfalar) sırayla ChatGPT'de (resources/js/ai-image.js) --}}
+        <div data-ai-all="tile" data-ai-jobs="{{ $coverJobs->toJson() }}" data-ai-size="1600x900"></div>
         {{-- Resim kaydedilince / anahtar değişince sayfa yenilenmeden güncellenir (live-refresh.js) --}}
         <div data-live="blog-publish-buttons" class="contents">
         @if ($draftWithCoverCount > 0)
