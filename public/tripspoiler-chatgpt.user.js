@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      3.7
+// @version      3.8
 // @match        https://chatgpt.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
@@ -135,23 +135,38 @@
 
     // Kaydettikten sonra: ChatGPT sohbetini sil (geçmiş kalabalık olmasın) ve sekmeyi kapat.
     // ChatGPT'nin kendi "Sil" düğmesinin yaptığı gibi sohbet gizlenir (is_visible: false).
-    async function cleanUp(failText = '✓ Resim panele kaydedildi, ama sohbet silinemedi') {
-        const id = location.pathname.match(/^\/c\/([\w-]+)/)?.[1];
-        try {
-            if (!id) throw new Error('sohbet bulunamadı');
-            const session = await (await fetch('https://chatgpt.com/api/auth/session', { credentials: 'include' })).json();
-            const response = await fetch('https://chatgpt.com/backend-api/conversation/' + id, {
-                method: 'PATCH',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.accessToken },
-                body: JSON.stringify({ is_visible: false }),
-            });
-            if (!response.ok) throw new Error('ChatGPT ' + response.status);
+    // Hata durumunda sohbet henüz kaydedilmemiş olabiliyor ("Bu konuşmaya erişimin yok"): birkaç kez dener,
+    // olmazsa da sekmeyi kapatır (hata sekmesi açık kalmasın).
+    async function hide(id) {
+        const session = await (await fetch('https://chatgpt.com/api/auth/session', { credentials: 'include' })).json();
+        const response = await fetch('https://chatgpt.com/backend-api/conversation/' + id, {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.accessToken },
+            body: JSON.stringify({ is_visible: false }),
+        });
+        if (!response.ok) throw new Error('ChatGPT ' + response.status);
+    }
+    async function cleanUp(failText = '✓ Resim panele kaydedildi, ama sohbet silinemedi', closeAnyway = false) {
+        let lastError = null;
+        for (let attempt = 0; attempt < 5; attempt++) {
+            const id = location.pathname.match(/^\/c\/([\w-]+)/)?.[1];
+            try {
+                if (!id) throw new Error('sohbet bulunamadı');
+                await hide(id);
+                sessionStorage.removeItem(KEY);
+                window.close();
+                return;
+            } catch (error) {
+                lastError = error;
+                await new Promise((resolve) => setTimeout(resolve, 3000));
+            }
+        }
+        if (closeAnyway) {
             sessionStorage.removeItem(KEY);
             window.close();
-        } catch (error) {
-            say(failText + ' (' + (error?.message || 'hata') + '). Sekmeyi kendin kapatabilirsin.', 'error');
         }
+        say(failText + ' (' + (lastError?.message || 'hata') + '). Sekmeyi kendin kapatabilirsin.', 'error');
     }
 
     // ChatGPT resim yerine hata yazdı (ör. "rate limit", "couldn't generate"): panele bildir, sohbeti sil, sekmeyi kapat.
@@ -169,7 +184,7 @@
         } catch {
             // panel 6 dk sonra kendisi vazgeçer
         }
-        setTimeout(() => cleanUp('ChatGPT hata verdi, panele bildirildi ama sohbet silinemedi'), 1500);
+        setTimeout(() => cleanUp('ChatGPT hata verdi, panele bildirildi ama sohbet silinemedi', true), 1500);
     }
     const lastAnswer = () => [...document.querySelectorAll('[data-message-author-role="assistant"]')].pop();
 
