@@ -8,6 +8,7 @@ import { toast } from './toast';
 const MAX_RUNNING = 5;
 const SLOT_MS = 6 * 60 * 1000;
 const LIMIT = /sınır|limit|too many|çok fazla/i; // bu hatalarda 1 dk sonra kendiliğinden yeniden denenir
+const DAILY = /günlük|daily|saat sonra|hours?\b|yenilenecek|resets?\b/i; // günlük sınır: saatlerce açılmaz, sıra durur
 const STORE = 'ts-chatgpt-queue';
 const LEADER = 'ts-chatgpt-leader';
 const me = Math.random().toString(36).slice(2);
@@ -16,17 +17,28 @@ const rows = new Map(); // durum adresi → satırın düğme işlevleri { busy,
 const load = () => {
     try {
         const queue = JSON.parse(localStorage.getItem(STORE));
-        if (queue?.running && queue?.waiting) return { failed: {}, ...queue };
+        if (queue?.running && queue?.waiting) return { failed: {}, pausedUntil: 0, ...queue };
     } catch {
         // bozuksa sıfırla
     }
-    return { running: [], waiting: [], failed: {} };
+    return { running: [], waiting: [], failed: {}, pausedUntil: 0 };
 };
+
+// "6 saat 35 dakika sonra" → bekleme süresi (+2 dk pay); okunamazsa 1 saat
+function waitFrom(text) {
+    const hours = /(\d+)\s*(saat|hours?|hrs?)\b/i.exec(text);
+    const minutes = /(\d+)\s*(dakika|dk|minutes?|mins?)\b/i.exec(text);
+    const ms = ((hours ? +hours[1] : 0) * 60 + (minutes ? +minutes[1] : 0)) * 60 * 1000;
+    return ms > 0 ? ms + 2 * 60 * 1000 : 60 * 60 * 1000;
+}
+
+const clock = (ms) => new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+const paused = (queue) => queue.pausedUntil > Date.now();
 
 const paint = (queue = load()) => rows.forEach((row, key) => {
     const index = queue.waiting.findIndex((entry) => entry.key === key);
     if (queue.running.some((entry) => entry.key === key)) row.busy();
-    else if (index !== -1) row.queued(index + 1);
+    else if (index !== -1) row.queued(index + 1, paused(queue) ? clock(queue.pausedUntil) : null);
     else if (queue.failed[key]) row.failed(queue.failed[key]);
     else row.idle();
 });
@@ -89,6 +101,12 @@ async function pump() {
                     delete queue.failed[entry.key];
                     rows.get(entry.key)?.saved(status.url);
                     toast(t('ChatGPT\'deki resim kaydedildi.'));
+                } else if (failed && LIMIT.test(status.error || '') && DAILY.test(status.error || '') && entry.url) {
+                    // ChatGPT günlük sınırı: bu iş sıranın başına döner, sıra ChatGPT'nin söylediği saate kadar durur
+                    const wasPaused = paused(queue);
+                    queue.pausedUntil = Math.max(queue.pausedUntil || 0, Date.now() + waitFrom(status.error));
+                    queue.waiting.unshift({ key: entry.key, url: entry.url, statusUrl: entry.statusUrl });
+                    if (!wasPaused) toast(t('ChatGPT\'nin günlük resim sınırı doldu. Sıra durdu, saat :time\'de kendiliğinden devam edecek.', { time: clock(queue.pausedUntil) }), true);
                 } else if (failed && LIMIT.test(status.error || '') && (entry.retries || 0) < 3 && entry.url) {
                     // ChatGPT sınırı: 1 dk sonra kendiliğinden yeniden dene (3 kez)
                     queue.waiting.unshift({ key: entry.key, url: entry.url, statusUrl: entry.statusUrl, retries: (entry.retries || 0) + 1, notBefore: Date.now() + 60 * 1000 });
@@ -101,7 +119,7 @@ async function pump() {
         }
         // boş yer kadar sıradakini aç (bekleme süresi dolmamış olanlar atlanır)
         let next;
-        while (queue.running.length < MAX_RUNNING && (next = queue.waiting.findIndex((entry) => !entry.notBefore || entry.notBefore <= Date.now())) !== -1) {
+        while (!paused(queue) && queue.running.length < MAX_RUNNING && (next = queue.waiting.findIndex((entry) => !entry.notBefore || entry.notBefore <= Date.now())) !== -1) {
             const [entry] = queue.waiting.splice(next, 1);
             const baseline = await statusOf(entry.statusUrl);
             queue.running.push({ key: entry.key, url: entry.url, statusUrl: entry.statusUrl, retries: entry.retries || 0, baseline: baseline?.url ?? '', baselineError: baseline?.errorAt ?? null, startedAt: Date.now() });
@@ -130,7 +148,9 @@ export function generate(entry) {
     if (retry) queue.waiting.unshift(entry); // takılan öne geçer
     else queue.waiting.push(entry);
     save(queue);
-    if (retry) {
+    if (paused(queue)) {
+        toast(t('Sıraya alındı. ChatGPT\'nin günlük resim sınırı dolu; saat :time\'de kendiliğinden başlar.', { time: clock(queue.pausedUntil) }));
+    } else if (retry) {
         toast(t('Yeniden deneniyor.'));
     } else if (queue.running.length >= MAX_RUNNING) {
         toast(t('Sıraya alındı (:n. sırada). Aynı anda :max resim üretiliyor; biri bitince bu kendiliğinden açılır.', { n: queue.waiting.length, max: MAX_RUNNING }));

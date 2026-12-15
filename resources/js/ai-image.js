@@ -169,7 +169,11 @@ function quickRow(input) {
     if (key) {
         register(key, {
             busy() { setOpen(ICON_BUSY, t('ChatGPT\'de üretiliyor… · takıldıysa basınca yeniden dener'), 'busy'); },
-            queued(n) { setOpen(ICON_WAIT, t('Sırada (:n.) · tekrar basınca sıradan çıkar', { n }), 'queued'); },
+            queued(n, resumeAt) {
+                setOpen(ICON_WAIT, resumeAt
+                    ? t('Sırada (:n.) · ChatGPT günlük sınırı dolu, saat :time\'de kendiliğinden başlar · tekrar basınca sıradan çıkar', { n, time: resumeAt })
+                    : t('Sırada (:n.) · tekrar basınca sıradan çıkar', { n }), 'queued');
+            },
             idle() { setOpen(ICON_OPEN, t('ChatGPT ile resim üret'), 'idle'); },
             failed(message) { setOpen(ICON_FAIL, t('Hata verdi: :m · tekrar basınca yeniden dener', { m: message }), 'failed'); },
             saved(url) { showSaved({ url }); },

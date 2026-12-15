@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      4.0
+// @version      4.1
 // @match        https://chatgpt.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
@@ -269,7 +269,8 @@
         if (!newest && answer && !answer.querySelector('img')) {
             const text = (answer.innerText || '').trim();
             missing++;
-            if (text && ERROR_TEXT.test(text) && missing >= 2) return fail(text.split('\n')[0].slice(0, 160));
+            // tüm cevap gider (ör. "Limit 6 saat 35 dakika sonra yenilenecek"): panel ne kadar bekleyeceğini buradan okur
+            if (text && ERROR_TEXT.test(text) && missing >= 2) return fail(text.replace(/\s+/g, ' ').slice(0, 300));
             if (text && missing >= 20) return fail('Resim üretmedi: ' + text.split('\n')[0].slice(0, 120));
             return;
         }

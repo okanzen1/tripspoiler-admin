@@ -17,7 +17,7 @@ class ChatGptImageController extends Controller
         $model = QuickCover::find($type, $id);
         // Betik ChatGPT'nin hata verdiğini bildirir (ör. "rate limit"): panel düğmesi kırmızı olur
         if (!$request->hasFile('image') && $request->filled('error')) {
-            Cache::put(self::errorKey($type, $id), ['at' => now()->getTimestampMs(), 'message' => mb_substr((string) $request->input('error'), 0, 200)], now()->addHours(6));
+            Cache::put(self::errorKey($type, $id), ['at' => now()->getTimestampMs(), 'message' => mb_substr((string) $request->input('error'), 0, 400)], now()->addHours(6));
 
             return response()->json(['message' => 'ok']);
         }
