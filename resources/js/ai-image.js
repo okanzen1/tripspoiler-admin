@@ -185,6 +185,7 @@ function quickRow(input) {
                 image.src = data.url;
                 image.alt = '';
                 image.dataset.imageThumb = '';
+                image.dataset.zoom = ''; // tıklayınca büyüsün (image-zoom.js)
                 image.className = 'h-12 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200';
                 thumb.replaceWith(image);
             }
