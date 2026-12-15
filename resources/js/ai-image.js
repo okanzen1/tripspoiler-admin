@@ -57,16 +57,46 @@ const putFile = (input, file) => {
     input.dispatchEvent(new Event('change', { bubbles: true })); // küçültme (image-compress.js) + önizleme
 };
 
+const imageName = (type) => 'ai-image.' + ((type.split('/')[1] || 'png').replace('jpeg', 'jpg'));
+
+const place = (blob) => {
+    if (!active) {
+        toast(t('Önce resmin gideceği alanın üstüne gel ya da tıkla, sonra tekrar yapıştır.'), true);
+        return;
+    }
+    putFile(active, new File([blob], imageName(blob.type), { type: blob.type, lastModified: Date.now() }));
+    active.closest('[data-image-upload], [data-cover]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast(t('Resim yapıştırıldı. Kaydetmeyi unutma.'));
+};
+
+// Panoyu doğrudan oku (Safari'de ve yazı kutusu dışında "paste" olayı hiç gelmeyebiliyor)
+async function readClipboard(silent = false) {
+    try {
+        for (const item of await navigator.clipboard.read()) {
+            const type = item.types.find((type) => type.startsWith('image/'));
+            if (type) return place(await item.getType(type));
+        }
+        if (!silent) toast(t('Panoda resim yok. ChatGPT\'de resme sağ tıklayıp "Resmi kopyala" de.'), true);
+    } catch {
+        if (!silent) toast(t('Tarayıcı panoyu okumaya izin vermedi. Çıkan soruda "İzin ver" de ya da resmi kutuya sürükle.'), true);
+    }
+}
+
 inputs.forEach((input) => {
     const block = document.createElement('div');
-    block.className = 'flex flex-wrap items-center gap-x-3 gap-y-1';
+    block.className = 'flex flex-wrap items-center gap-x-3 gap-y-2';
     block.innerHTML = `
         <button type="button" data-ai-open class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" /></svg>
             <span></span>
         </button>
-        <span class="text-xs text-slate-500"></span>`;
+        <button type="button" data-ai-paste class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50">
+            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1" /><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /></svg>
+            <span></span>
+        </button>
+        <span class="w-full text-xs text-slate-500"></span>`;
     block.querySelector('[data-ai-open] span').textContent = t('ChatGPT ile üret');
+    block.querySelector('[data-ai-paste] span').textContent = t('Kopyaladığım resmi yapıştır');
     block.querySelector('span.text-xs').textContent = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
 
     const slot = input.closest('[data-image-upload]')?.querySelector('[data-ai-slot]');
@@ -84,21 +114,34 @@ inputs.forEach((input) => {
         window.open('https://chatgpt.com/?q=' + encodeURIComponent(prompt), '_blank', 'noopener');
         toast(t('ChatGPT açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Ctrl+V yap.'));
     });
+
+    block.querySelector('[data-ai-paste]').addEventListener('click', () => {
+        active = input;
+        readClipboard();
+    });
 });
 
+const inEditor = (element) => element?.closest?.('[contenteditable="true"], [data-rich-editor]');
+const typing = (element) => inEditor(element) || element?.matches?.('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select');
+
 if (inputs.length) {
+    let handled = false;
+
     document.addEventListener('paste', (event) => {
-        const file = [...(event.clipboardData?.items ?? [])].find((item) => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile();
-        if (!file) return;
-        // Yazı editörlerine (blog içeriği vb.) yapıştırılan resimler kendi işini yapsın
-        if (event.target.closest?.('[contenteditable="true"], [data-rich-editor]')) return;
-        if (!active) {
-            toast(t('Önce resmin gideceği alanın üstüne gel ya da tıkla, sonra tekrar yapıştır.'), true);
-            return;
-        }
+        const data = event.clipboardData;
+        const file = [...(data?.files ?? [])].find((f) => f.type.startsWith('image/'))
+            ?? [...(data?.items ?? [])].find((item) => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile();
+        if (!file || inEditor(event.target)) return; // yazı editörüne yapıştırılan resim kendi işini yapsın
+        handled = true;
         event.preventDefault();
-        const extension = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-        putFile(active, new File([file], 'ai-image.' + extension, { type: file.type, lastModified: Date.now() }));
-        toast(t('Resim yapıştırıldı. Kaydetmeyi unutma.'));
+        place(file);
+    });
+
+    // Cmd/Ctrl+V: "paste" olayı gelmezse (Safari, odakta yazı kutusu yokken) panoyu kendimiz okuruz
+    document.addEventListener('keydown', (event) => {
+        if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'v' || event.shiftKey || event.altKey) return;
+        if (typing(document.activeElement)) return;
+        handled = false;
+        setTimeout(() => { if (!handled) readClipboard(true); }, 120);
     });
 }
