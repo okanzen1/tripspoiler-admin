@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      3.0
+// @version      3.1
 // @match        https://chatgpt.com/*
 // @run-at       document-start
 // @grant        GM_xmlhttpRequest
@@ -78,14 +78,27 @@
     const busy = () => document.querySelector('button[data-testid="stop-button"], button[aria-label*="Stop" i], button[aria-label*="Durdur" i]')
         || /Görsel oluşturuluyor|Görüntü oluşturuluyor|Creating image|Generating image/i.test(document.querySelector('main')?.innerText || '');
 
+    // Üretilen resim: alt "Oluşturulan görsel 1" / "Generated image 1", adresi sayfaya gömülü (blob:)
     const images = () => [...document.querySelectorAll('main img')].filter((img) => img.complete && img.naturalWidth >= 700
-        && /estuary|oaiusercontent|backend-api|files/i.test(img.currentSrc || img.src));
+        && (/oluşturulan görsel|generated image|görsel|image/i.test(img.alt) || /^blob:|estuary|oaiusercontent/i.test(img.currentSrc || img.src)));
 
     const request = (options) => new Promise((resolve, reject) => GM_xmlhttpRequest({ ...options, onload: resolve, onerror: reject, ontimeout: reject }));
 
-    // Resmi panelin istediği boyuta getir: oranı tutmayan kenarlar ortadan kırpılır
-    async function fit(blob) {
-        const image = await createImageBitmap(blob);
+    // Resmin parmak izi (8×8 küçük kopyası): sayfa yenilenince adresi değişse de aynı resim iki kez gitmesin
+    function fingerprint(img) {
+        try {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 8;
+            const context = canvas.getContext('2d');
+            context.drawImage(img, 0, 0, 8, 8);
+            return [...context.getImageData(0, 0, 8, 8).data].map((v) => v >> 4).join('');
+        } catch {
+            return img.currentSrc || img.src;
+        }
+    }
+
+    // Resmi panelin istediği boyuta getir: oranı tutmayan kenarlar ortadan kırpılır (ekrandaki resimden çizilir)
+    async function fit(image) {
         const scale = Math.max(job.w / image.width, job.h / image.height);
         const canvas = document.createElement('canvas');
         canvas.width = job.w;
@@ -97,13 +110,12 @@
     }
 
     let uploading = false;
-    async function upload(src) {
+    async function upload(img, src) {
         uploading = true;
         say('Resim panele gönderiliyor…');
         try {
-            const download = await request({ method: 'GET', url: src, responseType: 'blob' });
-            if (download.status !== 200) throw new Error('Resim indirilemedi');
-            const file = await fit(download.response);
+            const file = await fit(img);
+            if (!file) throw new Error('Resim okunamadı');
             const body = new FormData();
             body.append('image', new File([file], 'chatgpt.jpg', { type: 'image/jpeg' }));
             const response = await request({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } });
@@ -138,10 +150,10 @@
             return;
         }
         const newest = images().pop();
-        const src = newest ? newest.currentSrc || newest.src : '';
+        const src = newest ? fingerprint(newest) : '';
         if (!src || job.sent.includes(src)) return;
         stable = src === last ? stable + 1 : 0;
         last = src;
-        if (stable >= 2) upload(src);
+        if (stable >= 2) upload(newest, src);
     }, 1500);
 })();
