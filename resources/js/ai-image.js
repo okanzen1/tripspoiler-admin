@@ -173,10 +173,14 @@ function quickRow(input) {
             if (!response.ok) throw new Error(data.errors?.image?.[0] ?? data.message ?? '');
             row.querySelectorAll('[data-image-gone]').forEach((element) => element.remove());
             const thumb = row.querySelector('[data-image-thumb]');
-            if (thumb && data.url) {
+            if (data.url) data.url += (data.url.includes('?') ? '&' : '?') + 'v=' + Date.now(); // aynı adla değiştiyse eskisi görünmesin
+            if (thumb instanceof HTMLImageElement && data.url) {
+                thumb.src = data.url;
+            } else if (thumb && data.url) {
                 const image = document.createElement('img');
                 image.src = data.url;
                 image.alt = '';
+                image.dataset.imageThumb = '';
                 image.className = 'h-12 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200';
                 thumb.replaceWith(image);
             }
@@ -185,8 +189,10 @@ function quickRow(input) {
                 badge.className = 'rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200';
                 badge.textContent = t('Kapak resmi var');
             }
-            slot.remove();
-            if (active === input) active = null;
+            // düğmeler yerinde kalır: istersen yeniden üretip tekrar kaydedebilirsin
+            paste.disabled = open.disabled = false;
+            paste.textContent = t('Kopyaladığın resmi kaydet');
+            input.value = '';
             toast(data.message || t('Kapak resmi kaydedildi.'));
         } catch (error) {
             paste.disabled = open.disabled = false;

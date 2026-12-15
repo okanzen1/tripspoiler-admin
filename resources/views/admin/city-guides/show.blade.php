@@ -145,7 +145,7 @@
                     @endphp
                     <li data-section="{{ $section->id }}" @class(['flex items-center gap-4 bg-white px-4 py-4 transition sm:px-6', 'opacity-60' => !$section->active])>
                         @if ($thumb = \App\Services\ImageUploader::url($section->image_path, 'sm'))
-                            <img src="{{ $thumb }}" alt="" loading="lazy" class="h-12 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200">
+                            <img data-image-thumb src="{{ $thumb }}" alt="" loading="lazy" class="h-12 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200">
                         @else
                             <span data-image-thumb class="grid h-12 w-16 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-400 ring-1 ring-slate-200" title="{{ __('Kapak resmi yok') }}">
                                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5L5 20" /></svg>
@@ -176,7 +176,7 @@
                                 <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M22 22l-5-10-5 10M14 18h6" /></svg>{{ __('Alan adı çevrilmedi') }} →
                             </a>
                         @endif
-                        @if ($written && !$section->image_path)
+                        @if ($written)
                             {{-- ChatGPT ile üret + Yapıştır: resim düzenleme sayfasına girmeden kaydedilir (resources/js/ai-image.js) --}}
                             <div class="hidden shrink-0 items-center gap-2 sm:flex" data-ai-row-slot>
                                 <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" data-ai-quick data-ai-size="1600x900"

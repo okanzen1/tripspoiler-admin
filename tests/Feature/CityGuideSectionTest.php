@@ -51,6 +51,6 @@ class CityGuideSectionTest extends TestCase
             ->assertOk()->assertJsonStructure(['message', 'url']);
         $this->assertNotNull($section->fresh()->image_path);
 
-        $this->get(route('city-guides.show', $city))->assertDontSee(route('city-guides.sections.image', [$city, $section]), false);
+        $this->get(route('city-guides.show', $city))->assertSee(route('city-guides.sections.image', [$city, $section]), false);
     }
 }
