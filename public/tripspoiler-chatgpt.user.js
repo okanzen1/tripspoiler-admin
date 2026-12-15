@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      3.5
+// @version      3.6
 // @match        https://chatgpt.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
@@ -9,6 +9,7 @@
 // @run-at       document-start
 // @grant        GM_xmlhttpRequest
 // @grant        GM_openInTab
+// @grant        window.close
 // @connect      admin.tripspoiler.com
 // @connect      127.0.0.1
 // @connect      localhost
@@ -132,6 +133,27 @@
         return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
     }
 
+    // Kaydettikten sonra: ChatGPT sohbetini sil (geçmiş kalabalık olmasın) ve sekmeyi kapat.
+    // ChatGPT'nin kendi "Sil" düğmesinin yaptığı gibi sohbet gizlenir (is_visible: false).
+    async function cleanUp() {
+        const id = location.pathname.match(/^\/c\/([\w-]+)/)?.[1];
+        try {
+            if (!id) throw new Error('sohbet bulunamadı');
+            const session = await (await fetch('https://chatgpt.com/api/auth/session', { credentials: 'include' })).json();
+            const response = await fetch('https://chatgpt.com/backend-api/conversation/' + id, {
+                method: 'PATCH',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.accessToken },
+                body: JSON.stringify({ is_visible: false }),
+            });
+            if (!response.ok) throw new Error('ChatGPT ' + response.status);
+            sessionStorage.removeItem(KEY);
+            window.close();
+        } catch (error) {
+            say('✓ Resim panele kaydedildi, ama sohbet silinemedi (' + (error?.message || 'hata') + '). Sekmeyi kendin kapatabilirsin.', 'ok');
+        }
+    }
+
     let uploading = false;
     const tries = new Map(); // resim adresi → deneme sayısı (henüz hazır değilse)
     async function upload(img, src) {
@@ -157,7 +179,8 @@
             job.sent.push(print);
             tries.set(src, 99);
             saveJob();
-            say('✓ Resim panele kaydedildi' + (job.t ? ': ' + job.t : '') + '. Beğenmezsen burada yeniden ürettir, yenisi de gider.', 'ok');
+            say('✓ Resim panele kaydedildi' + (job.t ? ': ' + job.t : '') + '. Sohbet siliniyor, sekme kapanacak…', 'ok');
+            setTimeout(cleanUp, 2500);
         } catch (error) {
             tries.set(src, 99); // aynı resmi tekrar tekrar deneme
             say('Resim gönderilemedi: ' + (error?.message || 'bilinmeyen hata') + '. Resmi kopyalayıp panelde "Kopyaladığın resmi kaydet"e bas.', 'error');

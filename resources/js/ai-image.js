@@ -134,6 +134,47 @@ function openChatGpt(url) {
     window.open(url, '_blank', 'noopener');
 }
 
+// Aynı anda en fazla 5 ChatGPT üretimi (fazlası ChatGPT'nin sınırına takılıyor); fazlası sıraya girer,
+// biri bitince (resim panele gelince ya da 6 dk dolunca) sıradaki kendiliğinden açılır
+const MAX_RUNNING = 5;
+const SLOT_MS = 6 * 60 * 1000;
+const running = new Set();
+const waiting = [];
+
+function renumber() {
+    waiting.forEach((job, i) => job.queued(i + 1));
+}
+
+function generate(job) {
+    if (running.has(job)) return toast(t('Bu satırın resmi zaten üretiliyor.'));
+    const index = waiting.indexOf(job);
+    if (index !== -1) { // sıradakine tekrar basınca sıradan çıkar
+        waiting.splice(index, 1);
+        job.idle();
+        renumber();
+        return toast(t('Sıradan çıkarıldı.'));
+    }
+    if (running.size < MAX_RUNNING) return start(job);
+    waiting.push(job);
+    renumber();
+    toast(t('Sıraya alındı (:n. sırada). Aynı anda :max resim üretiliyor; biri bitince bu kendiliğinden açılır.', { n: waiting.length, max: MAX_RUNNING }));
+}
+
+function start(job) {
+    running.add(job);
+    job.timer = setTimeout(() => release(job), SLOT_MS); // ChatGPT takıldıysa yer boşalsın
+    job.begin();
+}
+
+function release(job) {
+    if (!running.delete(job)) return;
+    clearTimeout(job.timer);
+    job.idle();
+    const next = waiting.shift();
+    renumber();
+    if (next) start(next);
+}
+
 // Liste satırındaki hızlı alan: küçük düğmeler; yapıştırılan resim hemen sunucuya kaydedilir
 function quickRow(input) {
     const slot = input.closest('[data-ai-row-slot]');
@@ -143,6 +184,7 @@ function quickRow(input) {
     const ICON_OPEN = svg('<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>');
     const ICON_PASTE = svg('<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>');
     const ICON_BUSY = svg('<path d="M21 12a9 9 0 1 1-6.2-8.6"/>').replace('class="size-[18px]"', 'class="size-[18px] animate-spin"');
+    const ICON_WAIT = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
     const pasteIdle = () => { paste.innerHTML = ICON_PASTE; paste.dataset.tip = t('Kopyaladığın resmi kaydet'); };
     const open = document.createElement('button');
     open.type = 'button';
@@ -162,15 +204,24 @@ function quickRow(input) {
     slot.append(open, paste);
 
     ['pointerenter', 'click'].forEach((type) => row.addEventListener(type, () => (active = input)));
+    const setOpen = (icon, tip) => { open.innerHTML = icon; open.dataset.tip = tip; };
+    const job = {
+        begin() {
+            const prompt = promptFor(input);
+            navigator.clipboard?.writeText(prompt).catch(() => {});
+            openChatGpt('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1' + jobFor(input));
+            setOpen(ICON_BUSY, t('ChatGPT\'de üretiliyor…'));
+            toast(document.documentElement.dataset.tsHelper
+                ? t('ChatGPT arka sekmede açıldı. Resim bitince buraya kendiliğinden gelir.')
+                : t('ChatGPT açıldı. Resim bitince buraya kendiliğinden gelir (betik güncelse); gelmezse kopyalayıp "Kopyaladığın resmi kaydet"e bas.'));
+            startWatch();
+        },
+        queued(n) { setOpen(ICON_WAIT, t('Sırada (:n.) · tekrar basınca sıradan çıkar', { n })); },
+        idle() { setOpen(ICON_OPEN, t('ChatGPT ile resim üret')); },
+    };
     open.addEventListener('click', () => {
         active = input;
-        const prompt = promptFor(input);
-        navigator.clipboard?.writeText(prompt).catch(() => {});
-        openChatGpt('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1' + jobFor(input));
-        toast(document.documentElement.dataset.tsHelper
-            ? t('ChatGPT arka sekmede açıldı. Resim bitince buraya kendiliğinden gelir.')
-            : t('ChatGPT açıldı. Resim bitince buraya kendiliğinden gelir (betik güncelse); gelmezse kopyalayıp "Kopyaladığın resmi kaydet"e bas.'));
-        startWatch();
+        generate(job);
     });
     paste.addEventListener('click', () => {
         active = input;
@@ -254,6 +305,7 @@ function quickRow(input) {
             if (url && url !== watch.baseline) {
                 watch.baseline = url;
                 showSaved({ url });
+                release(job); // yer boşaldı: sıradaki açılsın
                 toast(t('ChatGPT\'deki resim kaydedildi.'));
             }
         };
