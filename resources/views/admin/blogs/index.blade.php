@@ -66,13 +66,11 @@
             ]" />
 
         {{-- hızlı seçim: şehirler düzenli bir ızgarada (sayılarıyla); seçince liste o şehre göre süzülür.
-             Varsayılan 2 satır görünür, "Tümünü göster" ile açılır (JS'siz: gizli kutu + peer-checked) --}}
+ --}}
         @php
             $cityOn = fn ($value) => (string) ($cityId ?? '') === $value;
             $chip = fn (bool $on) => 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition ' . ($on ? 'bg-brand-900 text-white shadow-sm' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900');
             $count = fn (bool $on) => 'rounded-md px-1.5 text-xs tabular-nums ' . ($on ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500');
-            $selectedIndex = $filterCities->search(fn ($c) => $cityOn((string) $c->id));
-            $startOpen = $selectedIndex !== false && $selectedIndex >= 12;
         @endphp
         <div class="mx-5 mb-5 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-100">
             <div class="mb-3 flex flex-wrap items-center gap-2">
@@ -94,8 +92,7 @@
             </div>
 
             @if ($filterCities->isNotEmpty())
-                <input type="checkbox" id="blog-cities-more" class="peer sr-only" @checked($startOpen) />
-                <div class="grid max-h-[4.375rem] grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-1.5 overflow-hidden peer-checked:max-h-none">
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-1.5">
                     @foreach ($filterCities as $c)
                         @php($on = $cityOn((string) $c->id))
                         <a href="{{ request()->fullUrlWithQuery(['city' => $c->id, 'page' => null]) }}" title="{{ $c->name }}"
@@ -106,12 +103,6 @@
                         </a>
                     @endforeach
                 </div>
-                @if ($filterCities->count() > 12)
-                    <label for="blog-cities-more" class="mt-2 inline-flex cursor-pointer select-none items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 peer-checked:[&>.less]:inline peer-checked:[&>.more]:hidden">
-                        <span class="more">{{ __('Tüm şehirleri göster (:n)', ['n' => $filterCities->count()]) }} ▾</span>
-                        <span class="less hidden">{{ __('Daha az göster') }} ▴</span>
-                    </label>
-                @endif
             @endif
         </div>
 
