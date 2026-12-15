@@ -77,6 +77,14 @@ interface Mailbox
     public function appendSent(string $rawMessage): void;
 
     /**
+     * Konusunda verilen metin geçen e-postaların UID'leri (küçükten büyüğe). Mağaza aracı maili için: yalnızca
+     * konusunda talep numarası ("[MG-") olan e-postalara dokunulur, diğerleri olduğu gibi kalır.
+     *
+     * @return list<int>
+     */
+    public function searchSubject(string $folder, string $text): array;
+
+    /**
      * Gelen kutusunda verilen UID'den sonra gelen e-postalar ve bir sonraki UID (yeni e-posta bildirimi için).
      *
      * @return array{next_uid: int, items: list<Summary>}

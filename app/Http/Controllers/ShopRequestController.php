@@ -18,7 +18,7 @@ class ShopRequestController extends Controller
         $status = $request->get('status') === 'late' ? 'late' : (array_key_exists((string) $request->get('status'), ShopRequest::STATUSES) ? $request->get('status') : null);
         $sellerId = $request->integer('seller') ?: null;
 
-        // Talep numarasıyla arama ("SR-48217" ya da "48217")
+        // Talep numarasıyla arama ("MG-48217" ya da "48217")
         $search = trim((string) $request->get('q'));
         $reference = $search === '' ? null : ShopRequest::normalizeReference($search);
 
@@ -48,7 +48,7 @@ class ShopRequestController extends Controller
     public function show(ShopRequest $shopRequest)
     {
         return view('admin.shop.requests.show', [
-            'item' => $shopRequest->load(['product.cover', 'seller']),
+            'item' => $shopRequest->load(['product.cover', 'seller', 'messages']),
             'others' => $shopRequest->others(),
         ]);
     }

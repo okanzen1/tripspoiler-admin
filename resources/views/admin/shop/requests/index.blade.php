@@ -60,7 +60,7 @@
                 @endif
                 <div class="relative w-full sm:w-56">
                     <x-admin.icon name="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input type="search" name="q" value="{{ $search }}" placeholder="{{ __('Talep no ara (SR-48217)') }}"
+                    <input type="search" name="q" value="{{ $search }}" placeholder="{{ __('Talep no ara (MG-48217)') }}"
                         class="block w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand-900 focus:ring-4 focus:ring-brand-900/10" />
                 </div>
             </form>

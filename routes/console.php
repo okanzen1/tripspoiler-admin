@@ -41,6 +41,8 @@ Schedule::command('indexnow:sync')->hourlyAt(37)->withoutOverlapping(15);
 Schedule::command('gsc:sync')->dailyAt('07:10')->withoutOverlapping(30);
 
 // Panel bildirimleri: siteden gelen yardım talebi, yorum, abone ve başarısız işler (dakikada bir); 90 günden eski bildirimler silinir
+// Mağaza aracı maili: yeni talepler satıcıya, "[MG-…]" cevapları karşı tarafa (App\Services\Shop\ShopRelay)
+Schedule::command('shop:relay')->everyMinute()->withoutOverlapping(5)->runInBackground();
 Schedule::command('notify:scan')->everyMinute()->withoutOverlapping(5)->runInBackground();
 Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('notifications')->where('created_at', '<', now()->subDays(90))->delete())->dailyAt('04:45')->name('notifications-prune');
 

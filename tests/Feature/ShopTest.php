@@ -187,7 +187,7 @@ class ShopTest extends TestCase
     public function test_requests_are_encrypted_listed_and_managed(): void
     {
         $item = $this->shopRequest();
-        $this->assertMatchesRegularExpression('/^SR-\d{5}$/', $item->reference);
+        $this->assertMatchesRegularExpression('/^MG-\d{5}$/', $item->reference);
         $row = DB::table('shop_requests')->find($item->id);
         foreach (['name', 'email', 'phone', 'details'] as $column) {
             $this->assertStringNotContainsString('Ayşe', (string) $row->{$column});

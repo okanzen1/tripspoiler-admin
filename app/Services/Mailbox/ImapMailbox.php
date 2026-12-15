@@ -244,6 +244,12 @@ class ImapMailbox implements Mailbox
         }
     }
 
+    public function searchSubject(string $folder, string $text): array
+    {
+        return $this->folder($folder)->query()->subject($text)->search()
+            ->map(fn ($uid) => (int) $uid)->sort()->values()->all();
+    }
+
     public function inboxSince(?int $lastUid): array
     {
         $inbox = $this->folder('INBOX');

@@ -133,6 +133,14 @@ class FakeMailbox implements Mailbox
         $this->appended[] = $rawMessage;
     }
 
+    public function searchSubject(string $folder, string $text): array
+    {
+        $this->guard();
+
+        return collect($this->messages[$folder] ?? [])->filter(fn ($m) => str_contains(mb_strtolower((string) $m['subject']), mb_strtolower($text)))
+            ->keys()->map(fn ($uid) => (int) $uid)->sort()->values()->all();
+    }
+
     public function inboxSince(?int $lastUid): array
     {
         return ['next_uid' => 1, 'items' => []];

@@ -74,6 +74,45 @@
                 </x-admin.card>
             @endif
 
+            {{-- Yazışma: aracı adres üzerinden iletilen mesajlar (metinler şifreli saklanır) --}}
+            <x-admin.card class="overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-6 py-3.5">
+                    <p class="text-sm font-semibold text-slate-900">{{ __('Yazışma') }}</p>
+                    <p class="text-xs text-slate-500">
+                        @if ($item->seller_notified_at)
+                            {{ __('Talep satıcıya iletildi: :date', ['date' => $item->seller_notified_at->format('d.m.Y H:i')]) }}
+                        @else
+                            {{ __('Talep satıcıya birkaç dakika içinde iletilecek.') }}
+                        @endif
+                    </p>
+                </div>
+                @if ($item->messages->isEmpty())
+                    <p class="px-6 py-8 text-center text-sm text-slate-500">{{ __('Henüz yazışma yok. Satıcı ya da misafir cevap yazınca burada görünür.') }}</p>
+                @else
+                    <ol class="space-y-4 px-6 py-5">
+                        @foreach ($item->messages as $message)
+                            @php $fromSeller = $message->direction === 'seller'; @endphp
+                            <li @class(['flex', 'justify-end' => $fromSeller])>
+                                <div @class(['max-w-[85%] rounded-2xl px-4 py-3', 'bg-fuchsia-50 ring-1 ring-fuchsia-100' => $fromSeller, 'bg-slate-50 ring-1 ring-slate-200' => !$fromSeller])>
+                                    <p class="text-xs font-semibold {{ $fromSeller ? 'text-fuchsia-700' : 'text-slate-600' }}">
+                                        {{ $fromSeller ? __('Satıcı') . ' · ' . ($item->seller?->name ?? '') : __('Misafir') . ' · ' . $item->name }}
+                                        <span class="font-normal text-slate-400">· {{ $message->created_at->format('d.m.Y H:i') }}</span>
+                                    </p>
+                                    <p class="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-800" dir="auto">{{ $message->body }}</p>
+                                    @if ($message->attachments)
+                                        <p class="mt-2 flex flex-wrap gap-1.5">
+                                            @foreach ($message->attachments as $file)
+                                                <span class="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-xs text-slate-600 ring-1 ring-slate-200">📎 {{ $file['name'] }}</span>
+                                            @endforeach
+                                        </p>
+                                    @endif
+                                </div>
+                            </li>
+                        @endforeach
+                    </ol>
+                @endif
+            </x-admin.card>
+
             {{-- Panel notu: kimseye gitmez --}}
             <x-admin.card class="p-6">
                 <p class="text-sm font-semibold text-slate-900">{{ __('Kendi notun') }} <span class="font-normal text-slate-400">· {{ __('sadece panelde görünür, kimseye gitmez') }}</span></p>

@@ -32,7 +32,7 @@ class ShopRequest extends Model
         'message' => 'Mesaj',
     ];
 
-    protected $fillable = ['reference', 'shop_product_id', 'shop_seller_id', 'product_name', 'name', 'email', 'phone', 'details', 'locale', 'status', 'consented_at', 'seller_replied_at', 'admin_note'];
+    protected $fillable = ['reference', 'shop_product_id', 'shop_seller_id', 'product_name', 'name', 'email', 'phone', 'details', 'locale', 'status', 'consented_at', 'seller_replied_at', 'admin_note', 'seller_notified_at', 'last_message_at'];
 
     protected function casts(): array
     {
@@ -44,6 +44,8 @@ class ShopRequest extends Model
             'admin_note' => 'encrypted',
             'consented_at' => 'datetime',
             'seller_replied_at' => 'datetime',
+            'seller_notified_at' => 'datetime',
+            'last_message_at' => 'datetime',
         ];
     }
 
@@ -55,20 +57,20 @@ class ShopRequest extends Model
         });
     }
 
-    /** Tekil talep numarası: SR- + 5 rakam (sitede de aynı biçim) */
+    /** Tekil talep numarası: MG- + 5 rakam (sitede de aynı biçim) */
     public static function newReference(): string
     {
         do {
-            $ref = 'SR-' . random_int(10000, 99999);
+            $ref = 'MG-' . random_int(10000, 99999);
         } while (static::where('reference', $ref)->exists());
 
         return $ref;
     }
 
-    /** "SR-48217", "sr48217", "48217" → "SR-48217" */
+    /** "MG-48217", "mg48217", "48217" → "MG-48217" */
     public static function normalizeReference(string $value): string
     {
-        return 'SR-' . preg_replace('/\D/', '', $value);
+        return 'MG-' . preg_replace('/\D/', '', $value);
     }
 
     public function prunable(): Builder
@@ -100,6 +102,17 @@ class ShopRequest extends Model
     public function seller(): BelongsTo
     {
         return $this->belongsTo(ShopSeller::class, 'shop_seller_id');
+    }
+
+    public function messages(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ShopRequestMessage::class)->orderBy('id');
+    }
+
+    /** Misafirin adının ilk kelimesi (satıcıya giden maillerde) */
+    public function firstName(): string
+    {
+        return (string) strtok(trim((string) $this->name), ' ');
     }
 
     /** Aynı kişinin (aynı e-posta) diğer mağaza talepleri */

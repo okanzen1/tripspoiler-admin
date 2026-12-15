@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Mağaza talepleri: misafir ürün sayfasındaki formu doldurur, talep numarası (SR-12345) alır. Ad, e-posta, telefon,
+ * Mağaza talepleri: misafir ürün sayfasındaki formu doldurur, talep numarası (MG-12345) alır. Ad, e-posta, telefon,
  * ülke ve formdaki bütün cevaplar şifreli (site ve panel aynı APP_KEY); email_hash ile şifre açılmadan eşleşir.
  * Ürün / satıcı silinse de talep kalır (adı kayıtta durur). 12 ay sonra silinir.
  */
