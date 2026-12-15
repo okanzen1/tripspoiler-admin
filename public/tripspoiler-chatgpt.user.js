@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      3.2
+// @version      3.3
 // @match        https://chatgpt.com/*
 // @run-at       document-start
 // @grant        GM_xmlhttpRequest
@@ -84,20 +84,30 @@
 
     const request = (options) => new Promise((resolve, reject) => GM_xmlhttpRequest({ ...options, onload: resolve, onerror: reject, ontimeout: reject }));
 
-    // Resmin parmak izi (8×8 küçük kopyası): sayfa yenilenince adresi değişse de aynı resim iki kez gitmesin
-    function fingerprint(img) {
+    // Resmin kendisi (ekrandaki çizim değil): arkadaki sekmede Chrome resmi çizmediği için ekrandan alınca siyah çıkıyordu
+    async function bitmapOf(img) {
         try {
-            const canvas = document.createElement('canvas');
-            canvas.width = canvas.height = 8;
-            const context = canvas.getContext('2d');
-            context.drawImage(img, 0, 0, 8, 8);
-            return [...context.getImageData(0, 0, 8, 8).data].map((v) => v >> 4).join('');
+            const blob = await (await fetch(img.currentSrc || img.src)).blob();
+            return await createImageBitmap(blob);
         } catch {
-            return img.currentSrc || img.src;
+            await img.decode().catch(() => {});
+            return await createImageBitmap(img);
         }
     }
 
-    // Resmi panelin istediği boyuta getir: oranı tutmayan kenarlar ortadan kırpılır (ekrandaki resimden çizilir)
+    // 8×8 küçük kopya: parmak izi (aynı resim iki kez gitmesin) ve parlaklık (siyah/boş resim gitmesin)
+    function probe(bitmap) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 8;
+        const context = canvas.getContext('2d');
+        context.drawImage(bitmap, 0, 0, 8, 8);
+        const data = [...context.getImageData(0, 0, 8, 8).data];
+        let light = 0;
+        for (let i = 0; i < data.length; i += 4) light += (data[i] + data[i + 1] + data[i + 2]) / 3 * (data[i + 3] / 255);
+        return { print: data.map((v) => v >> 4).join(''), light: light / 64 };
+    }
+
+    // Resmi panelin istediği boyuta getir: oranı tutmayan kenarlar ortadan kırpılır
     async function fit(image) {
         const scale = Math.max(job.w / image.width, job.h / image.height);
         const canvas = document.createElement('canvas');
@@ -110,30 +120,40 @@
     }
 
     let uploading = false;
+    const tries = new Map(); // resim adresi → deneme sayısı (henüz hazır değilse)
     async function upload(img, src) {
         uploading = true;
-        say('Resim panele gönderiliyor…');
         try {
-            const file = await fit(img);
+            const bitmap = await bitmapOf(img);
+            const { print, light } = probe(bitmap);
+            if (job.sent.includes(print)) return tries.set(src, 99); // bu resim zaten gitti
+            if (light < 12) { // siyah / boş: resim daha hazır değil, biraz sonra yeniden bak
+                const n = (tries.get(src) || 0) + 1;
+                tries.set(src, n);
+                if (n >= 6) say('Resim boş (siyah) göründü, gönderilmedi. Bu sekmeye tıklayıp birkaç saniye bekle ya da resmi kopyalayıp panelde "Kopyaladığın resmi kaydet"e bas.', 'error');
+                return;
+            }
+            say('Resim panele gönderiliyor…');
+            const file = await fit(bitmap);
             if (!file) throw new Error('Resim okunamadı');
             const body = new FormData();
             body.append('image', new File([file], 'chatgpt.jpg', { type: 'image/jpeg' }));
             const response = await request({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } });
             if (response.status === 403) throw new Error('Bağlantının süresi dolmuş; panelden düğmeye yeniden bas');
             if (response.status < 200 || response.status >= 300) throw new Error('Panel kaydetmedi (' + response.status + ')');
-            job.sent.push(src);
+            job.sent.push(print);
+            tries.set(src, 99);
             saveJob();
             say('✓ Resim panele kaydedildi' + (job.t ? ': ' + job.t : '') + '. Beğenmezsen burada yeniden ürettir, yenisi de gider.', 'ok');
         } catch (error) {
-            job.sent.push(src); // aynı resmi tekrar tekrar deneme
-            saveJob();
+            tries.set(src, 99); // aynı resmi tekrar tekrar deneme
             say('Resim gönderilemedi: ' + (error?.message || 'bilinmeyen hata') + '. Resmi kopyalayıp panelde "Kopyaladığın resmi kaydet"e bas.', 'error');
         } finally {
             uploading = false;
         }
     }
 
-    // Bu sekmede çizim başlayıp bittikten sonraki yeni resim: aynı resim 3 yoklama (≈4,5 sn) değişmeden durunca gönder.
+    // Bu sekmede çizim başlayıp bittikten sonraki yeni resim: aynı resim ≈6 sn değişmeden durunca gönder.
     // (Sohbet adresine bakılmaz: ChatGPT çizim sırasında adresi değiştirebiliyor.)
     let seenBusy = false;
     let last = '';
@@ -155,10 +175,10 @@
             if (++missing === 10) say('Resim bulunamadı. Resmi kopyalayıp panelde "Kopyaladığın resmi kaydet"e bas.', 'error');
             return;
         }
-        const src = fingerprint(newest);
-        if (job.sent.includes(src)) return;
+        const src = newest.currentSrc || newest.src;
+        if ((tries.get(src) || 0) >= 6) return; // gitti ya da vazgeçildi
         stable = src === last ? stable + 1 : 0;
         last = src;
-        if (stable >= 2) upload(newest, src);
+        if (stable >= 4) upload(newest, src); // ≈6 sn değişmeden durunca (ara hâller gitmesin)
     }, 1500);
 })();
