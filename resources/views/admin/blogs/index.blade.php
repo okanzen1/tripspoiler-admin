@@ -65,28 +65,53 @@
                 ['name' => 'kind', 'label' => 'Tür', 'value' => $kind, 'options' => collect(\App\Models\Blog::KINDS)->map(fn ($label, $key) => __($label) . ' (' . ($kindCounts[$key] ?? 0) . ')')->all(), 'icon' => 'pen'],
             ]" />
 
-        {{-- hızlı seçim: şehirler etiket gibi (sayılarıyla); seçince liste o şehre göre süzülür --}}
+        {{-- hızlı seçim: şehirler düzenli bir ızgarada (sayılarıyla); seçince liste o şehre göre süzülür.
+             Varsayılan 2 satır görünür, "Tümünü göster" ile açılır (JS'siz: gizli kutu + peer-checked) --}}
         @php
-            $chip = fn (bool $on) => 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium transition ' . ($on ? 'bg-brand-900 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900');
-            $count = fn (bool $on) => 'rounded-full px-1.5 text-xs tabular-nums ' . ($on ? 'bg-white/20 text-white' : 'bg-white text-slate-500');
-            $cityChips = collect([['', __('Tüm şehirler'), $totalCount]])
-                ->merge($filterCities->map(fn ($c) => [(string) $c->id, $c->country->flag . ' ' . $c->name, $c->blogs_count]))
-                ->when($generalCount, fn ($list) => $list->push(['none', __('Genel'), $generalCount]));
+            $cityOn = fn ($value) => (string) ($cityId ?? '') === $value;
+            $chip = fn (bool $on) => 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition ' . ($on ? 'bg-brand-900 text-white shadow-sm' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900');
+            $count = fn (bool $on) => 'rounded-md px-1.5 text-xs tabular-nums ' . ($on ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500');
+            $selectedIndex = $filterCities->search(fn ($c) => $cityOn((string) $c->id));
+            $startOpen = $selectedIndex !== false && $selectedIndex >= 12;
         @endphp
-        <div class="-mt-2 flex flex-wrap items-center gap-2 px-5 pb-5">
-            @foreach ($cityChips as [$value, $label, $n])
-                @php($on = (string) ($cityId ?? '') === $value)
-                <a href="{{ request()->fullUrlWithQuery(['city' => $value === '' ? null : $value, 'page' => null]) }}" @class([$chip($on)])>
-                    {{ $label }} <span @class([$count($on)])>{{ $n }}</span>
+        <div class="mx-5 mb-5 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-100">
+            <div class="mb-3 flex flex-wrap items-center gap-2">
+                <a href="{{ request()->fullUrlWithQuery(['city' => null, 'page' => null]) }}" @class([$chip($cityOn(''))])>
+                    {{ __('Tüm şehirler') }} <span @class([$count($cityOn(''))])>{{ $totalCount }}</span>
                 </a>
-            @endforeach
-            @if ($noCoverCount)
-                <span class="mx-1 h-5 w-px bg-slate-200"></span>
-                @php($on = $cover === 'no')
-                <a href="{{ request()->fullUrlWithQuery(['cover' => $on ? null : 'no', 'page' => null]) }}"
-                    @class(['inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium transition', 'bg-rose-600 text-white shadow-sm' => $on, 'bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100' => !$on])>
-                    {{ __('Kapağı yok') }} <span @class(['rounded-full px-1.5 text-xs tabular-nums', 'bg-white/20 text-white' => $on, 'bg-white text-rose-600' => !$on])>{{ $noCoverCount }}</span>
-                </a>
+                @if ($generalCount)
+                    <a href="{{ request()->fullUrlWithQuery(['city' => 'none', 'page' => null]) }}" @class([$chip($cityOn('none'))])>
+                        {{ __('Genel') }} <span @class([$count($cityOn('none'))])>{{ $generalCount }}</span>
+                    </a>
+                @endif
+                @if ($noCoverCount)
+                    @php($on = $cover === 'no')
+                    <a href="{{ request()->fullUrlWithQuery(['cover' => $on ? null : 'no', 'page' => null]) }}"
+                        @class(['ml-auto inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition', 'bg-rose-600 text-white shadow-sm' => $on, 'bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100' => !$on])>
+                        {{ __('Kapağı yok') }} <span @class(['rounded-md px-1.5 text-xs tabular-nums', 'bg-white/20 text-white' => $on, 'bg-white text-rose-600' => !$on])>{{ $noCoverCount }}</span>
+                    </a>
+                @endif
+            </div>
+
+            @if ($filterCities->isNotEmpty())
+                <input type="checkbox" id="blog-cities-more" class="peer sr-only" @checked($startOpen) />
+                <div class="grid max-h-[4.375rem] grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-1.5 overflow-hidden peer-checked:max-h-none">
+                    @foreach ($filterCities as $c)
+                        @php($on = $cityOn((string) $c->id))
+                        <a href="{{ request()->fullUrlWithQuery(['city' => $c->id, 'page' => null]) }}" title="{{ $c->name }}"
+                            @class(['flex h-8 min-w-0 items-center justify-between gap-2 rounded-lg px-2.5 text-sm font-medium transition',
+                                'bg-brand-900 text-white shadow-sm' => $on, 'bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300 hover:text-slate-900' => !$on])>
+                            <span class="truncate">{{ $c->country->flag }} {{ $c->name }}</span>
+                            <span @class(['shrink-0 text-xs tabular-nums', 'text-white/70' => $on, 'text-slate-400' => !$on])>{{ $c->blogs_count }}</span>
+                        </a>
+                    @endforeach
+                </div>
+                @if ($filterCities->count() > 12)
+                    <label for="blog-cities-more" class="mt-2 inline-flex cursor-pointer select-none items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 peer-checked:[&>.less]:inline peer-checked:[&>.more]:hidden">
+                        <span class="more">{{ __('Tüm şehirleri göster (:n)', ['n' => $filterCities->count()]) }} ▾</span>
+                        <span class="less hidden">{{ __('Daha az göster') }} ▴</span>
+                    </label>
+                @endif
             @endif
         </div>
 
