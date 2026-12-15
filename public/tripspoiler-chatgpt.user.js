@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      3.3
+// @version      3.4
 // @match        https://chatgpt.com/*
 // @run-at       document-start
 // @grant        GM_xmlhttpRequest
@@ -72,7 +72,7 @@
             document.body.append(note);
         }
         note.style.background = tone === 'ok' ? '#059669' : tone === 'error' ? '#dc2626' : '#1e3a8a';
-        note.textContent = text;
+        note.textContent = text + ' (betik ' + (typeof GM_info !== 'undefined' ? GM_info.script.version : '?') + ')';
     };
 
     const busy = () => document.querySelector('button[data-testid="stop-button"], button[aria-label*="Stop" i], button[aria-label*="Durdur" i]')
