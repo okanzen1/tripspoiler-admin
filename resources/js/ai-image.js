@@ -268,8 +268,8 @@ function allButton(holder) {
     const refresh = () => {
         const n = quickRows.filter((row) => row.missing()).length;
         button.disabled = !n;
-        button.querySelector('span').textContent = n ? t('Tümünü yap (:n)', { n }) : t('Hepsinin resmi var');
-        button.dataset.tip = t('Bu sayfada resmi olmayanların hepsi sırayla ChatGPT\'de üretilir');
+        button.querySelector('span').textContent = n ? t('Eksik :n resmi ChatGPT\'de sırayla üret', { n }) : t('Eksik resim yok');
+        button.dataset.tip = t('Bu sayfada resmi olmayanların hepsi tek tek ChatGPT\'de üretilir, bitince kendiliğinden kaydedilir');
     };
     button.addEventListener('click', () => {
         const missing = quickRows.filter((row) => row.missing());
