@@ -158,7 +158,8 @@
                                             <div class="flex shrink-0 items-center gap-1.5" data-ai-row-slot>
                                                 <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" data-ai-quick @if ($blog->cover_path) data-ai-has-image @endif data-ai-size="1600x900"
                                                     data-ai-title="{{ $blog->title }}" data-ai-context="{{ $blog->cities->isEmpty() ? '' : 'City: ' . $blog->cities->pluck('name')->join(', ') }}"
-                                                    data-upload-url="{{ route('blogs.cover', $blog) }}">
+                                                    data-upload-url="{{ route('blogs.cover', $blog) }}"
+                                                    data-auto-url="{{ \App\Support\QuickCover::autoUrl('blog', $blog->id) }}" data-status-url="{{ route('chatgpt-image.status', ['blog', $blog->id]) }}">
                                             </div>
                                         <a href="{{ route('blogs.edit', $blog) }}"
                                             class="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 ring-1 ring-blue-100 transition hover:bg-blue-100 hover:ring-blue-200">

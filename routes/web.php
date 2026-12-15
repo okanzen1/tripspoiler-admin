@@ -45,7 +45,12 @@ Route::middleware(['signed', 'throttle:20,1'])->prefix('abonelik/{subscriber}')-
 });
 
 // Admin + editör
+// ChatGPT betiği üretilen resmi buraya gönderir (imzalı adres, giriş gerekmez; bkz. ChatGptImageController)
+Route::post('/chatgpt-resim/{type}/{id}', [\App\Http\Controllers\ChatGptImageController::class, 'store'])
+    ->middleware(['signed', 'throttle:30,1'])->whereNumber('id')->name('chatgpt-image.store');
+
 Route::middleware(['auth', 'role:admin,editor'])->group(function () {
+    Route::get('/chatgpt-resim/{type}/{id}/durum', [\App\Http\Controllers\ChatGptImageController::class, 'status'])->whereNumber('id')->name('chatgpt-image.status');
     Route::get('/', [AnalyticsController::class, 'index'])->name('analytics.index');
     Route::get('/analitik/canli', [AnalyticsController::class, 'live'])->name('analytics.live');
     Route::get('/analitik/sicaklik-haritasi', [AnalyticsController::class, 'heatmap'])->name('analytics.heatmap');

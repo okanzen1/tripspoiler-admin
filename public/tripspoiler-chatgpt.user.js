@@ -1,35 +1,147 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
-// @description  Paneldeki "ChatGPT ile üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir (sadece tsauto=1 olan bağlantılarda).
-// @version      2.1
+// @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
+// @version      3.0
 // @match        https://chatgpt.com/*
 // @run-at       document-start
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @connect      admin.tripspoiler.com
+// @connect      127.0.0.1
+// @connect      localhost
+// @connect      chatgpt.com
+// @connect      oaiusercontent.com
 // @updateURL    https://admin.tripspoiler.com/tripspoiler-chatgpt.user.js
 // @downloadURL  https://admin.tripspoiler.com/tripspoiler-chatgpt.user.js
 // ==/UserScript==
 
 (function () {
-    // Sadece panelin açtığı sekmelerde çalışır (ChatGPT adresten ?q= kısmını sonradan siler, o yüzden sayfa açılır açılmaz bakılır)
-    if (!new URLSearchParams(location.search).has('tsauto')) return;
+    const params = new URLSearchParams(location.search);
 
-    // Sayfa tam hazır olmadan basılan "Gönder" yok sayılıyor: tarif gidene kadar (kutu boşalana ya da sohbet açılana kadar) tekrar bas
-    const started = Date.now();
-    let lastClick = 0;
-    const timer = setInterval(() => {
-        if (Date.now() - started > 40000) return clearInterval(timer); // 40 sn içinde olmazsa vazgeç
-        if (location.pathname.startsWith('/c/')) return clearInterval(timer); // gönderildi
-        const box = document.querySelector('#prompt-textarea, .ProseMirror[contenteditable="true"]');
-        if (!box) return;
-        if (!box.textContent.trim()) {
-            if (lastClick) clearInterval(timer); // bastıktan sonra kutu boşaldı: gönderildi
+    // ---------- 1) Tarifi gönder (tsauto=1) ----------
+    // ChatGPT adresten ?q= kısmını sonradan siler, o yüzden sayfa açılır açılmaz bakılır.
+    // Sayfa tam hazır olmadan basılan "Gönder" yok sayılıyor: tarif gidene kadar tekrar bas.
+    if (params.has('tsauto')) {
+        const started = Date.now();
+        let lastClick = 0;
+        const timer = setInterval(() => {
+            if (Date.now() - started > 40000) return clearInterval(timer); // 40 sn içinde olmazsa vazgeç
+            if (location.pathname.startsWith('/c/')) return clearInterval(timer); // gönderildi
+            const box = document.querySelector('#prompt-textarea, .ProseMirror[contenteditable="true"]');
+            if (!box) return;
+            if (!box.textContent.trim()) {
+                if (lastClick) clearInterval(timer); // bastıktan sonra kutu boşaldı: gönderildi
+                return;
+            }
+            const send = box.closest('form')?.querySelector('button[type="submit"]')
+                || document.querySelector('button[data-testid="send-button"], #composer-submit-button');
+            if (!send || send.disabled || Date.now() - lastClick < 1500) return;
+            if (Date.now() - started < 1500) return; // ilk 1,5 sn sayfanın oturmasını bekle
+            lastClick = Date.now();
+            send.click();
+        }, 300);
+    }
+
+    // ---------- 2) Üretilen resmi panele gönder (tsup=…) ----------
+    // İş bu sekmeye özel saklanır (sessionStorage): sohbet adresi değişse de sürer.
+    const KEY = 'tripspoiler-job';
+    if (params.has('tsup')) {
+        try {
+            const json = new TextDecoder().decode(Uint8Array.from(atob(params.get('tsup')), (c) => c.charCodeAt(0)));
+            sessionStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(json), at: Date.now(), chat: null, sent: [] }));
+        } catch {
+            // bozuk iş: yok say
+        }
+    }
+    let job;
+    try {
+        job = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+    } catch {
+        job = null;
+    }
+    if (!job?.u || Date.now() - job.at > 6 * 3600 * 1000) return;
+
+    const saveJob = () => sessionStorage.setItem(KEY, JSON.stringify(job));
+
+    // Sağ altta küçük bilgi kutusu
+    let note;
+    const say = (text, tone = 'info') => {
+        if (!document.body) return;
+        if (!note) {
+            note = document.createElement('div');
+            note.style.cssText = 'position:fixed;right:20px;bottom:90px;z-index:2147483647;max-width:340px;padding:12px 16px;border-radius:14px;font:600 14px/1.4 system-ui,sans-serif;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35)';
+            document.body.append(note);
+        }
+        note.style.background = tone === 'ok' ? '#059669' : tone === 'error' ? '#dc2626' : '#1e3a8a';
+        note.textContent = text;
+    };
+
+    const busy = () => document.querySelector('button[data-testid="stop-button"], button[aria-label*="Stop" i], button[aria-label*="Durdur" i]')
+        || /Görsel oluşturuluyor|Görüntü oluşturuluyor|Creating image|Generating image/i.test(document.querySelector('main')?.innerText || '');
+
+    const images = () => [...document.querySelectorAll('main img')].filter((img) => img.complete && img.naturalWidth >= 700
+        && /estuary|oaiusercontent|backend-api|files/i.test(img.currentSrc || img.src));
+
+    const request = (options) => new Promise((resolve, reject) => GM_xmlhttpRequest({ ...options, onload: resolve, onerror: reject, ontimeout: reject }));
+
+    // Resmi panelin istediği boyuta getir: oranı tutmayan kenarlar ortadan kırpılır
+    async function fit(blob) {
+        const image = await createImageBitmap(blob);
+        const scale = Math.max(job.w / image.width, job.h / image.height);
+        const canvas = document.createElement('canvas');
+        canvas.width = job.w;
+        canvas.height = job.h;
+        const context = canvas.getContext('2d');
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(image, (job.w - image.width * scale) / 2, (job.h - image.height * scale) / 2, image.width * scale, image.height * scale);
+        return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    }
+
+    let uploading = false;
+    async function upload(src) {
+        uploading = true;
+        say('Resim panele gönderiliyor…');
+        try {
+            const download = await request({ method: 'GET', url: src, responseType: 'blob' });
+            if (download.status !== 200) throw new Error('Resim indirilemedi');
+            const file = await fit(download.response);
+            const body = new FormData();
+            body.append('image', new File([file], 'chatgpt.jpg', { type: 'image/jpeg' }));
+            const response = await request({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } });
+            if (response.status === 403) throw new Error('Bağlantının süresi dolmuş; panelden düğmeye yeniden bas');
+            if (response.status < 200 || response.status >= 300) throw new Error('Panel kaydetmedi (' + response.status + ')');
+            job.sent.push(src);
+            saveJob();
+            say('✓ Resim panele kaydedildi' + (job.t ? ': ' + job.t : '') + '. Beğenmezsen burada yeniden ürettir, yenisi de gider.', 'ok');
+        } catch (error) {
+            job.sent.push(src); // aynı resmi tekrar tekrar deneme
+            saveJob();
+            say('Resim gönderilemedi: ' + (error?.message || 'bilinmeyen hata') + '. Resmi kopyalayıp panelde "Kopyaladığın resmi kaydet"e bas.', 'error');
+        } finally {
+            uploading = false;
+        }
+    }
+
+    // Sadece bu iş için açılan sohbetteki yeni resimler: aynı resim 3 yoklama (≈4,5 sn) değişmeden durunca ve üretim bitince gönder
+    let last = '';
+    let stable = 0;
+    setInterval(() => {
+        if (Date.now() - job.at > 6 * 3600 * 1000) return;
+        if (!location.pathname.startsWith('/c/')) return;
+        if (!job.chat) {
+            job.chat = location.pathname;
+            saveJob();
+        }
+        if (location.pathname !== job.chat || uploading) return;
+        if (busy()) {
+            stable = 0;
+            if (!note) say('Resim bitince panele kendiliğinden kaydedilecek.');
             return;
         }
-        const send = box.closest('form')?.querySelector('button[type="submit"]')
-            || document.querySelector('button[data-testid="send-button"], #composer-submit-button');
-        if (!send || send.disabled || Date.now() - lastClick < 1500) return;
-        if (Date.now() - started < 1500) return; // ilk 1,5 sn sayfanın oturmasını bekle
-        lastClick = Date.now();
-        send.click();
-    }, 300);
+        const newest = images().pop();
+        const src = newest ? newest.currentSrc || newest.src : '';
+        if (!src || job.sent.includes(src)) return;
+        stable = src === last ? stable + 1 : 0;
+        last = src;
+        if (stable >= 2) upload(src);
+    }, 1500);
 })();

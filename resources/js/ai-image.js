@@ -151,8 +151,9 @@ function quickRow(input) {
         active = input;
         const prompt = promptFor(input);
         navigator.clipboard?.writeText(prompt).catch(() => {});
-        window.open('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1', '_blank', 'noopener');
-        toast(t('ChatGPT açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp "Kopyaladığın resmi kaydet" düğmesine bas.'));
+        window.open('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1' + jobFor(input), '_blank', 'noopener');
+        toast(t('ChatGPT açıldı. Resim bitince buraya kendiliğinden gelir (betik güncelse); gelmezse kopyalayıp "Kopyaladığın resmi kaydet"e bas.'));
+        startWatch();
     });
     paste.addEventListener('click', () => {
         active = input;
@@ -175,6 +176,17 @@ function quickRow(input) {
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(data.errors?.image?.[0] ?? data.message ?? '');
+            showSaved(data);
+            toast(data.message || t('Kapak resmi kaydedildi.'));
+        } catch (error) {
+            paste.disabled = open.disabled = false;
+            paste.textContent = t('Kopyaladığın resmi kaydet');
+            toast(error.message || t('Resim kaydedilemedi, tekrar dene.'), true);
+        }
+    });
+
+    // Kaydedilen resmi satırda göster (elle yapıştırma ya da ChatGPT betiğinin kendiliğinden gönderdiği)
+    function showSaved(data) {
             row.querySelectorAll('[data-image-gone]').forEach((element) => element.remove());
             const thumb = row.querySelector('[data-image-thumb]');
             if (data.url) data.url += (data.url.includes('?') ? '&' : '?') + 'v=' + Date.now(); // aynı adla değiştiyse eskisi görünmesin
@@ -199,14 +211,45 @@ function quickRow(input) {
             paste.textContent = t('Kopyaladığın resmi kaydet');
             input.value = '';
             paint(true);
-            toast(data.message || t('Kapak resmi kaydedildi.'));
             window.liveRefresh?.(); // menüdeki "resmi eksik" sayıları hemen düşsün
-        } catch (error) {
-            paste.disabled = open.disabled = false;
-            paste.textContent = t('Kopyaladığın resmi kaydet');
-            toast(error.message || t('Resim kaydedilemedi, tekrar dene.'), true);
+    }
+
+    // ChatGPT betiği resmi kendisi gönderince satır kendiliğinden yenilensin: 20 dk boyunca durumu yokla
+    let watch = null;
+    async function currentUrl() {
+        try {
+            const response = await fetch(input.dataset.statusUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+            return response.ok ? (await response.json()).url ?? '' : null;
+        } catch {
+            return null;
         }
-    });
+    }
+    async function startWatch() {
+        if (!input.dataset.statusUrl) return;
+        if (watch) clearInterval(watch.timer);
+        const baseline = await currentUrl();
+        if (baseline === null) return;
+        const until = Date.now() + 20 * 60 * 1000;
+        const check = async () => {
+            if (Date.now() > until) return clearInterval(watch.timer);
+            const url = await currentUrl();
+            if (url && url !== watch.baseline) {
+                watch.baseline = url;
+                showSaved({ url });
+                toast(t('ChatGPT\'deki resim kaydedildi.'));
+            }
+        };
+        watch = { baseline, timer: setInterval(check, 4000), check };
+    }
+    window.addEventListener('focus', () => watch?.check());
+}
+
+// ChatGPT betiğine iş: resmi nereye gönderecek, hangi boyutta (adres içinde base64)
+function jobFor(input) {
+    if (!input.dataset.autoUrl) return '';
+    const [w, h] = sizeFor(input);
+    const json = JSON.stringify({ u: input.dataset.autoUrl, w, h, t: subjectFor(input).title });
+    return '&tsup=' + encodeURIComponent(btoa(String.fromCharCode(...new TextEncoder().encode(json))));
 }
 
 inputs.forEach((input) => {

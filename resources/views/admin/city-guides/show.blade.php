@@ -180,7 +180,8 @@
                             {{-- ChatGPT ile üret + Yapıştır: resim düzenleme sayfasına girmeden kaydedilir (resources/js/ai-image.js) --}}
                             <div class="hidden shrink-0 items-center gap-2 sm:flex" data-ai-row-slot>
                                 <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" data-ai-quick @if ($section->image_path) data-ai-has-image @endif data-ai-size="1600x900"
-                                    data-ai-title="{{ $title }}" data-ai-context="City: {{ $city->name }}" data-upload-url="{{ route('city-guides.sections.image', [$city, $section]) }}">
+                                    data-ai-title="{{ $title }}" data-ai-context="City: {{ $city->name }}" data-upload-url="{{ route('city-guides.sections.image', [$city, $section]) }}"
+                                    data-auto-url="{{ \App\Support\QuickCover::autoUrl('section', $section->id) }}" data-status-url="{{ route('chatgpt-image.status', ['section', $section->id]) }}">
                             </div>
                         @endif
                         <a href="{{ route('city-guides.sections.edit', [$city, $section]) }}" class="hidden shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold text-brand-900 transition hover:bg-brand-50 sm:block">
