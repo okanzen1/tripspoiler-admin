@@ -50,7 +50,7 @@ class NotificationTest extends TestCase
         $this->actingAs($me)->get(route('notifications.index', ['filtre' => 'okunmamis']))
             ->assertViewHas('notifications', fn ($page) => collect($page->items())->pluck('title')->all() === ['Yeni gelen']);
         $this->actingAs($me)->delete(route('notifications.clear-read'));
-        $this->assertSame(['Yeni gelen'], $me->notifications()->get()->pluck('data.title')->all());
+        $this->assertSame(['Yeni gelen'], $me->notifications()->get()->map(fn ($n) => \App\Support\Notify::present($n)['title'])->all());
     }
 
     public function test_scan_notifies_new_help_requests_and_subscribers_after_the_first_run(): void
@@ -65,7 +65,7 @@ class NotificationTest extends TestCase
         BlogSubscriber::create(['email' => 'okur@example.com']);
         $this->artisan('notify:scan')->assertSuccessful();
 
-        $titles = $user->notifications()->get()->pluck('data.title')->all();
+        $titles = $user->notifications()->get()->map(fn ($n) => \App\Support\Notify::present($n)['title'])->all();
         $this->assertContains('Yeni yardım talebi: Ayşe', $titles);
         $this->assertContains('Yeni blog abonesi', $titles);
         $this->assertSame(2, $user->unreadNotifications()->count());
@@ -86,7 +86,7 @@ class NotificationTest extends TestCase
 
         // ilk bitişte sıra boştu: bildirim gitti, sayaçlar sıfırlandı
         $notification = $starter->notifications()->first();
-        $this->assertSame('Toplu çeviri bitti', $notification->data['title']);
+        $this->assertSame('Toplu çeviri bitti', \App\Support\Notify::present($notification)['title']);
         $this->assertSame(0, $other->notifications()->count());
     }
 

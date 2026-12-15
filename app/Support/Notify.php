@@ -63,6 +63,10 @@ class Notify
     public static function present(DatabaseNotification $notification): array
     {
         $data = $notification->data;
+        // başlık ve metin şifreli (eski bildirimlerde açık)
+        if (isset($data['secret'])) {
+            $data = [...$data, ...(rescue(fn () => json_decode(\Illuminate\Support\Facades\Crypt::decryptString($data['secret']), true), [], false) ?: [])];
+        }
         [$label, $color, $icon] = self::KINDS[$data['kind'] ?? 'system'] ?? self::KINDS['system'];
 
         return [

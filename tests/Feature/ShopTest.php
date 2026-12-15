@@ -218,7 +218,9 @@ class ShopTest extends TestCase
 
         $this->artisan('notify:scan');
         $this->artisan('notify:scan');
-        $late = DB::table('notifications')->where('data', 'like', '%' . $item->reference . '%')->count();
+        $late = \Illuminate\Notifications\DatabaseNotification::all()->filter(fn ($n) => str_contains(\App\Support\Notify::present($n)['title'], $item->reference))->count();
+        // bildirim metni şifreli: misafirin adı ve talep numarası açıkta yok
+        $this->assertSame(0, DB::table('notifications')->where('data', 'like', '%' . $item->reference . '%')->count());
         $this->assertSame(User::count(), $late); // her kullanıcıya bir kez
     }
 
