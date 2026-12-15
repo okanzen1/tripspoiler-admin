@@ -63,7 +63,8 @@ async function statusOf(url) {
         const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
         if (!response.ok) return null;
         const data = await response.json();
-        return { url: data.url ?? '', errorAt: data.error_at ?? null, error: data.error ?? '' };
+        const aliveAt = data.alive_ago == null ? null : Date.now() - data.alive_ago * 1000;
+        return { url: data.url ?? '', errorAt: data.error_at ?? null, error: data.error ?? '', aliveAt, closed: !!data.closed };
     } catch {
         return null;
     }
@@ -95,7 +96,13 @@ async function pump() {
             const done = status !== null && entry.baseline !== undefined && status.url !== entry.baseline && status.url !== '';
             const failed = !done && status?.errorAt && status.errorAt !== entry.baselineError;
             const late = Date.now() - entry.startedAt > SLOT_MS;
-            if (done || failed || late) {
+            // ChatGPT sekmesi kapandı: betik kapanırken haber verir; veremezse "buradayım" sesi 40 sn kesilince anlaşılır.
+            // Hiç ses gelmediyse (sekme açılmadı / betik eski) 90 sn sonra vazgeçilir.
+            const heard = status?.aliveAt && status.aliveAt > entry.startedAt - 3000;
+            const gone = !done && !failed && status !== null && (heard
+                ? status.closed || Date.now() - status.aliveAt > 40 * 1000
+                : Date.now() - entry.startedAt > 90 * 1000);
+            if (done || failed || late || gone) {
                 queue.running = queue.running.filter((other) => other.key !== entry.key);
                 if (done) {
                     delete queue.failed[entry.key];
@@ -108,6 +115,8 @@ async function pump() {
                         const wasPaused = paused(queue);
                         queue.pausedUntil = Math.max(queue.pausedUntil || 0, Date.now() + waitFrom(status.error));
                         if (!wasPaused) toast(t('ChatGPT\'nin günlük resim sınırı doldu. Bu resim yapılamadı; sıradakiler saat :time\'de kendiliğinden başlar.', { time: clock(queue.pausedUntil) }), true);
+                    } else if (gone) {
+                        toast(t('ChatGPT sekmesi kapandı, sıradakine geçiliyor.'));
                     } else {
                         toast(t('ChatGPT bu resmi yapamadı, sıradakine geçiliyor.'));
                     }
@@ -129,26 +138,27 @@ async function pump() {
     }
 }
 
-/** Satır düğmesine basıldı: sıraya ekle (sıradaysa çıkar) */
+/** Satır düğmesine basıldı: sıraya ekle; sıradaysa çıkar; üretiliyorsa iptal et */
 export function generate(entry) {
     const queue = load();
-    // Üretiliyor (mavi) ama takıldıysa: basınca bırakılır ve yeniden denenir
-    const retry = queue.running.some((other) => other.key === entry.key);
-    queue.running = queue.running.filter((other) => other.key !== entry.key);
+    // Üretiliyor (mavi): basınca iptal edilir, ChatGPT yeniden açılmaz; satır üretilmemiş hâline döner
+    if (queue.running.some((other) => other.key === entry.key)) {
+        queue.running = queue.running.filter((other) => other.key !== entry.key);
+        save(queue);
+        pump(); // sıradaki açılsın
+        return toast(t('İptal edildi. (ChatGPT sekmesi açıksa kapatabilirsin.)'));
+    }
     const index = queue.waiting.findIndex((other) => other.key === entry.key);
-    if (index !== -1 && !retry) {
+    if (index !== -1) {
         queue.waiting.splice(index, 1);
         save(queue);
         return toast(t('Sıradan çıkarıldı.'));
     }
     delete queue.failed[entry.key]; // kırmızıydı: yeniden dene
-    if (retry) queue.waiting.unshift(entry); // takılan öne geçer
-    else queue.waiting.push(entry);
+    queue.waiting.push(entry);
     save(queue);
     if (paused(queue)) {
         toast(t('Sıraya alındı. ChatGPT\'nin günlük resim sınırı dolu; saat :time\'de kendiliğinden başlar.', { time: clock(queue.pausedUntil) }));
-    } else if (retry) {
-        toast(t('Yeniden deneniyor.'));
     } else if (queue.running.length >= MAX_RUNNING) {
         toast(t('Sıraya alındı (:n. sırada). Resimler tek tek yapılır; öncekiler bitince bu kendiliğinden açılır.', { n: queue.waiting.length }));
     } else {

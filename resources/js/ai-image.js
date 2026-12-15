@@ -170,7 +170,7 @@ function quickRow(input) {
     const key = input.dataset.statusUrl;
     if (key) {
         register(key, {
-            busy() { setOpen(ICON_BUSY, t('ChatGPT\'de üretiliyor… · takıldıysa basınca yeniden dener'), 'busy'); },
+            busy() { setOpen(ICON_BUSY, t('ChatGPT\'de üretiliyor… · basınca iptal edilir'), 'busy'); },
             queued(n, resumeAt) {
                 setOpen(ICON_WAIT, resumeAt
                     ? t('Sırada (:n.) · ChatGPT günlük sınırı dolu, saat :time\'de kendiliğinden başlar · tekrar basınca sıradan çıkar', { n, time: resumeAt })

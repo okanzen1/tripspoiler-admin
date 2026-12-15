@@ -31,7 +31,7 @@ use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 // Panel dili (giriş sayfasında da seçilebilir)
-Route::post('/dil', [LocaleController::class, 'update'])->middleware('throttle:30,1')->name('locale.update');
+Route::post('/dil', [LocaleController::class, 'update'])->middleware('throttle:120,1')->name('locale.update');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AdminAuthController::class, 'showLoginForm'])->name('login');
@@ -47,7 +47,7 @@ Route::middleware(['signed', 'throttle:20,1'])->prefix('abonelik/{subscriber}')-
 // Admin + editör
 // ChatGPT betiği üretilen resmi buraya gönderir (imzalı adres, giriş gerekmez; bkz. ChatGptImageController)
 Route::post('/chatgpt-resim/{type}/{id}', [\App\Http\Controllers\ChatGptImageController::class, 'store'])
-    ->middleware(['signed', 'throttle:30,1'])->whereNumber('id')->name('chatgpt-image.store');
+    ->middleware(['signed', 'throttle:120,1'])->whereNumber('id')->name('chatgpt-image.store');
 
 Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::get('/chatgpt-resim/{type}/{id}/durum', [\App\Http\Controllers\ChatGptImageController::class, 'status'])->whereNumber('id')->name('chatgpt-image.status');

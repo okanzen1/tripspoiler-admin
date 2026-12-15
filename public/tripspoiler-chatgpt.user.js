@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      4.2
+// @version      4.3
 // @match        https://chatgpt.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
@@ -87,6 +87,18 @@
     if (!job?.u || Date.now() - job.at > 6 * 3600 * 1000) return;
 
     const saveJob = () => sessionStorage.setItem(KEY, JSON.stringify(job));
+
+    // "Buradayım": sekme açık olduğu sürece panele 10 sn'de bir haber ver; kapanırken "kapandı" de.
+    // Böylece sekme kapatılırsa panel 6 dk beklemeden sıradakine geçer.
+    const ping = (state) => {
+        if (!sessionStorage.getItem(KEY)) return; // iş bitti
+        const body = new FormData();
+        body.append('alive', state);
+        GM_xmlhttpRequest({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } });
+    };
+    ping('1');
+    setInterval(() => ping('1'), 10000);
+    window.addEventListener('pagehide', () => ping('closed'));
 
     // Sağ altta küçük bilgi kutusu
     let note;
