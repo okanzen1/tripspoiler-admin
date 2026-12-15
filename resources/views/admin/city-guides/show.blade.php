@@ -151,7 +151,7 @@
                                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5L5 20" /></svg>
                             </span>
                         @endif
-                        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-900">{!! \App\Support\FeatureIcons::svg($topic->icon, 'size-5') !!}</span>
+                        <span class="grid size-10 shrink-0 place-items-center rounded-xl {{ \App\Support\SectionColor::cycle($loop->index) }}">{!! \App\Support\FeatureIcons::svg($topic->icon, 'size-5') !!}</span>
                         <a href="{{ route('city-guides.sections.edit', [$city, $section]) }}" class="group min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <p class="font-semibold text-slate-900 group-hover:text-brand-900">{{ $topic->getTranslation('name', 'tr', false) ?: $topic->name }}</p>

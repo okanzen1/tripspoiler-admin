@@ -73,6 +73,14 @@ class SectionColor
         return self::ROUTES[strtok((string) $route, '.')] ?? 'brand';
     }
 
+    /** Listede sırayla farklı renk (ör. şehir rehberi alanlarının ikonları): yan yana iki satır aynı renk olmaz */
+    public static function cycle(int $index, string $variant = 'soft'): string
+    {
+        $palette = ['sky', 'orange', 'violet', 'emerald', 'rose', 'amber', 'teal', 'indigo', 'pink', 'cyan', 'lime', 'blue'];
+
+        return self::classes($palette[$index % count($palette)], $variant);
+    }
+
     /** @param  'solid'|'soft'|'nav'|'text'  $variant */
     public static function classes(string $color, string $variant): string
     {
