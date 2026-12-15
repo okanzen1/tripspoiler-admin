@@ -16,7 +16,7 @@
             <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800">
                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
                 {{ $desktop ? __('Resmi değiştir') : __('Resim seç') }}
-                <input type="file" name="{{ $desktopName }}" accept="image/jpeg,image/png,image/webp" class="sr-only">
+                <input type="file" name="{{ $desktopName }}" accept="image/jpeg,image/png,image/webp" class="sr-only" data-ai-size="{{ $spec['desktop'][0][0] }}x{{ $spec['desktop'][0][1] }}">
             </label>
             @if ($desktop)
                 <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-500 hover:bg-red-50 hover:text-red-600">
@@ -46,7 +46,7 @@
             <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50">
                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
                 {{ $mobile ? __('Değiştir') : __('Seç') }}
-                <input type="file" name="{{ $mobileName }}" accept="image/jpeg,image/png,image/webp" class="sr-only">
+                <input type="file" name="{{ $mobileName }}" accept="image/jpeg,image/png,image/webp" class="sr-only" data-ai-size="{{ $spec['mobile'][0][0] }}x{{ $spec['mobile'][0][1] }}">
             </label>
             @if ($mobile)
                 <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium text-slate-500 hover:bg-red-50 hover:text-red-600">

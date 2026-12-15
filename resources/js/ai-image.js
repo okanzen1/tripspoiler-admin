@@ -31,6 +31,8 @@ function subjectFor(input) {
 
 // Sayfada yazan önerilen boyut ("önerilen 1600 × 900 piksel" gibi); bulunamazsa yöne göre varsayılan
 function sizeFor(input) {
+    const fixed = input.dataset.aiSize?.match(/^(\d+)x(\d+)$/); // alanın kendi boyutu (data-ai-size="2400x1000")
+    if (fixed) return [Number(fixed[1]), Number(fixed[2])];
     const portrait = /mobile/i.test(input.name);
     for (let node = input.parentElement, depth = 0; node && depth < 8; node = node.parentElement, depth++) {
         const sizes = [...node.textContent.matchAll(/(\d{3,4})\s*[×x]\s*(\d{3,4})/g)].map((m) => [Number(m[1]), Number(m[2])]);
@@ -76,12 +78,35 @@ const putFile = (input, file) => {
 
 const imageName = (type) => 'ai-image.' + ((type.split('/')[1] || 'png').replace('jpeg', 'jpg'));
 
+// Yapıştırılan resmi alanın boyutuna getir: oranı tutmayan kenarlar ortadan kırpılır, küçükse büyütülür
+// (ChatGPT ör. 1536 × 1024 verir; sayfa üst resimleri en az 1600 px genişlik ister)
+async function fitToSize(blob, [width, height]) {
+    try {
+        const image = await createImageBitmap(blob);
+        const scale = Math.max(width / image.width, height / image.height);
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        context.imageSmoothingQuality = 'high';
+        const w = image.width * scale;
+        const h = image.height * scale;
+        context.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+        const out = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+        if (out) return new File([out], 'ai-image.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+    } catch {
+        // okunamadıysa olduğu gibi gönder
+    }
+    return new File([blob], imageName(blob.type), { type: blob.type, lastModified: Date.now() });
+}
+
 const place = (blob) => {
     if (!active) {
         toast(t('Önce resmin gideceği alanın üstüne gel ya da tıkla, sonra tekrar yapıştır.'), true);
         return;
     }
-    putFile(active, new File([blob], imageName(blob.type), { type: blob.type, lastModified: Date.now() }));
+    const input = active;
+    fitToSize(blob, sizeFor(input)).then((file) => putFile(input, file));
     active.closest('[data-image-upload], [data-cover]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     toast(t('Resim yapıştırıldı. Kaydetmeyi unutma.'));
 };

@@ -154,7 +154,7 @@
                     <label class="flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-brand-900 px-5 py-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800">
                         <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
                         <span data-file-label="hero_image">{{ $hero['image'] ? __('Resmi değiştir') : __('Resim seç') }}</span>
-                        <input type="file" name="hero_image" accept="image/jpeg,image/png,image/webp" class="sr-only" data-hero-file="desktop">
+                        <input type="file" name="hero_image" accept="image/jpeg,image/png,image/webp" class="sr-only" data-hero-file="desktop" data-ai-size="2560x1440">
                     </label>
                     <p class="hidden rounded-xl px-3 py-2 text-xs font-medium ring-1" data-file-info="desktop"></p>
                     @error('hero_image') <p class="text-xs font-medium text-red-600">{{ $message }}</p> @enderror
@@ -181,7 +181,7 @@
                                 <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition hover:bg-white">
                                     <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
                                     {{ __($hero['image_mobile'] ? 'Telefon resmini değiştir' : 'Telefon için dik resim seç') }}
-                                    <input type="file" name="hero_image_mobile" accept="image/jpeg,image/png,image/webp" class="sr-only" data-hero-file="mobile">
+                                    <input type="file" name="hero_image_mobile" accept="image/jpeg,image/png,image/webp" class="sr-only" data-hero-file="mobile" data-ai-size="1080x1920">
                                 </label>
                                 @if ($hero['image_mobile'])
                                     <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-500 hover:bg-red-50 hover:text-red-600">
