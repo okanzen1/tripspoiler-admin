@@ -63,8 +63,8 @@
             <ul class="divide-y divide-slate-100 border-t border-slate-100">
                 @foreach ($items as $attraction)
                     <li class="relative flex items-center gap-4 px-6 py-4 transition hover:bg-slate-50/60">
-                        <span class="size-14 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                            @if ($attraction->image_path)<img src="{{ $attraction->imageUrl('sm') }}" alt="" class="size-full object-cover">@else<span class="grid size-full place-items-center text-rose-300 ring-1 ring-inset ring-rose-200"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5L5 20" /></svg></span>@endif
+                        <span class="relative z-10 size-14 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                            @if ($attraction->image_path)<img data-zoom src="{{ $attraction->imageUrl('sm') }}" alt="" class="size-full object-cover">@else<span class="grid size-full place-items-center text-rose-300 ring-1 ring-inset ring-rose-200"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5L5 20" /></svg></span>@endif
                         </span>
                         <div class="min-w-0 flex-1">
                             {{-- satırın her yeri tıklanır (bağlantı satırı kaplar); sağdaki rozet ve "Sitede aç" üstte kalır --}}

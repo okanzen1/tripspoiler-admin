@@ -42,7 +42,7 @@
                         </div>
 
                         @if ($thumb = $link->imageUrl('sm'))
-                            <img src="{{ $thumb }}" alt="" loading="lazy" class="h-12 w-16 shrink-0 rounded-xl object-cover ring-1 ring-slate-200">
+                            <img data-zoom src="{{ $thumb }}" alt="" loading="lazy" class="h-12 w-16 shrink-0 rounded-xl object-cover ring-1 ring-slate-200">
                         @else
                             <x-admin.partner-logo :partner="$link->partner" class="size-12" />
                         @endif

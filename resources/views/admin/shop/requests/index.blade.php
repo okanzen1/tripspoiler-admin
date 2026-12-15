@@ -78,7 +78,7 @@
                     @php $late = $item->isLate(); @endphp
                     <li @class(['relative flex items-center gap-4 px-6 py-4 transition', 'bg-red-50/60 hover:bg-red-50' => $late, 'hover:bg-slate-50/60' => !$late])>
                         @if ($url = $item->product?->cover?->url('sm'))
-                            <img src="{{ $url }}" alt="" class="size-12 shrink-0 rounded-xl object-cover ring-1 ring-slate-200">
+                            <img data-zoom src="{{ $url }}" alt="" class="size-12 shrink-0 rounded-xl object-cover ring-1 ring-slate-200">
                         @else
                             <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-fuchsia-50 text-sm font-semibold uppercase text-fuchsia-700">{{ mb_substr($item->name, 0, 1) }}</span>
                         @endif

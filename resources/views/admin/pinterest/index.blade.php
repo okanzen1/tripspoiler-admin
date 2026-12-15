@@ -147,7 +147,7 @@
                     <li class="flex items-center gap-3 px-6 py-3">
                         <span class="w-12 shrink-0 text-sm font-semibold tabular-nums text-slate-500">{{ $row['at']->format('H:i') }}</span>
                         @if ($row['thumb'])
-                            <img src="{{ $row['thumb'] }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                            <img data-zoom src="{{ $row['thumb'] }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
                         @endif
                         <div class="min-w-0 flex-1">
                             <p class="line-clamp-1 text-sm font-medium text-slate-800">{{ $row['title'] ?? '—' }}</p>
@@ -200,7 +200,7 @@
                     @endphp
                     <li class="flex flex-wrap items-center gap-4 px-6 py-3.5">
                         @if ($url = $thumb($blog))
-                            <img src="{{ $url }}" alt="" loading="lazy" class="h-12 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                            <img data-zoom src="{{ $url }}" alt="" loading="lazy" class="h-12 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
                         @else
                             <span class="grid h-12 w-16 shrink-0 place-items-center rounded-lg bg-slate-100 text-[10px] font-semibold text-slate-400">{{ __('Resim yok') }}</span>
                         @endif
@@ -234,7 +234,7 @@
             <ul class="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
                 @forelse ($next as $blog)
                     <li class="flex items-center gap-3 px-6 py-3">
-                        <img src="{{ $thumb($blog) }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                        <img data-zoom src="{{ $thumb($blog) }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
                         <div class="min-w-0 flex-1">
                             <a href="{{ route('blogs.edit', $blog) }}" class="line-clamp-1 text-sm font-medium text-slate-800 hover:text-brand-900 hover:underline">{{ $blog->getTranslation('title', 'en', false) }}</a>
                             <p class="text-[11px] text-slate-400">{{ $blog->published_at?->format('d.m.Y') }}</p>
@@ -265,7 +265,7 @@
                 <ul class="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
                     @forelse ($nextActivities as $activity)
                         <li class="flex items-center gap-3 px-6 py-3">
-                            <img src="{{ $activity->cover?->url('sm') }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                            <img data-zoom src="{{ $activity->cover?->url('sm') }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
                             <div class="min-w-0 flex-1">
                                 <a href="{{ route('activities.edit', $activity) }}" class="line-clamp-1 text-sm font-medium text-slate-800 hover:text-brand-900 hover:underline">{{ $activity->getTranslation('name', 'en', false) }}</a>
                                 <p class="text-[11px] text-slate-400">{{ $activity->city?->name }}@if ($activity->is_popular) · {{ __('popüler') }}@endif</p>
@@ -297,7 +297,7 @@
                 @forelse ($sent as $pin)
                     <li class="flex items-center gap-3 px-6 py-3">
                         @if ($url = $pin->thumb())
-                            <img src="{{ $url }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                            <img data-zoom src="{{ $url }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
                         @endif
                         <div class="min-w-0 flex-1">
                             <p class="line-clamp-1 text-sm font-medium text-slate-800">{{ $pin->title() ?? '—' }}</p>

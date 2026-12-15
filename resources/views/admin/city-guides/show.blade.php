@@ -145,7 +145,7 @@
                     @endphp
                     <li data-section="{{ $section->id }}" @class(['flex items-center gap-4 bg-white px-4 py-4 transition sm:px-6', 'opacity-60' => !$section->active])>
                         @if ($thumb = \App\Services\ImageUploader::url($section->image_path, 'sm'))
-                            <img data-image-thumb src="{{ $thumb }}" alt="" loading="lazy" class="h-12 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200">
+                            <img data-zoom data-image-thumb src="{{ $thumb }}" alt="" loading="lazy" class="h-12 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200">
                         @else
                             <span data-image-thumb class="grid h-12 w-16 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-400 ring-1 ring-slate-200" title="{{ __('Kapak resmi yok') }}">
                                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5L5 20" /></svg>

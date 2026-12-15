@@ -27,6 +27,10 @@ main a.block:hover {
     background-color: rgb(226 232 240 / 0.45);
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10);
 }
+/* Tıklayınca büyüyen küçük resimler (resources/js/image-zoom.js) */
+img[data-zoom] { cursor: zoom-in; }
+img[data-zoom]:hover { filter: brightness(1.05); box-shadow: 0 0 0 2px rgb(30 58 138 / 0.35); }
+
 /* Satır zaten vurgulanıyorsa içindeki bağlantı ayrıca kutu çizmesin (üst üste katman) */
 main li > a.group:hover,
 main li > a.block:hover {
