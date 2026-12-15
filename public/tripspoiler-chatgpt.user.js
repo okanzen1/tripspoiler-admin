@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      3.1
+// @version      3.2
 // @match        https://chatgpt.com/*
 // @run-at       document-start
 // @grant        GM_xmlhttpRequest
@@ -133,25 +133,30 @@
         }
     }
 
-    // Sadece bu iş için açılan sohbetteki yeni resimler: aynı resim 3 yoklama (≈4,5 sn) değişmeden durunca ve üretim bitince gönder
+    // Bu sekmede çizim başlayıp bittikten sonraki yeni resim: aynı resim 3 yoklama (≈4,5 sn) değişmeden durunca gönder.
+    // (Sohbet adresine bakılmaz: ChatGPT çizim sırasında adresi değiştirebiliyor.)
+    let seenBusy = false;
     let last = '';
     let stable = 0;
+    let missing = 0;
     setInterval(() => {
-        if (Date.now() - job.at > 6 * 3600 * 1000) return;
+        if (Date.now() - job.at > 6 * 3600 * 1000 || uploading) return;
         if (!location.pathname.startsWith('/c/')) return;
-        if (!job.chat) {
-            job.chat = location.pathname;
-            saveJob();
-        }
-        if (location.pathname !== job.chat || uploading) return;
         if (busy()) {
+            seenBusy = true;
             stable = 0;
-            if (!note) say('Resim bitince panele kendiliğinden kaydedilecek.');
+            missing = 0;
+            say('Resim bitince panele kendiliğinden kaydedilecek.');
             return;
         }
+        if (!seenBusy) return;
         const newest = images().pop();
-        const src = newest ? fingerprint(newest) : '';
-        if (!src || job.sent.includes(src)) return;
+        if (!newest) {
+            if (++missing === 10) say('Resim bulunamadı. Resmi kopyalayıp panelde "Kopyaladığın resmi kaydet"e bas.', 'error');
+            return;
+        }
+        const src = fingerprint(newest);
+        if (job.sent.includes(src)) return;
         stable = src === last ? stable + 1 : 0;
         last = src;
         if (stable >= 2) upload(newest, src);
