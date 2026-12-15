@@ -132,14 +132,18 @@ function quickRow(input) {
     const small = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition';
     const open = document.createElement('button');
     open.type = 'button';
-    open.className = small + ' bg-emerald-600 text-white hover:bg-emerald-700';
+    // Resmi yoksa parlak (yeşil + turuncu), resmi varsa soluk: hangi satırın eksik olduğu bir bakışta görünsün
+    const paint = (hasImage) => {
+        open.className = small + (hasImage ? ' bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-700' : ' bg-emerald-600 text-white hover:bg-emerald-700');
+        paste.className = small + (hasImage ? ' bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-700' : ' bg-amber-500 text-white hover:bg-amber-600') + ' disabled:opacity-70';
+    };
     open.textContent = t('ChatGPT ile resim üret');
     open.title = t('ChatGPT bu konunun tarifiyle yeni sekmede açılır');
     const paste = document.createElement('button');
     paste.type = 'button';
-    paste.className = small + ' bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-70';
     paste.textContent = t('Kopyaladığın resmi kaydet');
     paste.title = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
+    paint(input.dataset.aiHasImage !== undefined);
     slot.append(open, paste);
 
     ['pointerenter', 'click'].forEach((type) => row.addEventListener(type, () => (active = input)));
@@ -193,6 +197,7 @@ function quickRow(input) {
             paste.disabled = open.disabled = false;
             paste.textContent = t('Kopyaladığın resmi kaydet');
             input.value = '';
+            paint(true);
             toast(data.message || t('Kapak resmi kaydedildi.'));
         } catch (error) {
             paste.disabled = open.disabled = false;

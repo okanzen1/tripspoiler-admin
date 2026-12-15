@@ -156,7 +156,7 @@
                                     <div class="flex items-center justify-end gap-1.5">
                                             {{-- ChatGPT ile üret + Yapıştır: kapak düzenleme sayfasına girmeden kaydedilir (resources/js/ai-image.js) --}}
                                             <div class="flex shrink-0 items-center gap-1.5" data-ai-row-slot>
-                                                <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" data-ai-quick data-ai-size="1600x900"
+                                                <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" data-ai-quick @if ($blog->cover_path) data-ai-has-image @endif data-ai-size="1600x900"
                                                     data-ai-title="{{ $blog->title }}" data-ai-context="{{ $blog->cities->isEmpty() ? '' : 'City: ' . $blog->cities->pluck('name')->join(', ') }}"
                                                     data-upload-url="{{ route('blogs.cover', $blog) }}">
                                             </div>
