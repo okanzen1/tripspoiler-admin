@@ -171,6 +171,7 @@
                                         </td>
                                         <td class="px-6 py-3">
                                             <div class="flex items-center justify-end gap-1">
+                                                <x-admin.view-on-site :url="rtrim(config('site.url'), '/') . '/en/cities/' . $city->slug" :active="$city->active" :toggle="route('cities.toggle', $city)" />
                                                 <a href="{{ route('cities.edit', $city) }}" title="{{ __('Düzenle') }}" aria-label="{{ $city->name }} düzenle"
                                                     class="grid size-9 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-brand-900">
                                                     <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4" /></svg>

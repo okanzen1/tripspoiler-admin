@@ -80,8 +80,7 @@
                             <span data-state-label data-on="{{ __('Yayında') }}" data-off="{{ __('Kapalı') }}" @class(['w-14 text-right text-xs font-semibold', 'text-emerald-700' => $attraction->active, 'text-slate-500' => !$attraction->active])>{{ $attraction->active ? __('Yayında') : __('Kapalı') }}</span>
                             <x-admin.toggle :action="route('attractions.toggle', $attraction)" :active="$attraction->active" :label="__('Yayında')" />
                         </span>
-                        <a data-site-link href="{{ config('site.url') }}/en/attractions/{{ $attraction->slug }}" target="_blank" rel="noopener" @class(['relative z-10 text-sm font-semibold text-slate-500 hover:text-brand-900', 'hidden' => !$attraction->active])>{{ __('Sitede aç') }} ↗</a>
-                        <span data-site-off title="{{ __('Yayında değil, sitede görünmüyor') }}" @class(['relative z-10 cursor-not-allowed select-none text-sm font-semibold text-slate-300', 'hidden' => $attraction->active])>{{ __('Sitede aç') }} ↗</span>
+                        <span class="relative z-10"><x-admin.view-on-site :url="config('site.url') . '/en/attractions/' . $attraction->slug" :active="$attraction->active" :toggle="route('attractions.toggle', $attraction)" /></span>
                     </li>
                 @endforeach
             </ul>
@@ -90,7 +89,7 @@
 
     @push('scripts')
         <script>
-            // Anahtar değişince yazıyı ve "Sitede aç"ı güncelle (sayfa yenilenmez)
+            // Anahtar değişince yazıyı güncelle (sayfa yenilenmez)
             document.addEventListener('toggled', (e) => {
                 const row = e.target.closest('li');
                 const box = e.target.closest('[data-attraction-state]');
@@ -99,8 +98,6 @@
                 label.textContent = on ? label.dataset.on : label.dataset.off;
                 label.classList.toggle('text-emerald-700', on);
                 label.classList.toggle('text-slate-500', !on);
-                row.querySelector('[data-site-link]')?.classList.toggle('hidden', !on);
-                row.querySelector('[data-site-off]')?.classList.toggle('hidden', on);
             });
         </script>
     @endpush

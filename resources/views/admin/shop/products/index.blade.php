@@ -129,6 +129,7 @@
                                 </td>
                                 <td class="px-6 py-3">
                                     <div class="flex items-center justify-end gap-1.5">
+                                        <x-admin.view-on-site :url="$product->siteUrl()" :active="$product->active" :toggle="route('shop-products.toggle', $product)" />
                                         <a href="{{ route('shop-products.edit', $product) }}"
                                             class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 ring-1 ring-blue-100 transition hover:bg-blue-100 hover:ring-blue-200">
                                             <x-admin.icon name="pencil" /> <span class="hidden xl:inline">{{ __('Düzenle') }}</span>

@@ -173,6 +173,7 @@
                                                     data-upload-url="{{ route('blogs.cover', $blog) }}"
                                                     data-auto-url="{{ \App\Support\QuickCover::autoUrl('blog', $blog->id) }}" data-status-url="{{ route('chatgpt-image.status', ['blog', $blog->id]) }}">
                                             </div>
+                                        <x-admin.view-on-site :url="$blog->siteUrl()" :active="$blog->active" :toggle="route('blogs.toggle', $blog)" />
                                         <a href="{{ route('blogs.edit', $blog) }}"
                                             class="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 ring-1 ring-blue-100 transition hover:bg-blue-100 hover:ring-blue-200">
                                             <x-admin.icon name="pencil" /> <span class="hidden xl:inline">{{ __('Düzenle') }}</span>
