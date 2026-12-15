@@ -10,22 +10,23 @@ const SLOT_MS = 6 * 60 * 1000;
 const STORE = 'ts-chatgpt-queue';
 const LEADER = 'ts-chatgpt-leader';
 const me = Math.random().toString(36).slice(2);
-const rows = new Map(); // durum adresi → satırın düğme işlevleri { busy, queued(n), idle, saved(url) }
+const rows = new Map(); // durum adresi → satırın düğme işlevleri { busy, queued(n), idle, failed(msg), saved(url) }
 
 const load = () => {
     try {
         const queue = JSON.parse(localStorage.getItem(STORE));
-        if (queue?.running && queue?.waiting) return queue;
+        if (queue?.running && queue?.waiting) return { failed: {}, ...queue };
     } catch {
         // bozuksa sıfırla
     }
-    return { running: [], waiting: [] };
+    return { running: [], waiting: [], failed: {} };
 };
 
 const paint = (queue = load()) => rows.forEach((row, key) => {
     const index = queue.waiting.findIndex((entry) => entry.key === key);
     if (queue.running.some((entry) => entry.key === key)) row.busy();
     else if (index !== -1) row.queued(index + 1);
+    else if (queue.failed[key]) row.failed(queue.failed[key]);
     else row.idle();
 });
 
@@ -43,10 +44,13 @@ export function openChatGpt(url) {
     window.open(url, '_blank', 'noopener');
 }
 
+// Satırın durumu: { url, errorAt, error } (betik ChatGPT hatasını bildirince errorAt değişir)
 async function statusOf(url) {
     try {
         const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
-        return response.ok ? (await response.json()).url ?? '' : null;
+        if (!response.ok) return null;
+        const data = await response.json();
+        return { url: data.url ?? '', errorAt: data.error_at ?? null, error: data.error ?? '' };
     } catch {
         return null;
     }
@@ -74,13 +78,19 @@ async function pump() {
         const queue = load();
         // biten ya da takılanlar: yer boşalsın
         for (const entry of [...queue.running]) {
-            const url = await statusOf(entry.statusUrl);
-            const done = url !== null && entry.baseline !== undefined && url !== entry.baseline && url !== '';
-            if (done || Date.now() - entry.startedAt > SLOT_MS) {
+            const status = await statusOf(entry.statusUrl);
+            const done = status !== null && entry.baseline !== undefined && status.url !== entry.baseline && status.url !== '';
+            const failed = !done && status?.errorAt && status.errorAt !== entry.baselineError;
+            const late = Date.now() - entry.startedAt > SLOT_MS;
+            if (done || failed || late) {
                 queue.running = queue.running.filter((other) => other.key !== entry.key);
                 if (done) {
-                    rows.get(entry.key)?.saved(url);
+                    delete queue.failed[entry.key];
+                    rows.get(entry.key)?.saved(status.url);
                     toast(t('ChatGPT\'deki resim kaydedildi.'));
+                } else {
+                    queue.failed[entry.key] = failed ? status.error || t('ChatGPT hata verdi') : t('Resim gelmedi');
+                    toast(t('ChatGPT hata verdi, düğme kırmızı oldu. Tekrar basınca yeniden dener.'), true);
                 }
             }
         }
@@ -88,7 +98,7 @@ async function pump() {
         while (queue.running.length < MAX_RUNNING && queue.waiting.length) {
             const entry = queue.waiting.shift();
             const baseline = await statusOf(entry.statusUrl);
-            queue.running.push({ key: entry.key, statusUrl: entry.statusUrl, baseline: baseline ?? '', startedAt: Date.now() });
+            queue.running.push({ key: entry.key, statusUrl: entry.statusUrl, baseline: baseline?.url ?? '', baselineError: baseline?.errorAt ?? null, startedAt: Date.now() });
             save(queue); // önce kaydet: başka sekme aynısını açmasın
             openChatGpt(entry.url);
         }
@@ -101,16 +111,22 @@ async function pump() {
 /** Satır düğmesine basıldı: sıraya ekle (sıradaysa çıkar) */
 export function generate(entry) {
     const queue = load();
-    if (queue.running.some((other) => other.key === entry.key)) return toast(t('Bu satırın resmi zaten üretiliyor.'));
+    // Üretiliyor (mavi) ama takıldıysa: basınca bırakılır ve yeniden denenir
+    const retry = queue.running.some((other) => other.key === entry.key);
+    queue.running = queue.running.filter((other) => other.key !== entry.key);
     const index = queue.waiting.findIndex((other) => other.key === entry.key);
-    if (index !== -1) {
+    if (index !== -1 && !retry) {
         queue.waiting.splice(index, 1);
         save(queue);
         return toast(t('Sıradan çıkarıldı.'));
     }
-    queue.waiting.push(entry);
+    delete queue.failed[entry.key]; // kırmızıydı: yeniden dene
+    if (retry) queue.waiting.unshift(entry); // takılan öne geçer
+    else queue.waiting.push(entry);
     save(queue);
-    if (queue.running.length >= MAX_RUNNING) {
+    if (retry) {
+        toast(t('Yeniden deneniyor.'));
+    } else if (queue.running.length >= MAX_RUNNING) {
         toast(t('Sıraya alındı (:n. sırada). Aynı anda :max resim üretiliyor; biri bitince bu kendiliğinden açılır.', { n: queue.waiting.length, max: MAX_RUNNING }));
     } else {
         toast(document.documentElement.dataset.tsHelper

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      3.6
+// @version      3.7
 // @match        https://chatgpt.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
@@ -135,7 +135,7 @@
 
     // Kaydettikten sonra: ChatGPT sohbetini sil (geçmiş kalabalık olmasın) ve sekmeyi kapat.
     // ChatGPT'nin kendi "Sil" düğmesinin yaptığı gibi sohbet gizlenir (is_visible: false).
-    async function cleanUp() {
+    async function cleanUp(failText = '✓ Resim panele kaydedildi, ama sohbet silinemedi') {
         const id = location.pathname.match(/^\/c\/([\w-]+)/)?.[1];
         try {
             if (!id) throw new Error('sohbet bulunamadı');
@@ -150,9 +150,28 @@
             sessionStorage.removeItem(KEY);
             window.close();
         } catch (error) {
-            say('✓ Resim panele kaydedildi, ama sohbet silinemedi (' + (error?.message || 'hata') + '). Sekmeyi kendin kapatabilirsin.', 'ok');
+            say(failText + ' (' + (error?.message || 'hata') + '). Sekmeyi kendin kapatabilirsin.', 'error');
         }
     }
+
+    // ChatGPT resim yerine hata yazdı (ör. "rate limit", "couldn't generate"): panele bildir, sohbeti sil, sekmeyi kapat.
+    // Panel düğmesi kırmızı olur; tekrar basınca yeniden dener.
+    const ERROR_TEXT = /rate limit|limit has been reached|couldn.t generate|could not generate|can.t generate|cannot generate|unable to generate|wasn.t able to generate|was not able to generate|try again later|please wait|something went wrong|content polic|oluşturamadım|üretemedim|sınır(ına)? (ulaş|doldu)|daha sonra tekrar dene|bir hata oluştu/i;
+    let failing = false;
+    async function fail(reason) {
+        if (failing) return;
+        failing = true;
+        say('ChatGPT hata verdi: ' + reason + '. Panele bildiriliyor, sohbet siliniyor…', 'error');
+        try {
+            const body = new FormData();
+            body.append('error', reason);
+            await request({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } });
+        } catch {
+            // panel 6 dk sonra kendisi vazgeçer
+        }
+        setTimeout(() => cleanUp('ChatGPT hata verdi, panele bildirildi ama sohbet silinemedi'), 1500);
+    }
+    const lastAnswer = () => [...document.querySelectorAll('[data-message-author-role="assistant"]')].pop();
 
     let uploading = false;
     const tries = new Map(); // resim adresi → deneme sayısı (henüz hazır değilse)
@@ -196,7 +215,7 @@
     let stable = 0;
     let missing = 0;
     setInterval(() => {
-        if (Date.now() - job.at > 6 * 3600 * 1000 || uploading) return;
+        if (Date.now() - job.at > 6 * 3600 * 1000 || uploading || failing) return;
         if (!location.pathname.startsWith('/c/')) return;
         if (busy()) {
             seenBusy = true;
@@ -205,8 +224,17 @@
             say('Resim bitince panele kendiliğinden kaydedilecek.');
             return;
         }
-        if (!seenBusy) return;
         const newest = images().pop();
+        const answer = lastAnswer();
+        // Resim yok, ChatGPT yazıyla cevap verdi: hata yazısıysa hemen, değilse ≈30 sn sonra hata say
+        if (!newest && answer && !answer.querySelector('img')) {
+            const text = (answer.innerText || '').trim();
+            missing++;
+            if (text && ERROR_TEXT.test(text) && missing >= 2) return fail(text.split('\n')[0].slice(0, 160));
+            if (text && missing >= 20) return fail('Resim üretmedi: ' + text.split('\n')[0].slice(0, 120));
+            return;
+        }
+        if (!seenBusy) return;
         if (!newest) {
             if (++missing === 10) say('Resim bulunamadı. Resmi kopyalayıp panelde "Kopyaladığın resmi kaydet"e bas.', 'error');
             return;

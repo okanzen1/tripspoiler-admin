@@ -136,6 +136,7 @@ function quickRow(input) {
     const ICON_PASTE = svg('<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>');
     const ICON_BUSY = svg('<path d="M21 12a9 9 0 1 1-6.2-8.6"/>').replace('class="size-[18px]"', 'class="size-[18px] animate-spin"');
     const ICON_WAIT = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
+    const ICON_FAIL = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 17h.01"/>');
     const pasteIdle = () => { paste.innerHTML = ICON_PASTE; paste.dataset.tip = t('Kopyaladığın resmi kaydet'); };
     const open = document.createElement('button');
     open.type = 'button';
@@ -145,7 +146,8 @@ function quickRow(input) {
     let hasImageNow = false;
     const paint = (hasImage = hasImageNow) => {
         hasImageNow = hasImage;
-        open.className = small + (state === 'busy' ? ' bg-sky-600 text-white ring-2 ring-sky-200 hover:bg-sky-700'
+        open.className = small + (state === 'failed' ? ' bg-red-600 text-white ring-2 ring-red-200 hover:bg-red-700'
+            : state === 'busy' ? ' bg-sky-600 text-white ring-2 ring-sky-200 hover:bg-sky-700'
             : state === 'queued' ? ' bg-slate-500 text-white ring-2 ring-slate-200 hover:bg-slate-600'
             : hasImage ? ' bg-white text-violet-500 ring-1 ring-slate-200 hover:bg-violet-50 hover:text-violet-700' : ' bg-violet-600 text-white hover:bg-violet-700');
         paste.className = small + (hasImage ? ' bg-white text-amber-500 ring-1 ring-slate-200 hover:bg-amber-50 hover:text-amber-700' : ' bg-amber-500 text-white hover:bg-amber-600') + ' disabled:opacity-70';
@@ -166,9 +168,10 @@ function quickRow(input) {
     const key = input.dataset.statusUrl;
     if (key) {
         register(key, {
-            busy() { setOpen(ICON_BUSY, t('ChatGPT\'de üretiliyor…'), 'busy'); },
+            busy() { setOpen(ICON_BUSY, t('ChatGPT\'de üretiliyor… · takıldıysa basınca yeniden dener'), 'busy'); },
             queued(n) { setOpen(ICON_WAIT, t('Sırada (:n.) · tekrar basınca sıradan çıkar', { n }), 'queued'); },
             idle() { setOpen(ICON_OPEN, t('ChatGPT ile resim üret'), 'idle'); },
+            failed(message) { setOpen(ICON_FAIL, t('Hata verdi: :m · tekrar basınca yeniden dener', { m: message }), 'failed'); },
             saved(url) { showSaved({ url }); },
         });
     }
