@@ -1,13 +1,13 @@
-// ChatGPT resim sırası: aynı anda en fazla 5 üretim (fazlası ChatGPT'nin sınırına takılıyor), fazlası sıraya girer.
+// ChatGPT resim sırası: resimler tek tek yapılır (aynı anda birden çok açınca ChatGPT hata veriyor), sonrakiler sıraya girer.
 // Sıra tarayıcının kalıcı hafızasında (localStorage) durur: sayfa değişse / yenilense de sürer, her panel sayfası
 // sırayı yürütür. Biri bitince (resim panele gelince ya da 6 dk dolunca) sıradaki kendiliğinden açılır.
 // Birden çok panel sekmesi açıksa yalnızca biri (lider) ChatGPT açar, diğerleri sadece düğmeleri gösterir.
 import { t } from './i18n';
 import { toast } from './toast';
 
-const MAX_RUNNING = 5;
+const MAX_RUNNING = 1; // sırayla: biri bitmeden diğeri açılmaz (yoksa ChatGPT hata veriyor)
 const SLOT_MS = 6 * 60 * 1000;
-const LIMIT = /sınır|limit|too many|çok fazla/i; // bu hatalarda 1 dk sonra kendiliğinden yeniden denenir
+const LIMIT = /sınır|limit|too many|çok fazla/i; // günlük sınır yazısını tanımak için
 const DAILY = /günlük|daily|saat sonra|hours?\b|yenilenecek|resets?\b/i; // günlük sınır: saatlerce açılmaz, sıra durur
 const STORE = 'ts-chatgpt-queue';
 const LEADER = 'ts-chatgpt-leader';
@@ -17,7 +17,7 @@ const rows = new Map(); // durum adresi → satırın düğme işlevleri { busy,
 const load = () => {
     try {
         const queue = JSON.parse(localStorage.getItem(STORE));
-        if (queue?.running && queue?.waiting) return { failed: {}, pausedUntil: 0, ...queue };
+        if (queue?.running && queue?.waiting) return { pausedUntil: 0, ...queue, failed: {} }; // kırmızı (hata) durumu artık yok
     } catch {
         // bozuksa sıfırla
     }
@@ -101,19 +101,16 @@ async function pump() {
                     delete queue.failed[entry.key];
                     rows.get(entry.key)?.saved(status.url);
                     toast(t('ChatGPT\'deki resim kaydedildi.'));
-                } else if (failed && LIMIT.test(status.error || '') && DAILY.test(status.error || '') && entry.url) {
-                    // ChatGPT günlük sınırı: bu iş sıranın başına döner, sıra ChatGPT'nin söylediği saate kadar durur
-                    const wasPaused = paused(queue);
-                    queue.pausedUntil = Math.max(queue.pausedUntil || 0, Date.now() + waitFrom(status.error));
-                    queue.waiting.unshift({ key: entry.key, url: entry.url, statusUrl: entry.statusUrl });
-                    if (!wasPaused) toast(t('ChatGPT\'nin günlük resim sınırı doldu. Sıra durdu, saat :time\'de kendiliğinden devam edecek.', { time: clock(queue.pausedUntil) }), true);
-                } else if (failed && LIMIT.test(status.error || '') && (entry.retries || 0) < 3 && entry.url) {
-                    // ChatGPT sınırı: 1 dk sonra kendiliğinden yeniden dene (3 kez)
-                    queue.waiting.unshift({ key: entry.key, url: entry.url, statusUrl: entry.statusUrl, retries: (entry.retries || 0) + 1, notBefore: Date.now() + 60 * 1000 });
-                    toast(t('ChatGPT sınırına takıldı, 1 dakika sonra kendiliğinden yeniden denenecek.'));
                 } else {
-                    queue.failed[entry.key] = failed ? status.error || t('ChatGPT hata verdi') : t('Resim gelmedi');
-                    toast(t('ChatGPT hata verdi, düğme kırmızı oldu. Tekrar basınca yeniden dener.'), true);
+                    // Olmadı: kırmızı yok, yeniden deneme yok; satır "üretilmemiş" hâline döner (istersen yeniden basarsın)
+                    if (failed && LIMIT.test(status.error || '') && DAILY.test(status.error || '')) {
+                        // ChatGPT günlük sınırı: sıradakiler boşuna açılmasın, ChatGPT'nin söylediği saate kadar beklesin
+                        const wasPaused = paused(queue);
+                        queue.pausedUntil = Math.max(queue.pausedUntil || 0, Date.now() + waitFrom(status.error));
+                        if (!wasPaused) toast(t('ChatGPT\'nin günlük resim sınırı doldu. Bu resim yapılamadı; sıradakiler saat :time\'de kendiliğinden başlar.', { time: clock(queue.pausedUntil) }), true);
+                    } else {
+                        toast(t('ChatGPT bu resmi yapamadı, sıradakine geçiliyor.'));
+                    }
                 }
             }
         }
@@ -153,7 +150,7 @@ export function generate(entry) {
     } else if (retry) {
         toast(t('Yeniden deneniyor.'));
     } else if (queue.running.length >= MAX_RUNNING) {
-        toast(t('Sıraya alındı (:n. sırada). Aynı anda :max resim üretiliyor; biri bitince bu kendiliğinden açılır.', { n: queue.waiting.length, max: MAX_RUNNING }));
+        toast(t('Sıraya alındı (:n. sırada). Resimler tek tek yapılır; öncekiler bitince bu kendiliğinden açılır.', { n: queue.waiting.length }));
     } else {
         toast(document.documentElement.dataset.tsHelper
             ? t('ChatGPT arka sekmede açıldı. Resim bitince buraya kendiliğinden gelir.')
