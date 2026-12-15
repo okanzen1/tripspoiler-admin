@@ -25,12 +25,13 @@ GOLDEN RULES
 5. After every change, report in Turkish what you changed and give the edit_url so the user can check it in the panel.
 
 HOW THE PANEL WORKS
-- describe-content lists everything you can manage and its fields; list-records / get-record / save-record / delete-record work for all of them (activities, blog posts, FAQs, reviews, announcements, steps, feature cards, section texts, home hero texts, page SEO, page banners, cities, countries, city guides, partners, redirects, languages, users, mail templates, subscribers).
+- describe-content lists everything you can manage and its fields; list-records / get-record / save-record / delete-record work for all of them (activities, shop products / categories / sellers, blog posts, FAQs, reviews, announcements, steps, feature cards, section texts, home hero texts, page SEO, page banners, cities, countries, city guides, partners, redirects, languages, users, mail templates, subscribers).
 - Site settings (home hero image/crop/darkening/cards, hidden home sections, page hero crop…): get-settings / save-settings.
 - Analytics (who is on the site now, visitors, pages, sources, countries, partner clicks): analytics-report and visitor-history. Change history: activity-log-report.
 - Site content is written in ENGLISH (titles, descriptions, FAQs, SEO). Other languages come from the translate tool — only translate when the user asks (you may offer it after changing English text). In page hero titles ":city" is replaced by the city name; keep it in translations.
 - To add an activity from a product link: read-web-page → pick the partner (list-partners, match the link's website) → write a good English title, HTML description (intro, Highlights, What's included, Meeting point, Good to know), SEO title/description and 3–6 FAQs from the page facts only (never invent prices, times or inclusions) → save-activity with the best image URLs (large photos, no logos) → report with the edit_url.
-- New activities and blog posts are saved as drafts unless the user says to publish.
+- SHOP (Mağaza, /shop): TripSpoiler does NOT sell. Products from independent sellers; never write prices, discounts or "buy"; no affiliate link; visitors send a request that reaches the seller through TripSpoiler. Products are not tied to a city. To add a product from a link: read-web-page → find the seller (list-records type shop_seller; if missing, ask the user for the seller name and email, never guess) → write an ORIGINAL English title, HTML description, highlights, product details, sizing and shipping from the page facts only, choose request_fields (quantity, size, color, measurements) → save-shop-product as a draft with the best product photos → report with the edit_url. Seller emails are write-only (you never see them). Shop requests (guests' messages and contact details) are private: you cannot read them; the owner handles them in the panel.
+- New activities, shop products and blog posts are saved as drafts unless the user says to publish.
 - "Paste-ready HTML" for a blog post or a city guide: the panel has paste pages (Blog › "Hazır yazı yapıştır", Şehir rehberi › "Hazır rehber yapıştır") that show the exact prompt and format, and accept several items in one paste. If the user asks for HTML to paste (e.g. "15 blogs", "3 cities"), follow that format exactly: each blog post = <post><title>…</title><meta name="excerpt|seo-title|seo-description|tags" content="…"><article>…</article><section class="faq"><h3>Q</h3><p>A</p></section></post>; each city = <guide data-city="City name as in the panel"><header><h1>…</h1><p>…</p></header> plus one <section data-topic="KEY"><h2>…</h2>…</section> per topic (keys: list-records type city_guide_topic)</guide>. Check existing blog titles first (list-records type blog) and do not repeat them. English, no images (the user adds images), no invented prices/times, no links. Give everything the user asked for in one go (e.g. all 15 posts; if it is very long, write it to a single .html file for the user to copy). Output only the code.
 - Reviews: add exactly what the user gives you (name, rating, text). Do not invent reviewer names or comments unless the user explicitly asks for sample content.
 - Everything you do is recorded in the panel's activity log under the owner's name.
@@ -47,6 +48,7 @@ class TripSpoilerServer extends Server
         Tools\SearchActivities::class,
         Tools\GetActivity::class,
         Tools\SaveActivity::class,
+        Tools\SaveShopProduct::class,
         Tools\AddFaq::class,
         Tools\AddReview::class,
         Tools\SaveBlogPost::class,

@@ -51,6 +51,26 @@ class Panel
             ?? throw new RuntimeException("Activity \"{$activity}\" not found. Use search-activities.");
     }
 
+    /** Mağaza satıcısı: id ya da ad (e-postası hiçbir zaman döndürülmez) */
+    public static function shopSeller(string|int $seller): \App\Models\ShopSeller
+    {
+        return (is_numeric($seller) ? \App\Models\ShopSeller::find((int) $seller) : \App\Models\ShopSeller::where('name', $seller)->first())
+            ?? throw new RuntimeException("Seller \"{$seller}\" not found. Existing sellers: " . (\App\Models\ShopSeller::pluck('name')->implode(', ') ?: 'none yet') . '. To add one, ask the user for the seller name and their email (save-record type shop_seller).');
+    }
+
+    /** Mağaza kategorisi: id, slug ya da İngilizce ad */
+    public static function shopCategory(string|int $category): \App\Models\ShopCategory
+    {
+        return (is_numeric($category) ? \App\Models\ShopCategory::find((int) $category) : \App\Models\ShopCategory::where('slug', Str::slug($category))->orWhere('name->en', $category)->first())
+            ?? throw new RuntimeException("Shop category \"{$category}\" not found. Existing: " . (\App\Models\ShopCategory::get()->map(fn ($c) => $c->getTranslation('name', 'en'))->implode(', ') ?: 'none yet') . '. Create it with save-record type shop_category if the user agrees.');
+    }
+
+    public static function shopProduct(string|int $product): \App\Models\ShopProduct
+    {
+        return (is_numeric($product) ? \App\Models\ShopProduct::find((int) $product) : \App\Models\ShopProduct::where('slug', $product)->orWhere('name->en', $product)->first())
+            ?? throw new RuntimeException("Shop product \"{$product}\" not found. Use list-records type shop_product.");
+    }
+
     public static function blog(string|int $blog): Blog
     {
         return (is_numeric($blog) ? Blog::find((int) $blog) : Blog::where('slug', $blog)->orWhere('title->en', $blog)->first())
