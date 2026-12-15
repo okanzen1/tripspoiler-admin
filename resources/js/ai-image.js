@@ -132,7 +132,7 @@ inputs.forEach((input) => {
         active = input;
         const prompt = promptFor(input);
         navigator.clipboard?.writeText(prompt).catch(() => {}); // açılmazsa elle yapıştırılabilsin
-        window.open('https://chatgpt.com/?q=' + encodeURIComponent(prompt), '_blank', 'noopener');
+        window.open('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1', '_blank', 'noopener');
         toast(t('ChatGPT açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Ctrl+V yap.'));
     });
 
