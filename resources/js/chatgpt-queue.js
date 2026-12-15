@@ -7,6 +7,7 @@ import { toast } from './toast';
 
 const MAX_RUNNING = 5;
 const SLOT_MS = 6 * 60 * 1000;
+const LIMIT = /sınır|limit|too many|çok fazla/i; // bu hatalarda 1 dk sonra kendiliğinden yeniden denenir
 const STORE = 'ts-chatgpt-queue';
 const LEADER = 'ts-chatgpt-leader';
 const me = Math.random().toString(36).slice(2);
@@ -88,17 +89,22 @@ async function pump() {
                     delete queue.failed[entry.key];
                     rows.get(entry.key)?.saved(status.url);
                     toast(t('ChatGPT\'deki resim kaydedildi.'));
+                } else if (failed && LIMIT.test(status.error || '') && (entry.retries || 0) < 3 && entry.url) {
+                    // ChatGPT sınırı: 1 dk sonra kendiliğinden yeniden dene (3 kez)
+                    queue.waiting.unshift({ key: entry.key, url: entry.url, statusUrl: entry.statusUrl, retries: (entry.retries || 0) + 1, notBefore: Date.now() + 60 * 1000 });
+                    toast(t('ChatGPT sınırına takıldı, 1 dakika sonra kendiliğinden yeniden denenecek.'));
                 } else {
                     queue.failed[entry.key] = failed ? status.error || t('ChatGPT hata verdi') : t('Resim gelmedi');
                     toast(t('ChatGPT hata verdi, düğme kırmızı oldu. Tekrar basınca yeniden dener.'), true);
                 }
             }
         }
-        // boş yer kadar sıradakini aç
-        while (queue.running.length < MAX_RUNNING && queue.waiting.length) {
-            const entry = queue.waiting.shift();
+        // boş yer kadar sıradakini aç (bekleme süresi dolmamış olanlar atlanır)
+        let next;
+        while (queue.running.length < MAX_RUNNING && (next = queue.waiting.findIndex((entry) => !entry.notBefore || entry.notBefore <= Date.now())) !== -1) {
+            const [entry] = queue.waiting.splice(next, 1);
             const baseline = await statusOf(entry.statusUrl);
-            queue.running.push({ key: entry.key, statusUrl: entry.statusUrl, baseline: baseline?.url ?? '', baselineError: baseline?.errorAt ?? null, startedAt: Date.now() });
+            queue.running.push({ key: entry.key, url: entry.url, statusUrl: entry.statusUrl, retries: entry.retries || 0, baseline: baseline?.url ?? '', baselineError: baseline?.errorAt ?? null, startedAt: Date.now() });
             save(queue); // önce kaydet: başka sekme aynısını açmasın
             openChatGpt(entry.url);
         }

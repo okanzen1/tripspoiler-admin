@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      3.9
+// @version      4.0
 // @match        https://chatgpt.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
@@ -186,6 +186,23 @@
         }
         setTimeout(() => cleanUp('ChatGPT hata verdi, panele bildirildi ama sohbet silinemedi', true), 1500);
     }
+    // Açılışta birkaç saniye görünüp kaybolan kırmızı uyarı ("limitine ulaştın" vb.): görünür görünmez yakala
+    const LIMIT_TEXT = /limit(ine|e)? ulaşt|sınır(ına|a) ulaşt|reached (your|the|our)?.{0,40}limit|rate limit|too many requests|çok fazla istek/i;
+    new MutationObserver((records) => {
+        if (failing) return;
+        for (const record of records) {
+            for (const node of record.addedNodes) {
+                const element = node.nodeType === 1 ? node : node.parentElement;
+                if (!element || element.closest('[data-message-author-role="user"], #prompt-textarea, .ProseMirror')) continue;
+                const text = (element.textContent || '').trim();
+                if (text && text.length < 400 && LIMIT_TEXT.test(text)) {
+                    document.querySelector('button[data-testid="stop-button"]')?.click();
+                    return fail('ChatGPT sınırı: ' + text.slice(0, 140));
+                }
+            }
+        }
+    }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+
     const lastAnswer = () => [...document.querySelectorAll('[data-message-author-role="assistant"]')].pop();
 
     let uploading = false;
