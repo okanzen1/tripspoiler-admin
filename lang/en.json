@@ -1305,5 +1305,10 @@
     "o gün gönderilemeyen": "failed that day",
     "Elle gönderilen": "Sent manually",
     "sırayı beklemeden": "without waiting",
-    "Sıradakiler bu sırayla ve bu saatlerde gider.": "Queued pins go out in this order at these times."
+    "Sıradakiler bu sırayla ve bu saatlerde gider.": "Queued pins go out in this order at these times.",
+    "ChatGPT ile üret": "Generate with ChatGPT",
+    "ChatGPT'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.": "Copy the image in ChatGPT, then press Ctrl+V (Mac: Cmd+V) here.",
+    "ChatGPT açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Ctrl+V yap.": "ChatGPT opened. Copy the image you like, come back to this page and press Ctrl+V.",
+    "Önce resmin gideceği alanın üstüne gel ya da tıkla, sonra tekrar yapıştır.": "First hover or click the image field it should go to, then paste again.",
+    "Resim yapıştırıldı. Kaydetmeyi unutma.": "Image pasted. Don't forget to save."
 }

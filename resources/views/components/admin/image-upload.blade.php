@@ -28,6 +28,7 @@
         </label>
 
         <div class="space-y-4">
+            <div data-ai-slot></div>{{-- "ChatGPT ile üret" düğmesi buraya (resources/js/ai-image.js) --}}
             <div class="rounded-2xl bg-white p-4 ring-1 ring-slate-200" data-focus-box>
                 <p class="text-sm font-semibold text-slate-800">{{ __('Görselin odağı') }}</p>
                 <p class="mt-0.5 text-xs leading-relaxed text-slate-500">{{ __('Resim farklı ekranlarda kırpılınca hangi tarafı görünsün?') }}</p>
