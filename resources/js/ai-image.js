@@ -140,8 +140,14 @@ function quickRow(input) {
     const open = document.createElement('button');
     open.type = 'button';
     // Resmi yoksa parlak (yeşil + turuncu), resmi varsa soluk: hangi satırın eksik olduğu bir bakışta görünsün
-    const paint = (hasImage) => {
-        open.className = small + (hasImage ? ' bg-white text-violet-500 ring-1 ring-slate-200 hover:bg-violet-50 hover:text-violet-700' : ' bg-violet-600 text-white hover:bg-violet-700');
+    // Tıklanınca renk değişir: sırada = gri, üretiliyor = mavi; bitince eski rengine döner
+    let state = 'idle';
+    let hasImageNow = false;
+    const paint = (hasImage = hasImageNow) => {
+        hasImageNow = hasImage;
+        open.className = small + (state === 'busy' ? ' bg-sky-600 text-white ring-2 ring-sky-200 hover:bg-sky-700'
+            : state === 'queued' ? ' bg-slate-500 text-white ring-2 ring-slate-200 hover:bg-slate-600'
+            : hasImage ? ' bg-white text-violet-500 ring-1 ring-slate-200 hover:bg-violet-50 hover:text-violet-700' : ' bg-violet-600 text-white hover:bg-violet-700');
         paste.className = small + (hasImage ? ' bg-white text-amber-500 ring-1 ring-slate-200 hover:bg-amber-50 hover:text-amber-700' : ' bg-amber-500 text-white hover:bg-amber-600') + ' disabled:opacity-70';
     };
     open.innerHTML = ICON_OPEN;
@@ -155,14 +161,14 @@ function quickRow(input) {
     slot.append(open, paste);
 
     ['pointerenter', 'click'].forEach((type) => row.addEventListener(type, () => (active = input)));
-    const setOpen = (icon, tip) => { open.innerHTML = icon; open.dataset.tip = tip; };
+    const setOpen = (icon, tip, next) => { open.innerHTML = icon; open.dataset.tip = tip; state = next; paint(); };
     // Sıra (chatgpt-queue.js): sayfa değişse de sürer; düğme sıradaki durumu gösterir
     const key = input.dataset.statusUrl;
     if (key) {
         register(key, {
-            busy() { setOpen(ICON_BUSY, t('ChatGPT\'de üretiliyor…')); },
-            queued(n) { setOpen(ICON_WAIT, t('Sırada (:n.) · tekrar basınca sıradan çıkar', { n })); },
-            idle() { setOpen(ICON_OPEN, t('ChatGPT ile resim üret')); },
+            busy() { setOpen(ICON_BUSY, t('ChatGPT\'de üretiliyor…'), 'busy'); },
+            queued(n) { setOpen(ICON_WAIT, t('Sırada (:n.) · tekrar basınca sıradan çıkar', { n }), 'queued'); },
+            idle() { setOpen(ICON_OPEN, t('ChatGPT ile resim üret'), 'idle'); },
             saved(url) { showSaved({ url }); },
         });
     }
