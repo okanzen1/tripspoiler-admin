@@ -55,13 +55,13 @@
             </form>
         @endif
         @if ($totalCount > $activeCount)
-            <form method="POST" action="{{ route('blogs.publish-all') }}" data-confirm="{{ __('Taslaktaki :n yazının hepsi yayına alınsın mı? Kapaksız olanlar resim eklenince sitede görünür.', ['n' => $totalCount - $activeCount]) }}">
+            <form method="POST" action="{{ route('blogs.publish-all') }}" data-confirm="{{ __('Taslaktaki :n yazının hepsi yayına alınsın mı? Kapaksız olanlar resim eklenene kadar sitede görünmez.', ['n' => $totalCount - $activeCount]) }}">
                 @csrf @method('PATCH')
                 <button type="submit" class="group flex w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-emerald-200">
                     <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-600"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>
                     <span class="min-w-0 flex-1">
                         <span class="block text-sm font-semibold text-slate-900">{{ __('Tüm taslakları yayına aç') }}</span>
-                        <span class="block text-xs text-slate-500">{{ __('Kapaksızlar resim gelince sitede görünür') }}</span>
+                        <span class="block text-xs text-slate-500">{{ __('Kapaksız olanlar resim eklenene kadar sitede görünmez') }}</span>
                     </span>
                     <span class="text-2xl font-bold tabular-nums text-emerald-600">{{ $totalCount - $activeCount }}</span>
                 </button>
