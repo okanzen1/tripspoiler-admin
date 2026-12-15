@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      4.1
+// @version      4.2
 // @match        https://chatgpt.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
@@ -34,25 +34,37 @@
     // ---------- 1) Tarifi gönder (tsauto=1) ----------
     // ChatGPT adresten ?q= kısmını sonradan siler, o yüzden sayfa açılır açılmaz bakılır.
     // Sayfa tam hazır olmadan basılan "Gönder" yok sayılıyor: tarif gidene kadar tekrar bas.
+    // Arka sekmede ChatGPT geç yüklenebiliyor (tarayıcı arka sekmeyi yavaşlatıyor): 5 dk boyunca dener,
+    // sekmeye geçince de hemen bakar.
     if (params.has('tsauto')) {
         const started = Date.now();
         let lastClick = 0;
-        const timer = setInterval(() => {
-            if (Date.now() - started > 40000) return clearInterval(timer); // 40 sn içinde olmazsa vazgeç
-            if (location.pathname.startsWith('/c/')) return clearInterval(timer); // gönderildi
+        let done = false;
+        const trySend = () => {
+            if (done) return;
+            if (Date.now() - started > 5 * 60 * 1000) return stop(); // 5 dk içinde olmazsa vazgeç
+            if (location.pathname.startsWith('/c/')) return stop(); // gönderildi
             const box = document.querySelector('#prompt-textarea, .ProseMirror[contenteditable="true"]');
             if (!box) return;
             if (!box.textContent.trim()) {
-                if (lastClick) clearInterval(timer); // bastıktan sonra kutu boşaldı: gönderildi
+                if (lastClick) stop(); // bastıktan sonra kutu boşaldı: gönderildi
                 return;
             }
-            const send = box.closest('form')?.querySelector('button[type="submit"]')
-                || document.querySelector('button[data-testid="send-button"], #composer-submit-button');
+            const send = document.querySelector('button[data-testid="send-button"], #composer-submit-button')
+                || box.closest('form')?.querySelector('button[type="submit"]');
             if (!send || send.disabled || Date.now() - lastClick < 1500) return;
             if (Date.now() - started < 1500) return; // ilk 1,5 sn sayfanın oturmasını bekle
             lastClick = Date.now();
             send.click();
-        }, 300);
+        };
+        const timer = setInterval(trySend, 300);
+        const onShow = () => { if (!document.hidden) setTimeout(trySend, 300); };
+        document.addEventListener('visibilitychange', onShow);
+        function stop() {
+            done = true;
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', onShow);
+        }
     }
 
     // ---------- 2) Üretilen resmi panele gönder (tsup=…) ----------
