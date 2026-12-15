@@ -159,6 +159,20 @@ export function generate(entry) {
     pump();
 }
 
+/** "Tümünü yap": verilenlerin hepsini sıranın sonuna ekle (zaten sırada/üretilmekte olanlar atlanır) */
+export function generateMany(entries) {
+    const queue = load();
+    const taken = new Set([...queue.running, ...queue.waiting].map((entry) => entry.key));
+    const fresh = entries.filter((entry) => !taken.has(entry.key));
+    if (!fresh.length) return toast(t('Hepsi zaten sırada.'));
+    queue.waiting.push(...fresh);
+    save(queue);
+    toast(paused(queue)
+        ? t(':n resim sıraya alındı. ChatGPT\'nin günlük sınırı dolu; saat :time\'de kendiliğinden başlar.', { n: fresh.length, time: clock(queue.pausedUntil) })
+        : t(':n resim sıraya alındı, tek tek yapılacak. Panelin bir sekmesi açık kalsın.', { n: fresh.length }));
+    pump();
+}
+
 /** Satırı tanıt: düğmesi sıradaki durumuna göre boyansın */
 export function register(key, row) {
     rows.set(key, row);

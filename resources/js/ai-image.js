@@ -4,7 +4,7 @@
 // ChatGPT'de resmi kopyalayıp panelde Ctrl+V yapınca resim, son kullanılan resim alanına yerleşir.
 import { t } from './i18n';
 import { toast } from './toast';
-import { generate, openChatGpt, register } from './chatgpt-queue';
+import { generate, generateMany, openChatGpt, register } from './chatgpt-queue';
 
 const RULES = [
     'The main subject of the image must be exactly the topic of the title above; make it clearly recognizable and the focus of the picture.',
@@ -126,6 +126,8 @@ async function readClipboard(silent = false) {
     }
 }
 
+const quickRows = [];
+
 // Liste satırındaki hızlı alan: küçük düğmeler; yapıştırılan resim hemen sunucuya kaydedilir
 function quickRow(input) {
     const slot = input.closest('[data-ai-row-slot]');
@@ -179,11 +181,13 @@ function quickRow(input) {
             saved(url) { showSaved({ url }); },
         });
     }
+    const job = () => ({ key, url: 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(input)) + '&tsauto=1' + jobFor(input), statusUrl: key });
+    // "Tümünü yap" düğmesi resmi olmayan satırları buradan toplar
+    if (key) quickRows.push({ missing: () => !hasImageNow, job });
     open.addEventListener('click', () => {
         active = input;
-        const url = 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(input)) + '&tsauto=1' + jobFor(input);
-        if (!key) return openChatGpt(url);
-        generate({ key, url, statusUrl: key });
+        if (!key) return openChatGpt(job().url);
+        generate(job());
     });
     paste.addEventListener('click', () => {
         active = input;
@@ -253,6 +257,27 @@ function jobFor(input) {
     const [w, h] = sizeFor(input);
     const json = JSON.stringify({ u: input.dataset.autoUrl, w, h, t: subjectFor(input).title });
     return '&tsup=' + encodeURIComponent(btoa(String.fromCharCode(...new TextEncoder().encode(json))));
+}
+
+// Liste başındaki "Tümünü yap": bu sayfada resmi olmayanların hepsi sıraya girer, tek tek yapılır
+function allButton(holder) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700 disabled:cursor-default disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none';
+    button.innerHTML = '<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span></span>';
+    const refresh = () => {
+        const n = quickRows.filter((row) => row.missing()).length;
+        button.disabled = !n;
+        button.querySelector('span').textContent = n ? t('Tümünü yap (:n)', { n }) : t('Hepsinin resmi var');
+        button.dataset.tip = t('Bu sayfada resmi olmayanların hepsi sırayla ChatGPT\'de üretilir');
+    };
+    button.addEventListener('click', () => {
+        const missing = quickRows.filter((row) => row.missing());
+        if (missing.length) generateMany(missing.map((row) => row.job()));
+    });
+    holder.append(button);
+    refresh();
+    setInterval(refresh, 2000); // resim geldikçe sayı düşsün
 }
 
 inputs.forEach((input) => {
@@ -340,3 +365,5 @@ if (inputs.length) {
         setTimeout(() => { if (!handled) readClipboard(true); }, 120);
     });
 }
+
+document.querySelectorAll('[data-ai-all]').forEach(allButton);

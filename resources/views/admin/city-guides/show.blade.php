@@ -132,9 +132,12 @@
                         @endif
                     </p>
                 </div>
-                <a href="{{ route('city-guide-topics.create') }}" class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold text-brand-900 ring-1 ring-slate-200 transition hover:bg-slate-50">
-                    <x-admin.icon name="plus" class="size-4" /> {{ __('Yeni alan ekle') }}
-                </a>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div data-ai-all></div>
+                    <a href="{{ route('city-guide-topics.create') }}" class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold text-brand-900 ring-1 ring-slate-200 transition hover:bg-slate-50">
+                        <x-admin.icon name="plus" class="size-4" /> {{ __('Yeni alan ekle') }}
+                    </a>
+                </div>
             </div>
             <ul class="divide-y divide-slate-100" data-page-sections data-url="{{ route('city-guides.order', $city) }}">
                 @foreach ($sections as $section)

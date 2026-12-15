@@ -122,7 +122,7 @@
                             <th class="px-6 py-3 font-medium">{{ __('Yayın tarihi') }}</th>
                             <th class="px-6 py-3 text-right font-medium">{{ __('Okunma (30 gün)') }}</th>
                             <th class="px-6 py-3 font-medium">{{ __('Yayında') }}</th>
-                            <th class="px-6 py-3"><span class="sr-only">{{ __('İşlemler') }}</span></th>
+                            <th class="px-6 py-2"><span class="sr-only">{{ __('İşlemler') }}</span><div class="flex justify-end" data-ai-all></div></th>
                         </tr>
                     </thead>
                     {{-- tutamaçtan sürükle-bırak: aynı şehirdeki yazılar arasında (resources/js/sortable-cards.js) --}}
