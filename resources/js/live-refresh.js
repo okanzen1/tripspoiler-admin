@@ -84,6 +84,13 @@ export async function liveRefresh(form = null, { main = false } = {}) {
         else if (prev) prev.after(document.importNode(fresh, true));
     });
 
+    // Soldaki menü: rozet sayıları (ör. "resmi eksik" 5 → 4) değişen bağlantılar yenisiyle değişir
+    const currentNav = document.querySelector('[data-side-nav]');
+    doc.querySelector('[data-side-nav]')?.querySelectorAll('a[href]').forEach((fresh) => {
+        const old = currentNav?.querySelector(`a[href="${CSS.escape(fresh.getAttribute('href'))}"]`);
+        if (old && old.outerHTML !== fresh.outerHTML) old.replaceWith(document.importNode(fresh, true));
+    });
+
     if (form) {
         const fresh = sameForm(form, doc);
         if (fresh) syncFields(form, fresh);

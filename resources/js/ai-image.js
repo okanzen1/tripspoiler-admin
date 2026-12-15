@@ -200,6 +200,7 @@ function quickRow(input) {
             input.value = '';
             paint(true);
             toast(data.message || t('Kapak resmi kaydedildi.'));
+            window.liveRefresh?.(); // menüdeki "resmi eksik" sayıları hemen düşsün
         } catch (error) {
             paste.disabled = open.disabled = false;
             paste.textContent = t('Kopyaladığın resmi kaydet');

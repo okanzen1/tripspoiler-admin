@@ -64,7 +64,7 @@
             </div>
         </div>
 
-        <nav class="flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-4 pb-6 text-sm lg:collapsed:px-3">
+        <nav data-side-nav class="flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-4 pb-6 text-sm lg:collapsed:px-3">
             <x-admin.nav-link route="analytics.index" :label="__('Analitik')">
                 <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
             </x-admin.nav-link>
