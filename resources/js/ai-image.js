@@ -29,14 +29,31 @@ function subjectFor(input) {
     return { title, context };
 }
 
+// Sayfada yazan önerilen boyut ("önerilen 1600 × 900 piksel" gibi); bulunamazsa yöne göre varsayılan
+function sizeFor(input) {
+    const portrait = /mobile/i.test(input.name);
+    for (let node = input.parentElement, depth = 0; node && depth < 8; node = node.parentElement, depth++) {
+        const sizes = [...node.textContent.matchAll(/(\d{3,4})\s*[×x]\s*(\d{3,4})/g)].map((m) => [Number(m[1]), Number(m[2])]);
+        const size = sizes.find(([w, h]) => (portrait ? h > w : w >= h));
+        if (size) return size;
+    }
+    return portrait ? [1200, 1500] : [1600, 900];
+}
+
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+
 function promptFor(input) {
     const { title, context } = subjectFor(input);
-    const portrait = /mobile/i.test(input.name);
+    const [width, height] = sizeFor(input);
+    const d = gcd(width, height);
+    const ratio = `${width / d}:${height / d}`;
+    const shape = width > height ? 'wide horizontal (landscape)' : width < height ? 'vertical (portrait)' : 'square';
     return [
-        `Create a ${portrait ? 'vertical (portrait, 9:16)' : 'wide horizontal (landscape, 16:9)'} cover image for a travel website.`,
+        `Create a ${shape} cover image for a travel website, exactly ${width} × ${height} pixels (aspect ratio ${ratio}).`,
         `Title / topic of the image: "${title}"` + (context ? ` (${context})` : ''),
         '',
         'Rules:',
+        `- Size: ${width} × ${height} px, ${ratio} ${shape}. Keep the main subject in the center so it still looks good when the edges are cropped.`,
         ...RULES.map((rule) => '- ' + rule),
     ].join('\n');
 }
