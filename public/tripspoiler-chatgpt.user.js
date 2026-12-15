@@ -1,10 +1,14 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      3.4
+// @version      3.5
 // @match        https://chatgpt.com/*
+// @match        https://admin.tripspoiler.com/*
+// @match        http://127.0.0.1:8003/*
+// @match        http://localhost:8003/*
 // @run-at       document-start
 // @grant        GM_xmlhttpRequest
+// @grant        GM_openInTab
 // @connect      admin.tripspoiler.com
 // @connect      127.0.0.1
 // @connect      localhost
@@ -15,6 +19,15 @@
 // ==/UserScript==
 
 (function () {
+    // ---------- 0) Panelde: "ChatGPT ile resim üret" ChatGPT'yi arka sekmede açsın (panel önde kalır) ----------
+    if (location.hostname !== 'chatgpt.com') {
+        document.documentElement.dataset.tsHelper = GM_info.script.version; // panel betiğin kurulu olduğunu görsün
+        document.addEventListener('tripspoiler-open', (event) => {
+            if (typeof event.detail === 'string' && event.detail.startsWith('https://chatgpt.com/')) GM_openInTab(event.detail, { active: false, insert: true });
+        });
+        return;
+    }
+
     const params = new URLSearchParams(location.search);
 
     // ---------- 1) Tarifi gönder (tsauto=1) ----------

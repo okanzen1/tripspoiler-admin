@@ -125,6 +125,15 @@ async function readClipboard(silent = false) {
     }
 }
 
+// ChatGPT'yi aç: Tampermonkey betiği (3.5+) kuruluysa arka sekmede (panel önde kalır), değilse yeni sekmede
+function openChatGpt(url) {
+    if (document.documentElement.dataset.tsHelper) {
+        document.dispatchEvent(new CustomEvent('tripspoiler-open', { detail: url }));
+        return;
+    }
+    window.open(url, '_blank', 'noopener');
+}
+
 // Liste satırındaki hızlı alan: küçük düğmeler; yapıştırılan resim hemen sunucuya kaydedilir
 function quickRow(input) {
     const slot = input.closest('[data-ai-row-slot]');
@@ -151,8 +160,10 @@ function quickRow(input) {
         active = input;
         const prompt = promptFor(input);
         navigator.clipboard?.writeText(prompt).catch(() => {});
-        window.open('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1' + jobFor(input), '_blank', 'noopener');
-        toast(t('ChatGPT açıldı. Resim bitince buraya kendiliğinden gelir (betik güncelse); gelmezse kopyalayıp "Kopyaladığın resmi kaydet"e bas.'));
+        openChatGpt('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1' + jobFor(input));
+        toast(document.documentElement.dataset.tsHelper
+            ? t('ChatGPT arka sekmede açıldı. Resim bitince buraya kendiliğinden gelir.')
+            : t('ChatGPT açıldı. Resim bitince buraya kendiliğinden gelir (betik güncelse); gelmezse kopyalayıp "Kopyaladığın resmi kaydet"e bas.'));
         startWatch();
     });
     paste.addEventListener('click', () => {
@@ -303,7 +314,7 @@ inputs.forEach((input) => {
         active = input;
         const prompt = promptFor(input);
         navigator.clipboard?.writeText(prompt).catch(() => {}); // açılmazsa elle yapıştırılabilsin
-        window.open('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1', '_blank', 'noopener');
+        openChatGpt('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1');
         toast(t('ChatGPT açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Ctrl+V yap.'));
     });
 
