@@ -1313,5 +1313,6 @@
     "Resim yapıştırıldı. Kaydetmeyi unutma.": "Image pasted. Don't forget to save.",
     "Kopyaladığım resmi yapıştır": "Paste copied image",
     "Panoda resim yok. ChatGPT'de resme sağ tıklayıp \"Resmi kopyala\" de.": "No image on the clipboard. In ChatGPT, right-click the image and choose \"Copy image\".",
-    "Tarayıcı panoyu okumaya izin vermedi. Çıkan soruda \"İzin ver\" de ya da resmi kutuya sürükle.": "The browser did not allow reading the clipboard. Click \"Allow\" when asked, or drag the image into the box."
+    "Tarayıcı panoyu okumaya izin vermedi. Çıkan soruda \"İzin ver\" de ya da resmi kutuya sürükle.": "The browser did not allow reading the clipboard. Click \"Allow\" when asked, or drag the image into the box.",
+    "Yapıştır": "Paste"
 }

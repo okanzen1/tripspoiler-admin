@@ -83,31 +83,52 @@ async function readClipboard(silent = false) {
 }
 
 inputs.forEach((input) => {
-    const block = document.createElement('div');
-    block.className = 'flex flex-wrap items-center gap-x-3 gap-y-2';
-    block.innerHTML = `
-        <button type="button" data-ai-open class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700">
+    const slot = input.closest('[data-image-upload]')?.querySelector('[data-ai-slot]');
+    const label = input.closest('label');
+    const row = slot ? null : label?.parentElement; // "Resim seç" düğmesinin satırı
+
+    // Düğmeler "Resim seç" ile aynı boyda, aynı satırda; geniş kapak alanında sağ sütunda alt alta
+    const size = slot ? 'w-full justify-center' : '';
+    const buttons = document.createElement('template');
+    buttons.innerHTML = `
+        <button type="button" data-ai-open class="${size} inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" /></svg>
             <span></span>
         </button>
-        <button type="button" data-ai-paste class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50">
+        <button type="button" data-ai-paste class="${size} inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1" /><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /></svg>
             <span></span>
-        </button>
-        <span class="w-full text-xs text-slate-500"></span>`;
-    block.querySelector('[data-ai-open] span').textContent = t('ChatGPT ile üret');
-    block.querySelector('[data-ai-paste] span').textContent = t('Kopyaladığım resmi yapıştır');
-    block.querySelector('span.text-xs').textContent = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
+        </button>`;
+    const open = buttons.content.querySelector('[data-ai-open]');
+    const paste = buttons.content.querySelector('[data-ai-paste]');
+    open.querySelector('span').textContent = t('ChatGPT ile üret');
+    paste.querySelector('span').textContent = t('Yapıştır');
+    paste.title = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
 
-    const slot = input.closest('[data-image-upload]')?.querySelector('[data-ai-slot]');
-    if (slot) slot.append(block);
-    else (input.closest('label') ?? input).insertAdjacentElement('afterend', block);
+    const hint = document.createElement('p');
+    hint.className = 'text-xs text-slate-500';
+    hint.textContent = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
+
+    if (slot) {
+        slot.className = 'grid gap-2';
+        slot.append(open, paste, hint);
+    } else if (row && row.classList.contains('flex')) {
+        label.after(open, paste); // Resim seç · ChatGPT ile üret · Yapıştır (Kaldır en sonda kalır)
+        row.after(hint);
+    } else {
+        const wrap = document.createElement('div');
+        wrap.className = 'flex flex-wrap items-center gap-2';
+        wrap.append(open, paste);
+        (label ?? input).after(wrap);
+        wrap.after(hint);
+    }
+    const block = open.parentElement;
 
     // Hangi alana yapıştırılacak: en son düğmesine basılan / üstüne gelinen / tıklanan alan
     const area = input.closest('[data-image-upload], [data-cover]') ?? block.parentElement?.parentElement;
     ['pointerenter', 'click'].forEach((type) => area?.addEventListener(type, () => (active = input)));
 
-    block.querySelector('[data-ai-open]').addEventListener('click', () => {
+    open.addEventListener('click', () => {
         active = input;
         const prompt = promptFor(input);
         navigator.clipboard?.writeText(prompt).catch(() => {}); // açılmazsa elle yapıştırılabilsin
@@ -115,7 +136,7 @@ inputs.forEach((input) => {
         toast(t('ChatGPT açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Ctrl+V yap.'));
     });
 
-    block.querySelector('[data-ai-paste]').addEventListener('click', () => {
+    paste.addEventListener('click', () => {
         active = input;
         readClipboard();
     });

@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-D3HabNjw.css",
+    "file": "assets/app-pGSc1FjV.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -15,7 +15,7 @@
     "isDynamicEntry": true
   },
   "resources/js/analytics-live.js": {
-    "file": "assets/analytics-live-BTeKTb87.js",
+    "file": "assets/analytics-live-CkDOV6Yb.js",
     "name": "analytics-live",
     "src": "resources/js/analytics-live.js",
     "isDynamicEntry": true,
@@ -24,7 +24,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-a2NcQR64.js",
+    "file": "assets/app-C9YKFWrS.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -43,7 +43,7 @@
     "isDynamicEntry": true
   },
   "resources/js/rich-editor.js": {
-    "file": "assets/rich-editor-Dc8cVhwO.js",
+    "file": "assets/rich-editor-R5EDrqtn.js",
     "name": "rich-editor",
     "src": "resources/js/rich-editor.js",
     "isDynamicEntry": true,
