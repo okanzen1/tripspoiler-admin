@@ -35,4 +35,27 @@ class ChatGptImageTest extends TestCase
             ->assertOk()->assertJsonPath('url', QuickCover::url($blog->fresh()));
         $this->get(route('blogs.index'))->assertSee('data-auto-url', false);
     }
+
+    public function test_attraction_quick_cover_and_all_missing_list(): void
+    {
+        Storage::fake('media');
+        $country = \App\Models\Country::create(['name' => 'Turkey', 'slug' => 'turkey', 'code' => 'TR']);
+        $istanbul = \App\Models\City::create(['country_id' => $country->id, 'name' => 'Istanbul', 'slug' => 'istanbul']);
+        $athens = \App\Models\City::create(['country_id' => $country->id, 'name' => 'Athens', 'slug' => 'athens']);
+        $topkapi = \App\Models\Attraction::create(['city_id' => $istanbul->id, 'slug' => 'topkapi', 'name' => ['en' => 'Topkapi Palace']]);
+        \App\Models\Attraction::create(['city_id' => $athens->id, 'slug' => 'acropolis', 'name' => ['en' => 'Acropolis']]);
+        $admin = User::factory()->admin()->create();
+
+        // liste: satırda düğme yeri + kartta bütün şehirlerin resimsizleri (seçili şehir tek olsa da)
+        $this->actingAs($admin)->get(route('attractions.index', ['city' => $istanbul->id]))->assertOk()
+            ->assertSee('data-ai-row-slot', false)->assertSee('Topkapi Palace')->assertSee('Acropolis');
+
+        // panelden yapıştır (giriş gerekir) ve betik (imzalı)
+        $this->post(route('quick-cover.store', ['attraction', $topkapi->id]), ['image' => UploadedFile::fake()->image('c.jpg', 1600, 900)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonStructure(['url']);
+        $this->assertNotNull($topkapi->fresh()->image_path);
+        auth()->logout();
+        $this->post(route('quick-cover.store', ['attraction', $topkapi->id]), ['image' => UploadedFile::fake()->image('c.jpg', 1600, 900)], ['Accept' => 'application/json'])->assertUnauthorized();
+        $this->post(QuickCover::autoUrl('attraction', $topkapi->id), ['image' => UploadedFile::fake()->image('c.jpg', 1600, 900)], ['Accept' => 'application/json'])->assertOk();
+    }
 }

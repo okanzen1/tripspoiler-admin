@@ -45,7 +45,16 @@ class AttractionController extends Controller
         $selected = $menu->first(fn ($m) => $m['city']?->id === $cityId) ?? $menu->first();
         $items = $selected ? $matching->where('city_id', $selected['city']?->id)->values() : collect();
 
+        // "Eksik resimleri ChatGPT'de üret": seçili şehir değil, süzgece uyan bütün resimsiz yerler (resources/js/ai-image.js)
+        $imageJobs = $matching->whereNull('image_path')->map(fn (Attraction $attraction) => [
+            'key' => route('chatgpt-image.status', ['attraction', $attraction->id]),
+            'title' => $attraction->getTranslation('name', 'en', false),
+            'context' => $attraction->city ? 'City: ' . $attraction->city->name : '',
+            'auto' => \App\Support\QuickCover::autoUrl('attraction', $attraction->id),
+        ])->values();
+
         return view('admin.attractions.index', [
+            'imageJobs' => $imageJobs,
             'menu' => $menu,
             'selectedCity' => $selected['city'] ?? null,
             'items' => $items,

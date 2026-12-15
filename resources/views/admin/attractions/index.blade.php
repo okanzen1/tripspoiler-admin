@@ -16,6 +16,10 @@
     <x-admin.content-todo :types="['attraction']" />
     <x-admin.badge-note :count="$missingImages" :text="__('Menüdeki kırmızı sayı: :n yerin resmi yok. Resimsiz yer sitede görünmez; resim eklenince kendiliğinden yayına girer.', ['n' => $missingImages])"
         :href="route('attractions.index', ['image' => 'no'])" :link="__('Resmi eksikleri göster')" />
+    {{-- Bütün şehirlerdeki resimsiz yerler sırayla ChatGPT'de üretilir; üretim sürerken "Durdur" olur (resources/js/ai-image.js) --}}
+    <div class="mb-5 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
+        <div data-ai-all="tile" data-ai-jobs="{{ $imageJobs->toJson() }}" data-ai-size="1600x900" data-ai-scope="{{ __('Bütün şehirlerdekiler, sırayla tek tek') }}"></div>
+    </div>
     <x-admin.card class="overflow-hidden">
         <x-admin.filter-bar :search="$search" placeholder="Yer adı ya da URL ara…"
             :tabs="['name' => 'status', 'value' => $status, 'options' => ['' => ['Tümü', $totalCount], 'active' => ['Yayında', $activeCount], 'passive' => ['Kapalı', $totalCount - $activeCount]]]"
@@ -64,15 +68,22 @@
                 @foreach ($items as $attraction)
                     <li class="relative flex items-center gap-4 px-6 py-4 transition hover:bg-slate-50/60">
                         <span class="relative z-10 size-14 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                            @if ($attraction->image_path)<img data-zoom src="{{ $attraction->imageUrl('sm') }}" alt="" class="size-full object-cover">@else<span class="grid size-full place-items-center text-rose-300 ring-1 ring-inset ring-rose-200"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5L5 20" /></svg></span>@endif
+                            @if ($attraction->image_path)<img data-zoom data-image-thumb src="{{ $attraction->imageUrl('sm') }}" alt="" class="size-full object-cover">@else<span data-image-thumb data-thumb-class="size-full object-cover" class="grid size-full place-items-center text-rose-300 ring-1 ring-inset ring-rose-200"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5L5 20" /></svg></span>@endif
                         </span>
                         <div class="min-w-0 flex-1">
                             {{-- satırın her yeri tıklanır (bağlantı satırı kaplar); sağdaki rozet ve "Sitede aç" üstte kalır --}}
                             <a href="{{ route('attractions.edit', $attraction) }}" class="block truncate font-semibold text-slate-900 after:absolute after:inset-0 hover:text-brand-900">{{ $attraction->getTranslation('name', 'en', false) }}</a>
                             <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
                                 {{ __(':n aktivite bağlı', ['n' => $attraction->activities_count]) }}
-                                @unless ($attraction->image_path)<span class="rounded-md bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200" title="{{ __('Resim eklenince sitede kendiliğinden görünür') }}">{{ __('Resim eksik · sitede görünmüyor') }}</span>@endunless
+                                @unless ($attraction->image_path)<span data-image-gone class="rounded-md bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200" title="{{ __('Resim eklenince sitede kendiliğinden görünür') }}">{{ __('Resim eksik · sitede görünmüyor') }}</span>@endunless
                             </p>
+                        </div>
+                        {{-- ChatGPT ile üret + Yapıştır: düzenleme sayfasına girmeden kaydedilir (resources/js/ai-image.js) --}}
+                        <div class="relative z-10 hidden shrink-0 items-center gap-1.5 sm:flex" data-ai-row-slot>
+                            <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" data-ai-quick @if ($attraction->image_path) data-ai-has-image @endif data-ai-size="1600x900"
+                                data-ai-title="{{ $attraction->getTranslation('name', 'en', false) }}" data-ai-context="{{ $attraction->city ? 'City: ' . $attraction->city->name : '' }}"
+                                data-upload-url="{{ route('quick-cover.store', ['attraction', $attraction->id]) }}"
+                                data-auto-url="{{ \App\Support\QuickCover::autoUrl('attraction', $attraction->id) }}" data-status-url="{{ route('chatgpt-image.status', ['attraction', $attraction->id]) }}">
                         </div>
                         <span class="relative z-10"><x-admin.todo-pill type="attraction" :id="$attraction->id" /></span>
                         {{-- Yayında/Kapalı: sayfa yenilenmeden açılıp kapanır (toggle.js); kapalıyken "Sitede aç" pasif --}}

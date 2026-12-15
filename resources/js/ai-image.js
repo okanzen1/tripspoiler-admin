@@ -233,7 +233,7 @@ function quickRow(input) {
                 image.alt = '';
                 image.dataset.imageThumb = '';
                 image.dataset.zoom = ''; // tıklayınca büyüsün (image-zoom.js)
-                image.className = 'h-12 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200';
+                image.className = thumb.dataset.thumbClass || 'h-12 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200';
                 thumb.replaceWith(image);
             }
             const badge = row.querySelector('[data-image-badge]');
@@ -259,17 +259,17 @@ function jobFor(input) {
     return '&tsup=' + encodeURIComponent(btoa(String.fromCharCode(...new TextEncoder().encode(json))));
 }
 
-// Liste başındaki "Tümünü yap": bu sayfada resmi olmayanların hepsi sıraya girer, tek tek yapılır
+// Liste başındaki toplu üretim: "Eksik resimleri ChatGPT'de üret" (sıraya al) + üretim sürerken "Durdur".
+// Üretim sürerken de eklenecek yeni eksik varsa "Kalanları da sıraya ekle" görünür (iki düğme yan yana).
 function allButton(holder) {
-    const button = document.createElement('button');
-    button.type = 'button';
     const svg = (paths, size) => `<svg class="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
     const SPARK = '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>';
+    const PLUS = '<path d="M12 5v14M5 12h14"/>';
     const STOP = '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>';
-    const tile = holder.dataset.aiAll === 'tile'; // blog: toplu iş kartı; şehir rehberi: başlık düğmesi
-    if (tile) holder.className = 'contents';
-    let running = false;
-    // Sunucu bütün sayfalardaki kapaksızları verdiyse (blog) onlar; yoksa bu sayfadaki satırlar
+    const tile = holder.dataset.aiAll === 'tile'; // blog, yerler: toplu iş kartı; şehir rehberi: başlık düğmesi
+    holder.className = 'contents';
+
+    // Sunucu bütün sayfalardaki resimsizleri verdiyse (blog, yerler) onlar; yoksa bu sayfadaki satırlar
     let serverJobs = null;
     try {
         serverJobs = holder.dataset.aiJobs ? JSON.parse(holder.dataset.aiJobs) : null;
@@ -279,55 +279,78 @@ function allButton(holder) {
     const saved = new Set(); // bu arada resmi gelenler
     window.addEventListener('ts-cover-saved', (event) => saved.add(event.detail));
     const asInput = (job) => ({ dataset: { aiTitle: job.title, aiContext: job.context, aiSize: holder.dataset.aiSize || '1600x900', autoUrl: job.auto } });
-    const missingJobs = () => serverJobs
-        ? serverJobs.filter((job) => !saved.has(job.key)).map((job) => ({ key: job.key, statusUrl: job.key, url: 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(asInput(job))) + '&tsauto=1' + jobFor(asInput(job)) }))
-        : quickRows.filter((row) => row.missing()).map((row) => row.job());
-    // sayı: daha önce denenmemiş eksikler (tekrar basınca aynıları alınmaz)
-    const missingCount = () => untried(serverJobs
-        ? serverJobs.filter((job) => !saved.has(job.key)).map((job) => job.key)
-        : quickRows.filter((row) => row.missing()).map((row) => row.key)).length;
+    const allMissing = () => serverJobs
+        ? serverJobs.filter((job) => !saved.has(job.key)).map((job) => ({ key: job.key, statusUrl: job.key, url: () => 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(asInput(job))) + '&tsauto=1' + jobFor(asInput(job)) }))
+        : quickRows.filter((row) => row.missing()).map((row) => ({ key: row.key, statusUrl: row.key, url: () => row.job().url }));
+    // sıraya alınabilecekler: sırada olmayan ve 12 saatte denenmemiş eksikler (tekrar basınca aynıları alınmaz)
+    const addable = () => {
+        const list = allMissing();
+        const keys = new Set(untried(list.map((job) => job.key)));
+        return list.filter((job) => keys.has(job.key));
+    };
 
-    // İki hâl: üretim sürmüyorsa "Eksik resimleri üret" (mor), sürüyorsa "Durdur" (kırmızı)
-    const render = () => {
-        const left = queueSize();
-        running = left > 0;
-        const n = missingCount();
-        const count = running ? left : n;
-        const title = running ? t('Üretim sürüyor · durdur') : n ? t('Eksik resimleri ChatGPT\'de üret') : t('Eksik resim yok');
-        const sub = running ? t('Kalan :n resim. Basınca hepsi durur', { n: left }) : n ? (serverJobs ? t('Bütün sayfalardakiler, sırayla tek tek') : t('Bu sayfadakiler, sırayla tek tek')) : t('Hepsinin kapağı var');
-        const key = [running, count, title].join('|');
+    const make = () => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        holder.append(button);
+        return button;
+    };
+    const add = make();
+    const stop = make();
+    const scope = holder.dataset.aiScope || (serverJobs ? t('Bütün sayfalardakiler, sırayla tek tek') : t('Bu sayfadakiler, sırayla tek tek'));
+
+    // kart / başlık düğmesi çizimi; renk: mor (üret), kırmızı (durdur)
+    const draw = (button, { tone, icon, title, sub, count, disabled, tip }) => {
+        const key = [tone, title, sub, count, disabled].join('|');
+        button.hidden = false;
         if (button.dataset.key === key) return;
         button.dataset.key = key;
-        button.disabled = !running && !n;
-        button.dataset.tip = running ? t('Sıradaki ve üretilen bütün resimleri durdurur') : t('Resmi olmayanların hepsi tek tek ChatGPT\'de üretilir, bitince kendiliğinden kaydedilir');
+        button.disabled = disabled;
+        button.dataset.tip = tip;
+        const red = tone === 'red';
         if (tile) {
-            button.className = 'group flex w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-md disabled:pointer-events-none disabled:opacity-60 '
-                + (running ? 'ring-rose-200 hover:ring-rose-300' : 'ring-slate-200/70 hover:ring-violet-200');
-            button.innerHTML = `<span class="grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-sm ${running ? 'bg-gradient-to-br from-rose-500 to-red-600' : 'bg-gradient-to-br from-violet-500 to-fuchsia-500'}">${svg(running ? STOP : SPARK, 'size-5')}</span>`
-                + `<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-slate-900"></span><span class="block text-xs text-slate-500"></span></span>`
-                + `<b class="text-2xl font-bold tabular-nums ${running ? 'text-rose-600' : 'text-violet-600'}"></b>`;
+            button.className = 'group flex h-full min-h-[4.5rem] w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-md disabled:pointer-events-none disabled:opacity-60 '
+                + (red ? 'ring-rose-200 hover:ring-rose-300' : 'ring-slate-200/70 hover:ring-violet-200');
+            button.innerHTML = `<span class="grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-sm ${red ? 'bg-gradient-to-br from-rose-500 to-red-600' : 'bg-gradient-to-br from-violet-500 to-fuchsia-500'}">${svg(icon, 'size-5')}</span>`
+                + '<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-slate-900"></span><span class="block text-xs text-slate-500"></span></span>'
+                + `<b class="text-2xl font-bold tabular-nums ${red ? 'text-rose-600' : 'text-violet-600'}"></b>`;
             const [titleEl, subEl] = button.querySelectorAll('.flex-1 > span');
             titleEl.textContent = title;
             subEl.textContent = sub;
         } else {
             button.className = 'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ring-1 transition disabled:cursor-default disabled:text-slate-400 disabled:ring-slate-200 disabled:hover:bg-transparent '
-                + (running ? 'text-rose-700 ring-rose-200 hover:bg-rose-50' : 'text-violet-700 ring-violet-200 hover:bg-violet-50');
-            button.innerHTML = `${svg(running ? STOP : SPARK, 'size-4')}<span></span><b class="rounded-full px-1.5 text-xs font-semibold tabular-nums ${running ? 'bg-rose-50' : 'bg-violet-50'}"></b>`;
+                + (red ? 'text-rose-700 ring-rose-200 hover:bg-rose-50' : 'text-violet-700 ring-violet-200 hover:bg-violet-50');
+            button.innerHTML = `${svg(icon, 'size-4')}<span></span><b class="rounded-full px-1.5 text-xs font-semibold tabular-nums ${red ? 'bg-rose-50' : 'bg-violet-50'}"></b>`;
             button.querySelector('span').textContent = title;
         }
         const badge = button.querySelector('b');
         badge.textContent = count || '';
         badge.hidden = !count;
     };
-    button.addEventListener('click', () => {
-        if (running) stopAll();
-        else {
-            const jobs = missingJobs();
-            if (jobs.length) generateMany(jobs);
+
+    const render = () => {
+        const left = queueSize(); // sırada + üretilen (bütün panel)
+        const more = addable().length;
+        if (left) {
+            draw(stop, { tone: 'red', icon: STOP, title: t('Üretim sürüyor · durdur'), sub: t('Kalan :n resim. Basınca hepsi durur', { n: left }), count: left, disabled: false, tip: t('Sıradaki ve üretilen bütün resimleri durdurur') });
+            if (more) draw(add, { tone: 'violet', icon: PLUS, title: t('Kalanları da sıraya ekle'), sub: t(':n eksik daha var, sıranın sonuna eklenir', { n: more }), count: more, disabled: false, tip: t('Henüz sırada olmayan eksik resimleri de sıraya ekler') });
+            else add.hidden = true;
+        } else {
+            stop.hidden = true;
+            draw(add, more
+                ? { tone: 'violet', icon: SPARK, title: t('Eksik resimleri ChatGPT\'de üret'), sub: scope, count: more, disabled: false, tip: t('Resmi olmayanların hepsi tek tek ChatGPT\'de üretilir, bitince kendiliğinden kaydedilir') }
+                : { tone: 'violet', icon: SPARK, title: t('Eksik resim yok'), sub: allMissing().length ? t('Kalanlar az önce denendi; tek tek satırdan deneyebilirsin') : t('Hepsinin resmi var'), count: 0, disabled: true, tip: '' });
         }
+    };
+    add.addEventListener('click', () => {
+        const jobs = addable().map((job) => ({ key: job.key, statusUrl: job.statusUrl, url: job.url() }));
+        if (jobs.length) generateMany(jobs);
         render();
     });
-    holder.append(button);
+    stop.addEventListener('click', () => {
+        stopAll();
+        render();
+    });
     render();
     setInterval(render, 1000); // sıra ve resimler değiştikçe
 }

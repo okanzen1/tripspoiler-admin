@@ -51,6 +51,7 @@ Route::post('/chatgpt-resim/{type}/{id}', [\App\Http\Controllers\ChatGptImageCon
 
 Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::get('/chatgpt-resim/{type}/{id}/durum', [\App\Http\Controllers\ChatGptImageController::class, 'status'])->whereNumber('id')->name('chatgpt-image.status');
+    Route::post('/hizli-kapak/{type}/{id}', [\App\Http\Controllers\ChatGptImageController::class, 'manual'])->whereNumber('id')->name('quick-cover.store');
     Route::get('/', [AnalyticsController::class, 'index'])->name('analytics.index');
     Route::get('/analitik/canli', [AnalyticsController::class, 'live'])->name('analytics.live');
     Route::get('/analitik/sicaklik-haritasi', [AnalyticsController::class, 'heatmap'])->name('analytics.heatmap');

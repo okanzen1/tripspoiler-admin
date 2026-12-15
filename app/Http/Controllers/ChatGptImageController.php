@@ -34,6 +34,16 @@ class ChatGptImageController extends Controller
         return response()->json(['message' => __('Kapak kaydedildi.'), 'url' => QuickCover::url($model)]);
     }
 
+    /** Panelde "Kopyaladığın resmi kaydet" (giriş gerekir): blog ve alan kendi adresini kullanır, yerler bunu */
+    public function manual(Request $request, string $type, int $id)
+    {
+        $model = QuickCover::find($type, $id);
+        $request->validate(['image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:' . QuickCover::maxKb($type)]]);
+        QuickCover::save($model, $request->file('image'));
+
+        return response()->json(['message' => __('Kapak kaydedildi.'), 'url' => QuickCover::url($model)]);
+    }
+
     public function status(string $type, int $id)
     {
         $error = Cache::get(self::errorKey($type, $id));

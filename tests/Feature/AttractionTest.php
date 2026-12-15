@@ -112,10 +112,11 @@ class AttractionTest extends TestCase
             ->assertSee(route('attractions.index', ['city' => $prague->id]), false);
 
         $this->actingAs($admin)->get(route('attractions.index', ['city' => $prague->id]))
-            ->assertSee('Prague Castle')->assertDontSee('Spilberk Castle');
+            // liste yalnız seçili şehir (Spilberk'in adı sadece "Eksik resimleri üret" kartının listesinde geçer)
+            ->assertSee(route('attractions.edit', $castle), false)->assertDontSee(route('attractions.edit', $spilberk), false);
         $this->actingAs($admin)->get(route('attractions.index', ['status' => 'passive']))
-            ->assertSee('Spilberk Castle')->assertDontSee('Prague Castle');
+            ->assertSee('Spilberk Castle')->assertDontSee('>Prague Castle<', false);
         $this->actingAs($admin)->get(route('attractions.index', ['search' => 'spil']))
-            ->assertSee('Spilberk Castle')->assertDontSee('Prague Castle');
+            ->assertSee('Spilberk Castle')->assertDontSee('>Prague Castle<', false);
     }
 }

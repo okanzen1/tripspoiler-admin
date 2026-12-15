@@ -36,32 +36,32 @@
     <x-admin.badge-note :count="$missingCovers" :text="__('Menüdeki kırmızı sayı: :n yazının kapak resmi yok. Kapaksız yazı yayında olsa bile sitede görünmez; resim eklenince kendiliğinden yayına girer.', ['n' => $missingCovers])"
         :href="route('blogs.index', ['cover' => 'no'])" :link="__('Kapaksızları göster')" />
     {{-- Toplu işler: başlık kalabalık olmasın diye ayrı kartlarda (simge · ne yapar · kaç tane) --}}
-    <div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div class="mb-5 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
         {{-- "Eksik resimleri üret": süzgece uyan bütün kapaksız yazılar (tüm sayfalar) sırayla ChatGPT'de (resources/js/ai-image.js) --}}
         <div data-ai-all="tile" data-ai-jobs="{{ $coverJobs->toJson() }}" data-ai-size="1600x900"></div>
         {{-- Resim kaydedilince / anahtar değişince sayfa yenilenmeden güncellenir (live-refresh.js) --}}
         <div data-live="blog-publish-buttons" class="contents">
         @if ($draftWithCoverCount > 0)
-            <form method="POST" action="{{ route('blogs.publish-with-cover') }}" data-confirm="{{ __('Taslakta olup resmi olan :n yazı yayına alınsın mı? Resimsizler taslakta kalır.', ['n' => $draftWithCoverCount]) }}">
+            <form class="contents" method="POST" action="{{ route('blogs.publish-with-cover') }}" data-confirm="{{ __('Taslakta olup resmi olan :n yazı yayına alınsın mı? Resimsizler taslakta kalır.', ['n' => $draftWithCoverCount]) }}">
                 @csrf @method('PATCH')
-                <button type="submit" class="group flex w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-sky-200">
-                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-sky-100 text-sky-600"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg></span>
+                <button type="submit" class="group flex h-full min-h-[4.5rem] w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-sky-200">
+                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg></span>
                     <span class="min-w-0 flex-1">
                         <span class="block text-sm font-semibold text-slate-900">{{ __('Resmi olanları yayına al') }}</span>
-                        <span class="block text-xs text-slate-500">{{ __('Taslakta bekleyen, kapağı hazır yazılar') }}</span>
+                        <span class="block text-xs text-slate-500">{{ __('Taslakta bekleyen, kapağı hazır olanlar') }}</span>
                     </span>
                     <span class="text-2xl font-bold tabular-nums text-sky-600">{{ $draftWithCoverCount }}</span>
                 </button>
             </form>
         @endif
         @if ($totalCount > $activeCount)
-            <form method="POST" action="{{ route('blogs.publish-all') }}" data-confirm="{{ __('Taslaktaki :n yazının hepsi yayına alınsın mı? Kapaksız olanlar resim eklenene kadar sitede görünmez.', ['n' => $totalCount - $activeCount]) }}">
+            <form class="contents" method="POST" action="{{ route('blogs.publish-all') }}" data-confirm="{{ __('Taslaktaki :n yazının hepsi yayına alınsın mı? Kapaksız olanlar resim eklenene kadar sitede görünmez.', ['n' => $totalCount - $activeCount]) }}">
                 @csrf @method('PATCH')
-                <button type="submit" class="group flex w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-emerald-200">
-                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-600"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>
+                <button type="submit" class="group flex h-full min-h-[4.5rem] w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-emerald-200">
+                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>
                     <span class="min-w-0 flex-1">
                         <span class="block text-sm font-semibold text-slate-900">{{ __('Tüm taslakları yayına aç') }}</span>
-                        <span class="block text-xs text-slate-500">{{ __('Kapaksız olanlar resim eklenene kadar sitede görünmez') }}</span>
+                        <span class="block text-xs text-slate-500">{{ __('Kapaksızlar resim eklenene kadar görünmez') }}</span>
                     </span>
                     <span class="text-2xl font-bold tabular-nums text-emerald-600">{{ $totalCount - $activeCount }}</span>
                 </button>
