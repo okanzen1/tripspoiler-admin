@@ -47,7 +47,7 @@ class BlogTest extends TestCase
         $make = fn ($t, $active, $cover) => Blog::create(['slug' => \Illuminate\Support\Str::slug($t), 'title' => ['en' => $t], 'active' => $active, 'cover_path' => $cover]);
         $make('With cover', false, 'blog/a.jpg'); $make('No cover', false, null); $make('Live', true, 'blog/b.jpg');
 
-        $this->actingAs($this->editor)->get(route('blogs.index'))->assertOk()->assertSee('Tümünü yayına aç');
+        $this->actingAs($this->editor)->get(route('blogs.index'))->assertOk()->assertSee('Tüm taslakları yayına aç');
         $this->actingAs($this->editor)->patch(route('blogs.publish-all'))->assertRedirect();
         $this->assertSame(0, Blog::where('active', false)->count());
         $this->assertNotNull(Blog::where('slug', 'no-cover')->value('published_at'));

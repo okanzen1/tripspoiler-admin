@@ -263,14 +263,25 @@ function jobFor(input) {
 function allButton(holder) {
     const button = document.createElement('button');
     button.type = 'button';
-    // Başlıktaki diğer düğmelerle aynı görünüm (çerçeveli, sayı rozeti)
-    button.className = 'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-violet-700 ring-1 ring-violet-200 transition hover:bg-violet-50 disabled:cursor-default disabled:text-slate-400 disabled:ring-slate-200 disabled:hover:bg-transparent';
-    button.innerHTML = '<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span></span><b class="rounded-full bg-violet-50 px-1.5 text-xs font-semibold tabular-nums"></b>';
+    const SPARK = '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>';
+    const tile = holder.dataset.aiAll === 'tile'; // blog: toplu iş kartı; şehir rehberi: başlık düğmesi
+    if (tile) {
+        holder.className = 'contents';
+        button.className = 'group flex w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-violet-200 disabled:pointer-events-none disabled:opacity-60';
+        button.innerHTML = '<span class="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-sm"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SPARK + '</svg></span>'
+            + '<span class="min-w-0 flex-1"><span data-title class="block text-sm font-semibold text-slate-900"></span><span data-sub class="block text-xs text-slate-500"></span></span>'
+            + '<b class="text-2xl font-bold tabular-nums text-violet-600"></b>';
+    } else {
+        button.className = 'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-violet-700 ring-1 ring-violet-200 transition hover:bg-violet-50 disabled:cursor-default disabled:text-slate-400 disabled:ring-slate-200 disabled:hover:bg-transparent';
+        button.innerHTML = '<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SPARK + '</svg><span data-title></span><b class="rounded-full bg-violet-50 px-1.5 text-xs font-semibold tabular-nums"></b>';
+    }
     button.dataset.tip = t('Bu sayfada resmi olmayanların hepsi tek tek ChatGPT\'de üretilir, bitince kendiliğinden kaydedilir');
     const refresh = () => {
         const n = quickRows.filter((row) => row.missing()).length;
         button.disabled = !n;
-        button.querySelector('span').textContent = n ? t('Eksik resimleri ChatGPT\'de üret') : t('Eksik resim yok');
+        button.querySelector('[data-title]').textContent = n ? t('Eksik resimleri ChatGPT\'de üret') : t('Eksik resim yok');
+        const sub = button.querySelector('[data-sub]');
+        if (sub) sub.textContent = n ? t('Bu sayfadakiler, sırayla tek tek') : t('Bu sayfadaki yazıların hepsinin kapağı var');
         button.querySelector('b').textContent = n || '';
         button.querySelector('b').hidden = !n;
     };

@@ -10,29 +10,6 @@
             <svg class="size-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7Z"/></svg>
             {{ __('Öne çıkan yazılar') }}
         </a>
-        {{-- Resim kaydedilince / anahtar değişince sayfa yenilenmeden güncellenir (live-refresh.js) --}}
-        <div data-live="blog-publish-buttons" class="contents">
-        @if ($draftWithCoverCount > 0)
-            <form method="POST" action="{{ route('blogs.publish-with-cover') }}" data-confirm="{{ __('Taslakta olup resmi olan :n yazı yayına alınsın mı? Resimsizler taslakta kalır.', ['n' => $draftWithCoverCount]) }}">
-                @csrf @method('PATCH')
-                <button type="submit" class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-sky-700 ring-1 ring-sky-200 transition hover:bg-sky-50">
-                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg>
-                    {{ __('Resmi olanları yayına al') }} <span class="rounded-full bg-sky-50 px-1.5 text-xs tabular-nums">{{ $draftWithCoverCount }}</span>
-                </button>
-            </form>
-        @endif
-        @if ($totalCount > $activeCount)
-            <form method="POST" action="{{ route('blogs.publish-all') }}" data-confirm="{{ __('Taslaktaki :n yazının hepsi yayına alınsın mı? Kapaksız olanlar resim eklenince sitede görünür.', ['n' => $totalCount - $activeCount]) }}">
-                @csrf @method('PATCH')
-                <button type="submit" class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-50">
-                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-                    {{ __('Tümünü yayına aç') }} <span class="rounded-full bg-emerald-50 px-1.5 text-xs tabular-nums">{{ $totalCount - $activeCount }}</span>
-                </button>
-            </form>
-        @endif
-        </div>
-        {{-- "Eksik resimleri üret": bu sayfadaki kapaksız yazılar sırayla ChatGPT'de (resources/js/ai-image.js) --}}
-        <div data-ai-all></div>
         <a href="{{ route('blogs.order') }}"
             class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-white">
             <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
@@ -58,6 +35,40 @@
     @endphp
     <x-admin.badge-note :count="$missingCovers" :text="__('Menüdeki kırmızı sayı: :n yazının kapak resmi yok. Kapaksız yazı yayında olsa bile sitede görünmez; resim eklenince kendiliğinden yayına girer.', ['n' => $missingCovers])"
         :href="route('blogs.index', ['cover' => 'no'])" :link="__('Kapaksızları göster')" />
+    {{-- Toplu işler: başlık kalabalık olmasın diye ayrı kartlarda (simge · ne yapar · kaç tane) --}}
+    <div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {{-- "Eksik resimleri üret": bu sayfadaki kapaksız yazılar sırayla ChatGPT'de (resources/js/ai-image.js) --}}
+        <div data-ai-all="tile"></div>
+        {{-- Resim kaydedilince / anahtar değişince sayfa yenilenmeden güncellenir (live-refresh.js) --}}
+        <div data-live="blog-publish-buttons" class="contents">
+        @if ($draftWithCoverCount > 0)
+            <form method="POST" action="{{ route('blogs.publish-with-cover') }}" data-confirm="{{ __('Taslakta olup resmi olan :n yazı yayına alınsın mı? Resimsizler taslakta kalır.', ['n' => $draftWithCoverCount]) }}">
+                @csrf @method('PATCH')
+                <button type="submit" class="group flex w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-sky-200">
+                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-sky-100 text-sky-600"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-sm font-semibold text-slate-900">{{ __('Resmi olanları yayına al') }}</span>
+                        <span class="block text-xs text-slate-500">{{ __('Taslakta bekleyen, kapağı hazır yazılar') }}</span>
+                    </span>
+                    <span class="text-2xl font-bold tabular-nums text-sky-600">{{ $draftWithCoverCount }}</span>
+                </button>
+            </form>
+        @endif
+        @if ($totalCount > $activeCount)
+            <form method="POST" action="{{ route('blogs.publish-all') }}" data-confirm="{{ __('Taslaktaki :n yazının hepsi yayına alınsın mı? Kapaksız olanlar resim eklenince sitede görünür.', ['n' => $totalCount - $activeCount]) }}">
+                @csrf @method('PATCH')
+                <button type="submit" class="group flex w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-emerald-200">
+                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-600"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-sm font-semibold text-slate-900">{{ __('Tüm taslakları yayına aç') }}</span>
+                        <span class="block text-xs text-slate-500">{{ __('Kapaksızlar resim gelince sitede görünür') }}</span>
+                    </span>
+                    <span class="text-2xl font-bold tabular-nums text-emerald-600">{{ $totalCount - $activeCount }}</span>
+                </button>
+            </form>
+        @endif
+        </div>
+    </div>
     <x-admin.card class="overflow-hidden">
         <x-admin.filter-bar :search="$search" placeholder="Başlık ya da URL ara…"
             :tabs="['name' => 'status', 'value' => $status, 'options' => ['' => ['Tümü', $totalCount], 'active' => ['Yayında', $activeCount], 'passive' => ['Taslak', $totalCount - $activeCount]]]"
