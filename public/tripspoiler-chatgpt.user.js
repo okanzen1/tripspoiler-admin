@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      3.8
+// @version      3.9
 // @match        https://chatgpt.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
@@ -226,6 +226,7 @@
     // Bu sekmede çizim başlayıp bittikten sonraki yeni resim: aynı resim ≈6 sn değişmeden durunca gönder.
     // (Sohbet adresine bakılmaz: ChatGPT çizim sırasında adresi değiştirebiliyor.)
     let seenBusy = false;
+    let busySince = 0;
     let last = '';
     let stable = 0;
     let missing = 0;
@@ -233,6 +234,12 @@
         if (Date.now() - job.at > 6 * 3600 * 1000 || uploading || failing) return;
         if (!location.pathname.startsWith('/c/')) return;
         if (busy()) {
+            busySince = busySince || Date.now();
+            // ChatGPT takıldı (4 dk'dır düşünüyor, resim yok): hata say, sohbeti sil, sekmeyi kapat
+            if (Date.now() - busySince > 4 * 60 * 1000 && !images().length) {
+                document.querySelector('button[data-testid="stop-button"]')?.click();
+                return fail('ChatGPT takıldı, 4 dakikada resim üretmedi');
+            }
             seenBusy = true;
             stable = 0;
             missing = 0;
