@@ -152,4 +152,14 @@ class BlogTest extends TestCase
         $parsed = \App\Support\ContentImport::blogs('<post><title>Strike in Athens</title><meta name="kind" content="news"><article><p>Metro closed.</p></article></post>');
         $this->assertSame('news', $parsed[0]['kind']);
     }
+
+    public function test_quick_cover_from_list(): void
+    {
+        $blog = Blog::create(['title' => ['en' => 'Munich tips'], 'slug' => 'munich-tips']);
+        $this->actingAs($this->editor)->get(route('blogs.index'))->assertOk()->assertSee(route('blogs.cover', $blog), false);
+
+        $this->post(route('blogs.cover', $blog), ['image' => UploadedFile::fake()->image('c.jpg', 1600, 900)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonStructure(['message', 'url']);
+        $this->assertNotNull($blog->fresh()->cover_path);
+    }
 }

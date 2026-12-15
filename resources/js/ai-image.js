@@ -20,6 +20,7 @@ const clean = (text) => (text || '').replace(/\s+/g, ' ').trim();
 
 // Tarifin konusu: formdaki başlık/ad alanı; yoksa sayfa başlığı
 function subjectFor(input) {
+    if (input.dataset.aiTitle) return { title: clean(input.dataset.aiTitle), context: clean(input.dataset.aiContext) }; // liste satırı
     const form = input.closest('form') ?? document;
     const field = form.querySelector('input[name="title"], input[name="name"], input[name="name[en]"]');
     const pageTitle = clean(document.title.replace(/·\s*TripSpoiler Admin$/, ''));
@@ -108,7 +109,7 @@ const place = (blob) => {
     const input = active;
     fitToSize(blob, sizeFor(input)).then((file) => putFile(input, file));
     active.closest('[data-image-upload], [data-cover]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    toast(t('Resim yapıştırıldı. Kaydetmeyi unutma.'));
+    if (input.dataset.aiQuick === undefined) toast(t('Resim yapıştırıldı. Kaydetmeyi unutma.'));
 };
 
 // Panoyu doğrudan oku (Safari'de ve yazı kutusu dışında "paste" olayı hiç gelmeyebiliyor)
@@ -124,7 +125,79 @@ async function readClipboard(silent = false) {
     }
 }
 
+// Liste satırındaki hızlı alan: küçük düğmeler; yapıştırılan resim hemen sunucuya kaydedilir
+function quickRow(input) {
+    const slot = input.closest('[data-ai-row-slot]');
+    const row = input.closest('li, tr') ?? slot;
+    const small = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = small + ' bg-emerald-600 text-white hover:bg-emerald-700';
+    open.textContent = 'ChatGPT';
+    open.title = t('ChatGPT ile üret');
+    const paste = document.createElement('button');
+    paste.type = 'button';
+    paste.className = small + ' bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50';
+    paste.textContent = t('Yapıştır');
+    paste.title = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
+    slot.append(open, paste);
+
+    ['pointerenter', 'click'].forEach((type) => row.addEventListener(type, () => (active = input)));
+    open.addEventListener('click', () => {
+        active = input;
+        const prompt = promptFor(input);
+        navigator.clipboard?.writeText(prompt).catch(() => {});
+        window.open('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1', '_blank', 'noopener');
+        toast(t('ChatGPT açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Yapıştır\'a bas.'));
+    });
+    paste.addEventListener('click', () => {
+        active = input;
+        readClipboard();
+    });
+
+    // küçültme (image-compress.js) bitince gelen olay: kaydet
+    input.addEventListener('change', async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        paste.disabled = open.disabled = true;
+        paste.textContent = t('Kaydediliyor…');
+        const body = new FormData();
+        body.append('image', file);
+        try {
+            const response = await fetch(input.dataset.uploadUrl, {
+                method: 'POST',
+                body,
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' },
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.errors?.image?.[0] ?? data.message ?? '');
+            row.querySelectorAll('[data-image-gone]').forEach((element) => element.remove());
+            const thumb = row.querySelector('[data-image-thumb]');
+            if (thumb && data.url) {
+                const image = document.createElement('img');
+                image.src = data.url;
+                image.alt = '';
+                image.className = 'h-12 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200';
+                thumb.replaceWith(image);
+            }
+            const badge = row.querySelector('[data-image-badge]');
+            if (badge) {
+                badge.className = 'rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200';
+                badge.textContent = t('Kapak resmi var');
+            }
+            slot.remove();
+            if (active === input) active = null;
+            toast(data.message || t('Kapak resmi kaydedildi.'));
+        } catch (error) {
+            paste.disabled = open.disabled = false;
+            paste.textContent = t('Yapıştır');
+            toast(error.message || t('Resim kaydedilemedi, tekrar dene.'), true);
+        }
+    });
+}
+
 inputs.forEach((input) => {
+    if (input.dataset.aiQuick !== undefined) return quickRow(input);
     const slot = input.closest('[data-image-upload]')?.querySelector('[data-ai-slot]');
     const label = input.closest('label');
     const row = slot ? null : label?.parentElement; // "Resim seç" düğmesinin satırı

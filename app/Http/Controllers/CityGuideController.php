@@ -236,6 +236,24 @@ class CityGuideController extends Controller
     }
 
     /**
+     * Listeden hızlı kapak resmi: ChatGPT'den yapıştırılan resim düzenleme sayfasına girmeden kaydedilir.
+     */
+    public function updateSectionImage(Request $request, City $city, CityGuideSection $section)
+    {
+        abort_unless($section->city_id === $city->id, 404);
+
+        $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:' . SiteSettingsController::MAX_KB],
+        ], [], ['image' => __('kapak resmi')]);
+
+        ini_set('memory_limit', '512M');
+        $section->image_path = $this->uploader->section($request->file('image'), $section->image_path);
+        $section->save();
+
+        return response()->json(['message' => __('Kapak resmi kaydedildi.'), 'url' => \App\Services\ImageUploader::url($section->image_path, 'sm')]);
+    }
+
+    /**
      * Şehirde henüz satırı olmayan alanlar için boş (kapalı) kayıt açar; yeni eklenen alanlar sona gelir.
      */
     private function ensureSections(City $city): void

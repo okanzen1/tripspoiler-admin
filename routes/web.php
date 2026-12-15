@@ -143,6 +143,7 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
         Route::patch('/{city}/sira', 'order')->name('order');
         Route::get('/{city}/alan/{section}', 'editSection')->name('sections.edit');
         Route::put('/{city}/alan/{section}', 'updateSection')->name('sections.update');
+        Route::post('/{city}/alan/{section}/resim', 'updateSectionImage')->name('sections.image'); // listeden hızlı kapak (ChatGPT yapıştır)
     });
 
     // Hazır yazı yapıştır (Claude / ChatGPT HTML'i → taslak yazı)
@@ -157,6 +158,7 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::patch('/blog-liste-siralama', [BlogController::class, 'reorder'])->name('blogs.reorder');
     Route::patch('/blog-tumunu-yayina-al', [BlogController::class, 'publishAll'])->name('blogs.publish-all');
     Route::patch('/blog/{blog}/durum', [BlogController::class, 'toggle'])->name('blogs.toggle');
+    Route::post('/blog/{blog}/kapak', [BlogController::class, 'cover'])->name('blogs.cover'); // listeden hızlı kapak (ChatGPT yapıştır)
 
     // Sıkça sorulan sorular
     Route::resource('sss', FaqController::class)

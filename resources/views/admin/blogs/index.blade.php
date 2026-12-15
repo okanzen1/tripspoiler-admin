@@ -115,11 +115,11 @@
                                         @if ($url = $blog->coverUrl('sm'))
                                             <img src="{{ $url }}" alt="" loading="lazy" class="h-12 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" style="object-position: {{ $blog->cover_focus ?? 50 }}% center" />
                                         @else
-                                            <span class="grid h-12 w-16 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-400 ring-1 ring-slate-200" title="{{ __('Kapak görseli yok') }}">
+                                            <span data-image-thumb class="grid h-12 w-16 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-400 ring-1 ring-slate-200" title="{{ __('Kapak görseli yok') }}">
                                                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5L5 20" /></svg>
                                             </span>
                                         @endif
-                                        <div class="min-w-0 max-w-lg">
+                                        <div class="min-w-0 max-w-sm" title="{{ $blog->title }}">
                                             <a href="{{ route('blogs.edit', $blog) }}" class="line-clamp-1 font-semibold text-slate-900 hover:text-brand-900 hover:underline">{{ $blog->title }}</a>
                                             <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                                                 @if ($blog->kind === 'news')
@@ -127,7 +127,7 @@
                                                 @endif
                                                 <x-admin.todo-pill type="blog" :id="$blog->id" />
                                                 @unless ($blog->cover_path)
-                                                    <a href="{{ route('blogs.edit', $blog) }}" class="rounded-md bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100">{{ __('Resim eksik') }}</a>
+                                                    <a data-image-gone href="{{ route('blogs.edit', $blog) }}" class="rounded-md bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100">{{ __('Resim eksik') }}</a>
                                                 @endunless
                                                 @if ($blog->on_pinterest)
                                                     <span class="rounded-md bg-red-50 px-1.5 py-0.5 font-semibold text-[#e60023] ring-1 ring-red-100" title="{{ __('Pinterest\'e gönderildi') }}">Pinterest ✓</span>
@@ -149,11 +149,19 @@
                                 <td class="px-6 py-3">
                                     <x-admin.toggle :action="route('blogs.toggle', $blog)" :active="$blog->active" :label="__(':name yayında', ['name' => $blog->title])" />
                                     @if ($blog->active && !$blog->cover_path)
-                                        <span class="mt-1 block whitespace-nowrap text-[11px] font-semibold text-amber-600" title="{{ __('Resim eklenince sitede kendiliğinden görünür') }}">{{ __('Resim yok · sitede görünmüyor') }}</span>
+                                        <span data-image-gone class="mt-1 block whitespace-nowrap text-[11px] font-semibold text-amber-600" title="{{ __('Resim eklenince sitede kendiliğinden görünür') }}">{{ __('Resim yok · sitede görünmüyor') }}</span>
                                     @endif
                                 </td>
                                 <td class="px-6 py-3">
                                     <div class="flex items-center justify-end gap-1.5">
+                                        @unless ($blog->cover_path)
+                                            {{-- ChatGPT ile üret + Yapıştır: kapak düzenleme sayfasına girmeden kaydedilir (resources/js/ai-image.js) --}}
+                                            <div class="flex shrink-0 items-center gap-1.5" data-ai-row-slot>
+                                                <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" data-ai-quick data-ai-size="1600x900"
+                                                    data-ai-title="{{ $blog->title }}" data-ai-context="{{ $blog->cities->isEmpty() ? '' : 'City: ' . $blog->cities->pluck('name')->join(', ') }}"
+                                                    data-upload-url="{{ route('blogs.cover', $blog) }}">
+                                            </div>
+                                        @endunless
                                         <a href="{{ route('blogs.edit', $blog) }}"
                                             class="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 ring-1 ring-blue-100 transition hover:bg-blue-100 hover:ring-blue-200">
                                             <x-admin.icon name="pencil" /> <span class="hidden xl:inline">{{ __('Düzenle') }}</span>

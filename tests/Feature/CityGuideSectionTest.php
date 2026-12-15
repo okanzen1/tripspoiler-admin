@@ -33,4 +33,24 @@ class CityGuideSectionTest extends TestCase
 
         $this->get($edit)->assertOk()->assertSee('data-live="translations-city-guide-section-' . $section->id . '"', false);
     }
+
+    public function test_quick_cover_from_list_saves_image_and_list_shows_buttons(): void
+    {
+        Storage::fake('media');
+        $country = Country::create(['code' => 'DE', 'name' => 'Germany', 'slug' => 'germany', 'active' => true]);
+        $city = City::create(['country_id' => $country->id, 'name' => 'Munich', 'slug' => 'munich', 'active' => true]);
+        $topic = CityGuideTopic::create(['key' => 'see', 'name' => 'Görülecek şeyler', 'icon' => 'bus', 'sort_order' => 1, 'active' => true]);
+        $section = CityGuideSection::create(['city_id' => $city->id, 'topic_id' => $topic->id, 'active' => true, 'sort_order' => 1,
+            'title' => ['en' => 'Best things to see in Munich'], 'content' => ['en' => '<p>Marienplatz.</p>']]);
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->get(route('city-guides.show', $city))->assertOk()
+            ->assertSee(route('city-guides.sections.image', [$city, $section]), false);
+
+        $this->post(route('city-guides.sections.image', [$city, $section]), ['image' => \Illuminate\Http\UploadedFile::fake()->image('a.jpg', 1600, 900)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonStructure(['message', 'url']);
+        $this->assertNotNull($section->fresh()->image_path);
+
+        $this->get(route('city-guides.show', $city))->assertDontSee(route('city-guides.sections.image', [$city, $section]), false);
+    }
 }

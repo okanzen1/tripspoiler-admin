@@ -265,6 +265,19 @@ class BlogController extends Controller
             : back()->with('success', $message);
     }
 
+    /** Listeden hızlı kapak: ChatGPT'den yapıştırılan resim düzenleme sayfasına girmeden kaydedilir */
+    public function cover(Request $request, Blog $blog)
+    {
+        $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [], ['image' => __('kapak görseli')]);
+
+        $blog->cover_path = $this->uploader->cover($request->file('image'), replace: $blog->cover_path);
+        $blog->save();
+
+        return response()->json(['message' => __('Kapak kaydedildi.'), 'url' => $blog->coverUrl('sm')]);
+    }
+
     private function fill(Blog $blog, BlogRequest $request): void
     {
         $data = $request->validated();

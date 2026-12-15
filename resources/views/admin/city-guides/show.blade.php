@@ -155,7 +155,7 @@
                                 @if ($section->image_path)
                                     <span class="rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200">{{ __('Kapak resmi var') }}</span>
                                 @elseif ($written)
-                                    <span class="rounded-md bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">{{ __('Resim eksik') }}</span>
+                                    <span data-image-badge class="rounded-md bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">{{ __('Resim eksik') }}</span>
                                 @endif
                                 @if (!\App\Support\PageSections::guideOn($topic->id))
                                     <span class="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200" title="{{ __('Sayfalar › Şehirler › Bölümler') }}">{{ __('Şehirler sayfasında kapalı') }}</span>
@@ -168,6 +168,13 @@
                                 class="inline-flex shrink-0 items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 ring-1 ring-purple-200 transition hover:bg-purple-100">
                                 <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M22 22l-5-10-5 10M14 18h6" /></svg>{{ __('Alan adı çevrilmedi') }} →
                             </a>
+                        @endif
+                        @if ($written && !$section->image_path)
+                            {{-- ChatGPT ile üret + Yapıştır: resim düzenleme sayfasına girmeden kaydedilir (resources/js/ai-image.js) --}}
+                            <div class="hidden shrink-0 items-center gap-2 sm:flex" data-ai-row-slot>
+                                <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" data-ai-quick data-ai-size="1600x900"
+                                    data-ai-title="{{ $title }}" data-ai-context="City: {{ $city->name }}" data-upload-url="{{ route('city-guides.sections.image', [$city, $section]) }}">
+                            </div>
                         @endif
                         <a href="{{ route('city-guides.sections.edit', [$city, $section]) }}" class="hidden shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold text-brand-900 transition hover:bg-brand-50 sm:block">
                             {{ $written ? __('Düzenle') : __('Yaz') }} →
