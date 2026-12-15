@@ -10,6 +10,8 @@
             <svg class="size-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7Z"/></svg>
             {{ __('Öne çıkan yazılar') }}
         </a>
+        {{-- Resim kaydedilince / anahtar değişince sayfa yenilenmeden güncellenir (live-refresh.js) --}}
+        <div data-live="blog-publish-buttons" class="contents">
         @if ($draftWithCoverCount > 0)
             <form method="POST" action="{{ route('blogs.publish-with-cover') }}" data-confirm="{{ __('Taslakta olup resmi olan :n yazı yayına alınsın mı? Resimsizler taslakta kalır.', ['n' => $draftWithCoverCount]) }}">
                 @csrf @method('PATCH')
@@ -28,6 +30,7 @@
                 </button>
             </form>
         @endif
+        </div>
         <a href="{{ route('blogs.order') }}"
             class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-white">
             <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
@@ -197,3 +200,10 @@
         @endif
     </x-admin.card>
 @endsection
+
+@push('scripts')
+    <script>
+        // Yayında anahtarı değişince üstteki "yayına al" düğmelerinin sayıları güncellensin
+        document.addEventListener('toggled', () => window.liveRefresh?.());
+    </script>
+@endpush
