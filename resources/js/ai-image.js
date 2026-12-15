@@ -137,7 +137,7 @@ function quickRow(input) {
     open.title = t('ChatGPT bu konunun tarifiyle yeni sekmede açılır');
     const paste = document.createElement('button');
     paste.type = 'button';
-    paste.className = small + ' bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50';
+    paste.className = small + ' bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-70';
     paste.textContent = t('Kopyaladığın resmi kaydet');
     paste.title = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
     slot.append(open, paste);
@@ -216,7 +216,7 @@ inputs.forEach((input) => {
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" /></svg>
             <span></span>
         </button>
-        <button type="button" data-ai-paste class="${size} inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50">
+        <button type="button" data-ai-paste class="${size} inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1" /><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /></svg>
             <span></span>
         </button>`;
