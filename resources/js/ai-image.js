@@ -216,8 +216,8 @@ inputs.forEach((input) => {
         </button>`;
     const open = buttons.content.querySelector('[data-ai-open]');
     const paste = buttons.content.querySelector('[data-ai-paste]');
-    open.querySelector('span').textContent = t('ChatGPT ile üret');
-    paste.querySelector('span').textContent = t('Yapıştır');
+    open.querySelector('span').textContent = t('ChatGPT ile resim üret');
+    paste.querySelector('span').textContent = t('Kopyaladığın resmi yapıştır');
     paste.title = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
 
     const hint = document.createElement('p');
