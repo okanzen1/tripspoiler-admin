@@ -133,12 +133,12 @@ function quickRow(input) {
     const open = document.createElement('button');
     open.type = 'button';
     open.className = small + ' bg-emerald-600 text-white hover:bg-emerald-700';
-    open.textContent = 'ChatGPT';
-    open.title = t('ChatGPT ile üret');
+    open.textContent = t('ChatGPT ile resim üret');
+    open.title = t('ChatGPT bu konunun tarifiyle yeni sekmede açılır');
     const paste = document.createElement('button');
     paste.type = 'button';
     paste.className = small + ' bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50';
-    paste.textContent = t('Yapıştır');
+    paste.textContent = t('Kopyaladığın resmi kaydet');
     paste.title = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
     slot.append(open, paste);
 
@@ -148,7 +148,7 @@ function quickRow(input) {
         const prompt = promptFor(input);
         navigator.clipboard?.writeText(prompt).catch(() => {});
         window.open('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1', '_blank', 'noopener');
-        toast(t('ChatGPT açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Yapıştır\'a bas.'));
+        toast(t('ChatGPT açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp "Kopyaladığın resmi kaydet" düğmesine bas.'));
     });
     paste.addEventListener('click', () => {
         active = input;
@@ -190,7 +190,7 @@ function quickRow(input) {
             toast(data.message || t('Kapak resmi kaydedildi.'));
         } catch (error) {
             paste.disabled = open.disabled = false;
-            paste.textContent = t('Yapıştır');
+            paste.textContent = t('Kopyaladığın resmi kaydet');
             toast(error.message || t('Resim kaydedilemedi, tekrar dene.'), true);
         }
     });
