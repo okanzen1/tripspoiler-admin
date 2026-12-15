@@ -37,14 +37,16 @@ class Visit extends Model
         // Çinli ama en az bir ziyaretinde kaynağı var (ör. cn.bing.com) → gerçek kişi, gösterilir
         $chinaSourced = $china()->whereRaw($hasSource);
 
-        // İnsan izi olan ziyaretçiler: kaynağı var, telefon/tablet, sayfada 3 sn+ kaldı ya da son 2 dk içinde girdi ve süre
+        // İnsan izi olan ziyaretçiler: kaynağı var, telefon/tablet, sayfada 3 sn+ kalıp fareyi/klavyeyi kullandı ya da son 2 dk içinde girdi ve süre
         // henüz gelmedi, ya da partnere tıkladı. Site, sayfa 5 sn önde kalınca süreyi hemen yazar (track.js);
         // 2 dk geçip süresi hâlâ yoksa ("bilinmiyor") sayfayı kimse okumamış demektir → bot.
         // İzi olmayan = bilgisayardan "Doğrudan" girip 0-2 sn'de çıkan, hiçbir şeye tıklamayan (ör. sunuculardan gelen Chrome/Linux)
         $humanSign = \Illuminate\Support\Facades\DB::table('visits')->selectRaw($who)
             ->where(fn ($w) => $w->whereRaw($hasSource)->orWhereNull('device')->orWhere('device', '!=', 'desktop')
                 ->orWhere(fn ($n) => $n->whereNull('duration')->where('created_at', '>=', now()->subMinutes(2)))
-                ->orWhere('duration', '>=', 3));
+                // 3 sn+ kalmak tek başına yetmez (botlar da bekliyor): yeni kayıtlarda fare/dokunma/tuş hareketi de gerekir.
+                // interacted NULL = bu bilgi gelmeden önceki eski kayıt → eski kural (3 sn+)
+                ->orWhere(fn ($d) => $d->where('duration', '>=', 3)->where(fn ($i) => $i->whereNull('interacted')->orWhere('interacted', true))));
         $clickers = \Illuminate\Support\Facades\DB::table('affiliate_clicks')->selectRaw($who);
 
         return $query->where('visitor_id', 'not like', 'demo_%')
