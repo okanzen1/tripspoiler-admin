@@ -162,6 +162,7 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::patch('/blog-siralama', [BlogController::class, 'saveOrder'])->name('blogs.order.save');
     Route::patch('/blog-liste-siralama', [BlogController::class, 'reorder'])->name('blogs.reorder');
     Route::patch('/blog-tumunu-yayina-al', [BlogController::class, 'publishAll'])->name('blogs.publish-all');
+    Route::patch('/blog-resimlileri-yayina-al', [BlogController::class, 'publishWithCover'])->name('blogs.publish-with-cover');
     Route::patch('/blog/{blog}/durum', [BlogController::class, 'toggle'])->name('blogs.toggle');
     Route::post('/blog/{blog}/kapak', [BlogController::class, 'cover'])->name('blogs.cover'); // listeden hızlı kapak (ChatGPT yapıştır)
 

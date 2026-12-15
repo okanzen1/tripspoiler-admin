@@ -10,6 +10,15 @@
             <svg class="size-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7Z"/></svg>
             {{ __('Öne çıkan yazılar') }}
         </a>
+        @if ($draftWithCoverCount > 0)
+            <form method="POST" action="{{ route('blogs.publish-with-cover') }}" data-confirm="{{ __('Taslakta olup resmi olan :n yazı yayına alınsın mı? Resimsizler taslakta kalır.', ['n' => $draftWithCoverCount]) }}">
+                @csrf @method('PATCH')
+                <button type="submit" class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-sky-700 ring-1 ring-sky-200 transition hover:bg-sky-50">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg>
+                    {{ __('Resmi olanları yayına al') }} <span class="rounded-full bg-sky-50 px-1.5 text-xs tabular-nums">{{ $draftWithCoverCount }}</span>
+                </button>
+            </form>
+        @endif
         @if ($totalCount > $activeCount)
             <form method="POST" action="{{ route('blogs.publish-all') }}" data-confirm="{{ __('Taslaktaki :n yazının hepsi yayına alınsın mı? Kapaksız olanlar resim eklenince sitede görünür.', ['n' => $totalCount - $activeCount]) }}">
                 @csrf @method('PATCH')

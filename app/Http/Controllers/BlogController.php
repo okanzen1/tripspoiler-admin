@@ -70,6 +70,7 @@ class BlogController extends Controller
             'noCoverCount' => Blog::whereNull('cover_path')->count(),
             'activeCount' => Blog::active()->count(),
             'totalCount' => Blog::count(),
+            'draftWithCoverCount' => Blog::where('active', false)->whereNotNull('cover_path')->count(),
         ]);
     }
 
@@ -250,6 +251,15 @@ class BlogController extends Controller
     public function publishAll()
     {
         $drafts = Blog::where('active', false)->get();
+        $drafts->each(fn (Blog $blog) => $blog->update(['active' => true, 'published_at' => $blog->published_at ?? now()]));
+
+        return back()->with('success', __(':n yazı yayına alındı.', ['n' => $drafts->count()]));
+    }
+
+    /** Taslakta olup kapak resmi olan yazıları yayına alır; kapaksızlar taslakta kalır */
+    public function publishWithCover()
+    {
+        $drafts = Blog::where('active', false)->whereNotNull('cover_path')->get();
         $drafts->each(fn (Blog $blog) => $blog->update(['active' => true, 'published_at' => $blog->published_at ?? now()]));
 
         return back()->with('success', __(':n yazı yayına alındı.', ['n' => $drafts->count()]));
