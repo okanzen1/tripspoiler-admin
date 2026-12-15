@@ -46,12 +46,19 @@ class Visit extends Model
                 ->orWhere(fn ($n) => $n->whereNull('duration')->where('created_at', '>=', now()->subMinutes(2)))
                 // 3 sn+ kalmak tek başına yetmez (botlar da bekliyor): yeni kayıtlarda fare/dokunma/tuş hareketi de gerekir.
                 // interacted NULL = bu bilgi gelmeden önceki eski kayıt → eski kural (3 sn+)
-                ->orWhere(fn ($d) => $d->where('duration', '>=', 3)->where(fn ($i) => $i->whereNull('interacted')->orWhere('interacted', true))));
+                // Sütun henüz yoksa (canlıda migrate çalışmadan) eski kural geçerli, panel çökmesin
+                ->orWhere(fn ($d) => $d->where('duration', '>=', 3)->when(self::hasInteracted(), fn ($q) => $q->where(fn ($i) => $i->whereNull('interacted')->orWhere('interacted', true)))));
         $clickers = \Illuminate\Support\Facades\DB::table('affiliate_clicks')->selectRaw($who);
 
         return $query->where('visitor_id', 'not like', 'demo_%')
             ->where(fn ($w) => $w->whereNotIn($column, $china())->orWhereIn($column, $chinaSourced))
             ->where(fn ($w) => $w->whereIn($column, $humanSign)->orWhereIn($column, $clickers));
+    }
+
+    /** visits.interacted sütunu var mı (migrate çalıştı mı) */
+    private static function hasInteracted(): bool
+    {
+        return once(fn () => \Illuminate\Support\Facades\Schema::hasColumn('visits', 'interacted'));
     }
 
     public function prunable(): Builder
