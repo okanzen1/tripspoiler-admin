@@ -263,13 +263,16 @@ function jobFor(input) {
 function allButton(holder) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700 disabled:cursor-default disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none';
-    button.innerHTML = '<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span></span>';
+    // Başlıktaki diğer düğmelerle aynı görünüm (çerçeveli, sayı rozeti)
+    button.className = 'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-violet-700 ring-1 ring-violet-200 transition hover:bg-violet-50 disabled:cursor-default disabled:text-slate-400 disabled:ring-slate-200 disabled:hover:bg-transparent';
+    button.innerHTML = '<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span></span><b class="rounded-full bg-violet-50 px-1.5 text-xs font-semibold tabular-nums"></b>';
+    button.dataset.tip = t('Bu sayfada resmi olmayanların hepsi tek tek ChatGPT\'de üretilir, bitince kendiliğinden kaydedilir');
     const refresh = () => {
         const n = quickRows.filter((row) => row.missing()).length;
         button.disabled = !n;
-        button.querySelector('span').textContent = n ? t('Eksik :n resmi ChatGPT\'de sırayla üret', { n }) : t('Eksik resim yok');
-        button.dataset.tip = t('Bu sayfada resmi olmayanların hepsi tek tek ChatGPT\'de üretilir, bitince kendiliğinden kaydedilir');
+        button.querySelector('span').textContent = n ? t('Eksik resimleri ChatGPT\'de üret') : t('Eksik resim yok');
+        button.querySelector('b').textContent = n || '';
+        button.querySelector('b').hidden = !n;
     };
     button.addEventListener('click', () => {
         const missing = quickRows.filter((row) => row.missing());

@@ -31,6 +31,8 @@
             </form>
         @endif
         </div>
+        {{-- "Eksik resimleri üret": bu sayfadaki kapaksız yazılar sırayla ChatGPT'de (resources/js/ai-image.js) --}}
+        <div data-ai-all></div>
         <a href="{{ route('blogs.order') }}"
             class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-white">
             <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
@@ -122,7 +124,7 @@
                             <th class="px-6 py-3 font-medium">{{ __('Yayın tarihi') }}</th>
                             <th class="px-6 py-3 text-right font-medium">{{ __('Okunma (30 gün)') }}</th>
                             <th class="px-6 py-3 font-medium">{{ __('Yayında') }}</th>
-                            <th class="px-6 py-2"><span class="sr-only">{{ __('İşlemler') }}</span><div class="flex justify-end" data-ai-all></div></th>
+                            <th class="px-6 py-3"><span class="sr-only">{{ __('İşlemler') }}</span></th>
                         </tr>
                     </thead>
                     {{-- tutamaçtan sürükle-bırak: aynı şehirdeki yazılar arasında (resources/js/sortable-cards.js) --}}
