@@ -29,7 +29,8 @@ class SaveBlogPost extends PanelTool
             'cities' => $schema->array()->items($schema->string())->description('Cities (names or ids) the post is published in. Empty array = not tied to a city.'),
             'tags' => $schema->array()->items($schema->string()),
             'cover_image_url' => $schema->string(),
-            'related_activities' => $schema->array()->items($schema->string())->description('Activity ids, slugs or names'),
+            'related_activities' => $schema->array()->items($schema->string())->description('Activity ids, slugs or names (REPLACES the list)'),
+            'add_related_activities' => $schema->array()->items($schema->string())->description('Activity ids/slugs to ADD to the existing related list without removing any'),
             'meta_title' => $schema->string(),
             'meta_description' => $schema->string(),
             'active' => $schema->boolean(),
@@ -55,6 +56,7 @@ class SaveBlogPost extends PanelTool
             'tags.*' => ['string', 'max:50'],
             'cover_image_url' => ['nullable', 'url'],
             'related_activities' => ['nullable', 'array', 'max:12'],
+            'add_related_activities' => ['nullable', 'array', 'max:12'],
             'meta_title' => ['nullable', 'string', 'max:255'],
             'meta_description' => ['nullable', 'string', 'max:500'],
             'active' => ['sometimes', 'boolean'],
@@ -108,6 +110,13 @@ class SaveBlogPost extends PanelTool
         if (array_key_exists('related_activities', $data)) {
             $ids = collect($data['related_activities'] ?? [])->map(fn ($a) => Panel::activity($a)->id)->unique()->values();
             $blog->activities()->sync($ids->mapWithKeys(fn ($id, $i) => [$id => ['sort_order' => $i]])->all());
+        }
+
+        if (filled($data['add_related_activities'] ?? null)) {
+            $next = (int) $blog->activities()->max('activity_blog.sort_order');
+            $existing = $blog->activities()->pluck('activities.id')->all();
+            $add = collect($data['add_related_activities'])->map(fn ($a) => Panel::activity($a)->id)->unique()->reject(fn ($id) => in_array($id, $existing, true))->values();
+            $blog->activities()->attach($add->mapWithKeys(fn ($id) => [$id => ['sort_order' => ++$next]])->all());
         }
 
         $faqOrder = (int) $blog->faqs()->max('sort_order');
