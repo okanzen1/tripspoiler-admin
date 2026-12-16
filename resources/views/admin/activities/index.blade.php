@@ -25,6 +25,22 @@
     {{-- Resmi hiç olmayan aktivitelere ChatGPT'de 6'şar resim (1. kapak, kalanlar farklı açılar), sırayla tek tek (resources/js/ai-image.js) --}}
     <div class="mb-5 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
         <div data-ai-all="tile" data-ai-jobs="{{ $imageJobs->toJson() }}" data-ai-size="1600x900" data-ai-scope="{{ __('Resmi olmayan aktiviteler, her birine :n resim', ['n' => \App\Support\QuickCover::ACTIVITY_SLOTS]) }}"></div>
+        {{-- Yayına almayı kullanıcı yapar: resmi tamamlanan taslaklar (GetYourGuide'da 6 resim) tek tuşla; resim gelince sayfa yenilenmeden güncellenir --}}
+        <div data-live="activity-publish-buttons" class="contents">
+        @if ($readyDraftCount > 0)
+            <form class="contents" method="POST" action="{{ route('activities.publish-ready') }}" data-confirm="{{ __('Taslakta olup resimleri tamamlanan :n aktivite yayına alınsın mı? Resmi eksik olanlar taslakta kalır.', ['n' => $readyDraftCount]) }}">
+                @csrf @method('PATCH')
+                <button type="submit" class="group flex h-full min-h-[4.5rem] w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-sky-200">
+                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-sm font-semibold text-slate-900">{{ __('Resmi tamamlananları yayına al') }}</span>
+                        <span class="block text-xs text-slate-500">{{ __('Taslakta bekleyen, resimleri hazır olanlar') }}</span>
+                    </span>
+                    <span class="text-2xl font-bold tabular-nums text-sky-600">{{ $readyDraftCount }}</span>
+                </button>
+            </form>
+        @endif
+        </div>
     </div>
     <x-admin.card class="overflow-hidden">
         <x-admin.filter-bar :search="$search" placeholder="Aktivite adı ya da URL ara…"

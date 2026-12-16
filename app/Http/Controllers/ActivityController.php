@@ -74,6 +74,7 @@ class ActivityController extends Controller
             ->flatMap(fn (Activity $activity) => self::imageJobs($activity, range($activity->images_count + 1, $slots)))->values();
 
         return view('admin.activities.index', [
+            'readyDraftCount' => self::readyDrafts()->count(),
             'imageJobs' => $imageJobs,
             'activities' => $activities,
             'positions' => $positions,
@@ -93,6 +94,26 @@ class ActivityController extends Controller
             'filteredActive' => $filtered()->where('active', true)->count(),
             'filteredTotal' => $filtered()->count(),
         ]);
+    }
+
+    /**
+     * Taslakta olup resimleri hazır olanlar: GetYourGuide ürünlerinde 6 resmin hepsi, diğerlerinde en az 1 resim.
+     * "Resmi tamamlananları yayına al" kartı bunları yayına alır (yayına almayı kullanıcı yapar, kendiliğinden olmaz).
+     */
+    public static function readyDrafts()
+    {
+        $slots = \App\Support\QuickCover::ACTIVITY_SLOTS;
+
+        return Activity::where('active', false)->has('images')
+            ->where(fn ($q) => $q->whereDoesntHave('partner', fn ($p) => $p->where('name', 'like', '%GetYourGuide%'))
+                ->orWhereHas('images', null, '>=', $slots));
+    }
+
+    public function publishReady(Request $request)
+    {
+        $count = self::readyDrafts()->update(['active' => true]);
+
+        return back()->with('success', __(':n aktivite yayına alındı.', ['n' => $count]));
     }
 
     /**
