@@ -39,6 +39,9 @@ class Attraction extends Model
     /** Kaydedilince bağlanacak aktiviteler (panel formu ve MCP "activity_ids": [1,2] ya da "1,2") */
     private ?array $pendingActivityIds = null;
 
+    /** "+12,24": mevcut bağlantılar silinmeden eklenir (MCP'de başka partnerin ürünleri kaybolmasın) */
+    private bool $appendActivityIds = false;
+
     protected function casts(): array
     {
         return ['active' => 'boolean', 'sort_order' => 'integer', 'image_focus' => 'integer'];
@@ -53,15 +56,19 @@ class Attraction extends Model
     {
         static::saved(function (Attraction $attraction) {
             if ($attraction->pendingActivityIds !== null) {
-                $attraction->activities()->sync($attraction->pendingActivityIds);
+                $attraction->appendActivityIds
+                    ? $attraction->activities()->syncWithoutDetaching($attraction->pendingActivityIds)
+                    : $attraction->activities()->sync($attraction->pendingActivityIds);
                 $attraction->pendingActivityIds = null;
+                $attraction->appendActivityIds = false;
             }
         });
     }
 
     public function setActivityIdsAttribute(array|string|null $value): void
     {
-        $ids = is_array($value) ? $value : preg_split('/[\s,]+/', (string) $value, -1, PREG_SPLIT_NO_EMPTY);
+        $this->appendActivityIds = is_string($value) && str_starts_with(ltrim($value), '+');
+        $ids = is_array($value) ? $value : preg_split('/[\s,+]+/', (string) $value, -1, PREG_SPLIT_NO_EMPTY);
         $this->pendingActivityIds = array_values(array_unique(array_filter(array_map('intval', $ids))));
     }
 
