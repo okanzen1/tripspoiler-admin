@@ -28,12 +28,14 @@ class AttractionController extends Controller
         $status = in_array($request->get('status'), ['active', 'passive'], true) ? $request->get('status') : null;
         $cityId = $request->integer('city') ?: null;
         $image = in_array($request->get('image'), ['yes', 'no'], true) ? $request->get('image') : null;
+        $linked = in_array($request->get('linked'), ['yes', 'no'], true) ? $request->get('linked') : null;
 
         // diğer filtrelere uyan bütün yerler; şehir menüsü bunlardan sayılır, liste seçili şehri gösterir
         $matching = Attraction::with('city.country')->withCount('activities')
             ->when($search, fn ($q) => $q->where(fn ($q) => $q->where('name->en', 'like', "%{$search}%")->orWhere('slug', 'like', "%{$search}%")))
             ->when($status, fn ($q) => $q->where('active', $status === 'active'))
             ->when($image, fn ($q) => $image === 'no' ? $q->whereNull('image_path') : $q->whereNotNull('image_path'))
+            ->when($linked, fn ($q) => $linked === 'no' ? $q->doesntHave('activities') : $q->has('activities'))
             ->ordered()->get();
 
         // şehir menüsü: ada göre, her şehrin yer sayısı ve resmi eksik sayısıyla
@@ -41,9 +43,10 @@ class AttractionController extends Controller
             ->map(fn ($items) => ['city' => $items->first()->city, 'count' => $items->count(), 'missing' => $items->whereNull('image_path')->count()])
             ->sortBy(fn ($m) => $m['city']?->name ?? '~')->values();
 
-        // seçili şehir yoksa (ya da sonucu yoksa) menüdeki ilk şehir açılır
-        $selected = $menu->first(fn ($m) => $m['city']?->id === $cityId) ?? $menu->first();
-        $items = $selected ? $matching->where('city_id', $selected['city']?->id)->values() : collect();
+        // Şehir seçimi açılır listeden (aramalı); seçilmezse bütün şehirlerin yerleri şehir sırasıyla listelenir
+        $selected = $cityId ? $menu->first(fn ($m) => $m['city']?->id === $cityId) : null;
+        $items = $selected ? $matching->where('city_id', $selected['city']?->id)->values()
+            : $matching->sortBy(fn ($a) => ($a->city?->name ?? '~') . sprintf('%05d', $a->sort_order))->values();
 
         // "Eksik resimleri ChatGPT'de üret": seçili şehir değil, süzgece uyan bütün resimsiz yerler (resources/js/ai-image.js)
         $imageJobs = $matching->whereNull('image_path')->map(fn (Attraction $attraction) => [
@@ -58,10 +61,11 @@ class AttractionController extends Controller
             'menu' => $menu,
             'selectedCity' => $selected['city'] ?? null,
             'items' => $items,
-            'filtered' => filled($search) || $status || $image,
+            'filtered' => filled($search) || $status || $image || $linked || $cityId,
             'search' => $search,
             'status' => $status,
             'image' => $image,
+            'linked' => $linked,
             'totalCount' => Attraction::count(),
             'activeCount' => Attraction::where('active', true)->count(),
             'missingImages' => \App\Support\MissingImages::attractions(),

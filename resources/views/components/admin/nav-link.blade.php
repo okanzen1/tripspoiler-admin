@@ -1,11 +1,11 @@
-@props(['route', 'label', 'match' => null, 'badge' => 0, 'badgeTitle' => null, 'badgeTone' => 'alert', 'todo' => 0, 'seo' => 0])
+@props(['route', 'label', 'match' => null, 'badge' => 0, 'badgeTitle' => null, 'badgeTone' => 'alert', 'todo' => 0, 'seo' => 0, 'link' => 0, 'linkTitle' => null])
 
 @php
     $active = request()->routeIs(...($match ?? [$route]));
     $color = \App\Support\SectionColor::forRoute($route);
 @endphp
 
-<a href="{{ route($route) }}" title="{{ __($label) }}{{ $badge ? " ({$badge}" . ($badgeTitle ? " {$badgeTitle}" : '') . ')' : '' }}{{ $todo ? ' · ' . __(':count kaydın çevirisi eksik', ['count' => $todo]) : '' }}" @if ($active) aria-current="page" @endif
+<a href="{{ route($route) }}" title="{{ __($label) }}{{ $badge ? " ({$badge}" . ($badgeTitle ? " {$badgeTitle}" : '') . ')' : '' }}{{ $link ? " · {$link} {$linkTitle}" : '' }}{{ $todo ? ' · ' . __(':count kaydın çevirisi eksik', ['count' => $todo]) : '' }}" @if ($active) aria-current="page" @endif
     @class([
         'relative flex items-center gap-3 rounded-xl px-2 py-1.5 font-medium transition lg:collapsed:justify-center lg:collapsed:px-0',
         'bg-white text-brand-900 shadow-sm' => $active,
@@ -31,6 +31,13 @@
             'rounded-full bg-amber-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-white',
             'lg:collapsed:absolute lg:collapsed:-bottom-1 lg:collapsed:-right-1' => true,
         ])>{{ number_format($seo, 0, ',', '.') }}</span>
+    @endif
+    {{-- mavi: bağlantısı eksik kayıt (bloğu olmayan ürün, aktivitesi olmayan yer; App\Support\LinkTodo) --}}
+    @if ($link > 0)
+        <span title="{{ $link }} {{ $linkTitle }}" @class([
+            'inline-flex items-center gap-0.5 rounded-full bg-sky-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-white',
+            'lg:collapsed:absolute lg:collapsed:-bottom-1 lg:collapsed:-left-1' => true,
+        ])><svg class="size-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>{{ number_format($link, 0, ',', '.') }}</span>
     @endif
     @if ($badge > 0)
         <span data-nav-badge="{{ $route }}" @if ($badgeTitle) title="{{ $badge }} {{ $badgeTitle }}" @endif @class([

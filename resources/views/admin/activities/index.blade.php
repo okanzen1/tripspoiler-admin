@@ -20,6 +20,8 @@
 @section('content')
     <x-admin.todo-list :types="['activity']" />
     <x-admin.content-todo :types="['activity']" />
+    <x-admin.badge-note tone="sky" :count="\App\Support\LinkTodo::activitiesWithoutBlog()" :text="__('Menüdeki mavi sayı: :n ürünün kendi blogu yok. Her ürüne bir blog yazılmalı (ürünü blogun bağlı aktivitelerine ekle).', ['n' => \App\Support\LinkTodo::activitiesWithoutBlog()])"
+        :href="route('activities.index', ['blog' => 'no'])" :link="__('Bloğu olmayanları göster')" />
     {{-- Resmi hiç olmayan aktivitelere ChatGPT'de 6'şar resim (1. kapak, kalanlar farklı açılar), sırayla tek tek (resources/js/ai-image.js) --}}
     <div class="mb-5 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
         <div data-ai-all="tile" data-ai-jobs="{{ $imageJobs->toJson() }}" data-ai-size="1600x900" data-ai-scope="{{ __('Resmi olmayan aktiviteler, her birine :n resim', ['n' => \App\Support\QuickCover::ACTIVITY_SLOTS]) }}"></div>
@@ -32,6 +34,7 @@
                 ['name' => 'partner', 'label' => 'Partner', 'value' => $partnerId, 'options' => $filterPartners->all(), 'icon' => 'link'],
                 ['name' => 'type', 'label' => 'Tür', 'value' => $type?->value, 'options' => collect(\App\Enums\ActivityType::cases())->mapWithKeys(fn ($t) => [$t->value => $t->label()])->all(), 'icon' => 'ticket'],
                 ['name' => 'popular', 'label' => 'Öne çıkan', 'value' => $popular, 'options' => ['yes' => __('Öne çıkarılanlar'), 'no' => __('Öne çıkarılmayanlar')], 'icon' => 'star'],
+                ['name' => 'blog', 'label' => 'Blog', 'value' => $blog, 'options' => ['no' => __('Bloğu olmayanlar'), 'yes' => __('Bloğu olanlar')], 'icon' => 'pen'],
                 ['name' => 'image', 'label' => 'Resim', 'value' => $image, 'options' => ['no' => __('Resmi olmayanlar'), 'partial' => __('Resmi yarım kalanlar (6\'dan az)'), 'yes' => __('Resmi olanlar')], 'icon' => 'image'],
             ]" />
 
@@ -84,6 +87,9 @@
                                             <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                                                 <span class="rounded-md bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">{{ $activity->type->label() }}</span>
                                                 <x-admin.todo-pill type="activity" :id="$activity->id" />
+                                                @unless ($activity->blogs_count)
+                                                    <span class="rounded-md bg-sky-50 px-1.5 py-0.5 font-semibold text-sky-700 ring-1 ring-sky-200" title="{{ __('Bu ürüne ait blog yazısı yok') }}">{{ __('Blog yok') }}</span>
+                                                @endunless
                                                 @if ($activity->images_count > 0 && $activity->images_count < \App\Support\QuickCover::ACTIVITY_SLOTS && \App\Http\Controllers\ActivityController::aiGallery($activity))
                                                     <span class="rounded-md bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-700 ring-1 ring-amber-200" title="{{ __('ChatGPT yarıda kaldı (ör. günlük sınır). Mor düğme ya da üstteki kart kalanları üretir.') }}">{{ __('Resim :n/:t · eksik', ['n' => $activity->images_count, 't' => \App\Support\QuickCover::ACTIVITY_SLOTS]) }}</span>
                                                 @endif

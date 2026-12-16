@@ -29,6 +29,7 @@ class ActivityController extends Controller
         $type = ActivityType::tryFrom((string) $request->get('type'));
         $popular = in_array($request->get('popular'), ['yes', 'no'], true) ? $request->get('popular') : null;
         $image = in_array($request->get('image'), ['yes', 'no', 'partial'], true) ? $request->get('image') : null;
+        $blog = in_array($request->get('blog'), ['yes', 'no'], true) ? $request->get('blog') : null;
 
         // Durum dışındaki filtreler; sekmelerdeki sayılar (Tümü/Yayında/Pasif) da bunlara göre sayılır
         $filtered = fn () => Activity::query()
@@ -37,13 +38,14 @@ class ActivityController extends Controller
             ->when($partnerId, fn ($q) => $q->where('partner_id', $partnerId))
             ->when($type, fn ($q) => $q->where('type', $type))
             ->when($popular, fn ($q) => $q->where('is_popular', $popular === 'yes'))
+            ->when($blog, fn ($q) => $blog === 'no' ? $q->doesntHave('blogs') : $q->has('blogs'))
             ->when($image, fn ($q) => match ($image) {
                 'no' => $q->doesntHave('images'),
                 'partial' => $q->has('images', '<', \App\Support\QuickCover::ACTIVITY_SLOTS)->has('images')->whereHas('partner', fn ($p) => $p->where('name', 'like', '%GetYourGuide%')),
                 default => $q->has('images'),
             });
 
-        $activities = $filtered()->with(['city.country', 'partner', 'cover'])->withCount('images')
+        $activities = $filtered()->with(['city.country', 'partner', 'cover'])->withCount(['images', 'blogs'])
             ->when($status, fn ($q) => $q->where('active', $status === 'active'))
             ->orderBy('city_id')
             ->orderBy('sort_order')
@@ -83,6 +85,7 @@ class ActivityController extends Controller
             'type' => $type,
             'popular' => $popular,
             'image' => $image,
+            'blog' => $blog,
             'filterPartners' => Partner::whereHas('activities')->orderBy('name')->pluck('name', 'id'),
             'filterCities' => City::with('country')->whereHas('activities')->orderBy('name')->get(),
             'activeCount' => Activity::active()->count(),

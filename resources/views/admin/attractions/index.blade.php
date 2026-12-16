@@ -16,6 +16,8 @@
     <x-admin.content-todo :types="['attraction']" />
     <x-admin.badge-note :count="$missingImages" :text="__('Menüdeki kırmızı sayı: :n yerin resmi yok. Resimsiz yer sitede görünmez; resim eklenince kendiliğinden yayına girer.', ['n' => $missingImages])"
         :href="route('attractions.index', ['image' => 'no'])" :link="__('Resmi eksikleri göster')" />
+    <x-admin.badge-note tone="sky" :count="\App\Support\LinkTodo::attractionsWithoutActivity()" :text="__('Menüdeki mavi sayı: :n yere hiç aktivite bağlı değil. Sayfada bilet görünmez; o yerin ürününü ekleyip bağla.', ['n' => \App\Support\LinkTodo::attractionsWithoutActivity()])"
+        :href="route('attractions.index', ['linked' => 'no'])" :link="__('Aktivitesi olmayanları göster')" />
     {{-- Bütün şehirlerdeki resimsiz yerler sırayla ChatGPT'de üretilir; üretim sürerken "Durdur" olur (resources/js/ai-image.js) --}}
     <div class="mb-5 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
         <div data-ai-all="tile" data-ai-jobs="{{ $imageJobs->toJson() }}" data-ai-size="1600x900" data-ai-scope="{{ __('Bütün şehirlerdekiler, sırayla tek tek') }}"></div>
@@ -24,6 +26,8 @@
         <x-admin.filter-bar :search="$search" placeholder="Yer adı ya da URL ara…"
             :tabs="['name' => 'status', 'value' => $status, 'options' => ['' => ['Tümü', $totalCount], 'active' => ['Yayında', $activeCount], 'passive' => ['Kapalı', $totalCount - $activeCount]]]"
             :filters="[
+                ['name' => 'city', 'label' => 'Şehir', 'value' => $selectedCity?->id, 'options' => $menu->filter(fn ($m) => $m['city'])->mapWithKeys(fn ($m) => [$m['city']->id => trim(($m['city']->country?->flag ?? '') . ' ' . $m['city']->name) . ' (' . $m['count'] . ')' . ($m['missing'] ? ' · ' . __(':n resim eksik', ['n' => $m['missing']]) : '')])->all(), 'icon' => 'pin'],
+                ['name' => 'linked', 'label' => 'Aktivite', 'value' => $linked, 'options' => ['no' => __('Aktivitesi olmayanlar'), 'yes' => __('Aktivitesi olanlar')], 'icon' => 'ticket'],
                 ['name' => 'image', 'label' => 'Resim', 'value' => $image, 'options' => ['no' => __('Resmi eksik'), 'yes' => __('Resmi var')], 'icon' => 'image'],
             ]" />
 
@@ -33,37 +37,6 @@
                 <p class="mt-1 text-sm text-slate-500">{{ $filtered ? __('Filtreyi değiştir.') : __('İlk yeri ekle (ör. Topkapı Sarayı) ve biletlerini bağla.') }}</p>
             </div>
         @else
-            {{-- şehir menüsü: bir şehir seçilir, altında yalnız o şehrin yerleri (telefonda açılır liste) --}}
-            @php
-                $cityUrl = fn ($city) => request()->fullUrlWithQuery(['city' => $city?->id, 'page' => null]);
-                $cityLabel = fn ($m) => trim(($m['city']?->country?->flag ?? '') . ' ' . ($m['city']?->name ?? __('Şehirsiz')));
-            @endphp
-            <nav class="border-t border-slate-100 bg-slate-50/70 px-5 py-3" aria-label="{{ __('Şehir seç') }}">
-                <label class="block sm:hidden">
-                    <span class="sr-only">{{ __('Şehir seç') }}</span>
-                    <select onchange="location.href = this.value" class="h-11 w-full rounded-xl border-slate-200 bg-white text-sm font-semibold text-slate-900 shadow-sm focus:border-brand-500 focus:ring-brand-500">
-                        @foreach ($menu as $m)
-                            <option value="{{ $cityUrl($m['city']) }}" @selected($m['city']?->id === $selectedCity?->id)>{{ $cityLabel($m) }} ({{ $m['count'] }}){{ $m['missing'] ? ' · ' . __(':n resim eksik', ['n' => $m['missing']]) : '' }}</option>
-                        @endforeach
-                    </select>
-                </label>
-                <div class="hidden flex-wrap gap-1.5 sm:flex">
-                    @foreach ($menu as $m)
-                        @php $on = $m['city']?->id === $selectedCity?->id; @endphp
-                        <a href="{{ $cityUrl($m['city']) }}" @if ($on) aria-current="page" @endif @class([
-                            'inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold transition',
-                            'bg-brand-900 text-white shadow-sm' => $on,
-                            'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-brand-900 hover:ring-slate-300' => !$on,
-                        ])>
-                            {{ $cityLabel($m) }}
-                            <span @class(['rounded-full px-1.5 text-[11px] tabular-nums', 'bg-white/20 text-white' => $on, 'bg-slate-100 text-slate-500' => !$on])>{{ $m['count'] }}</span>
-                            @if ($m['missing'])
-                                <span title="{{ __(':n resim eksik', ['n' => $m['missing']]) }}" class="rounded-full bg-rose-500 px-1.5 text-[11px] tabular-nums text-white">{{ $m['missing'] }}</span>
-                            @endif
-                        </a>
-                    @endforeach
-                </div>
-            </nav>
             <ul class="divide-y divide-slate-100 border-t border-slate-100">
                 @foreach ($items as $attraction)
                     <li class="relative flex items-center gap-4 px-6 py-4 transition hover:bg-slate-50/60">
@@ -74,7 +47,12 @@
                             {{-- satırın her yeri tıklanır (bağlantı satırı kaplar); sağdaki rozet ve "Sitede aç" üstte kalır --}}
                             <a href="{{ route('attractions.edit', $attraction) }}" class="block truncate font-semibold text-slate-900 after:absolute after:inset-0 hover:text-brand-900">{{ $attraction->getTranslation('name', 'en', false) }}</a>
                             <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
-                                {{ __(':n aktivite bağlı', ['n' => $attraction->activities_count]) }}
+                                @if ($attraction->activities_count)
+                                    {{ __(':n aktivite bağlı', ['n' => $attraction->activities_count]) }}
+                                @else
+                                    <span class="rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200" title="{{ __('Bu yerin sayfasında bilet/ürün görünmez') }}">{{ __('Aktivite yok') }}</span>
+                                @endif
+                                @unless ($selectedCity)<span class="text-slate-400">· {{ $attraction->city?->name }}</span>@endunless
                                 @unless ($attraction->image_path)<span data-image-gone class="rounded-md bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200" title="{{ __('Resim eklenince sitede kendiliğinden görünür') }}">{{ __('Resim eksik · sitede görünmüyor') }}</span>@endunless
                             </p>
                         </div>
