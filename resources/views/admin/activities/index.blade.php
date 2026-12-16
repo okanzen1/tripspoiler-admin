@@ -9,6 +9,9 @@
             class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-50">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" /></svg>
             {{ __('Partner bağlantıları') }}
+            @if ($missingLinkImages = \App\Support\MissingImages::partnerLinks())
+                <span class="rounded-full bg-rose-500 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white" title="{{ __(':n kartın resmi yok', ['n' => $missingLinkImages]) }}">{{ $missingLinkImages }}</span>
+            @endif
         </a>
         <a href="{{ route('activities.create') }}"
             class="inline-flex items-center gap-2 rounded-xl bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800">

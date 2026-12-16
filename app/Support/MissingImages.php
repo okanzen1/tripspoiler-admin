@@ -29,6 +29,12 @@ class MissingImages
         return \App\Models\Activity::doesntHave('images')->count();
     }
 
+    /** Resmi olmayan "Aradığını bulamadın mı?" kartları (Aktiviteler › Partner bağlantıları) */
+    public static function partnerLinks(): int
+    {
+        return \Illuminate\Support\Facades\Schema::hasTable('partner_links') ? \App\Models\PartnerLink::whereNull('image_path')->count() : 0;
+    }
+
     /** Resmi olmayan yer sayfaları (Yerler) */
     public static function attractions(): int
     {
