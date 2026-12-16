@@ -46,6 +46,13 @@ class SaveBlogPost extends PanelTool
     {
         $blog = filled($request->get('blog')) ? Panel::blog($request->get('blog')) : new Blog(['active' => false]);
         $creating = !$blog->exists;
+        // Bazı istemciler yeni alanları (faqs, add_related_activities) JSON metni olarak gönderir: diziye çevir
+        foreach (['faqs', 'add_related_activities', 'related_activities', 'cities', 'tags'] as $key) {
+            $value = $request->get($key);
+            if (is_string($value) && str_starts_with(ltrim($value), '[')) {
+                $request->merge([$key => json_decode($value, true) ?? $value]);
+            }
+        }
         $data = $request->validate([
             'title' => [$creating ? 'required' : 'sometimes', 'string', 'max:255'],
             'excerpt' => ['nullable', 'string', 'max:500'],
