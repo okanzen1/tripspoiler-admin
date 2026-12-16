@@ -23,6 +23,12 @@ class MissingImages
         return \Illuminate\Support\Facades\Schema::hasTable('shop_products') ? \App\Models\ShopProduct::doesntHave('images')->count() : 0;
     }
 
+    /** Resmi olmayan aktiviteler (sitede görünmezler) */
+    public static function activities(): int
+    {
+        return \App\Models\Activity::doesntHave('images')->count();
+    }
+
     /** Resmi olmayan yer sayfaları (Yerler) */
     public static function attractions(): int
     {
