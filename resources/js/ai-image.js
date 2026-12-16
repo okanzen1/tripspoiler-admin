@@ -13,7 +13,8 @@ const RULES = [
     'NO text of any kind in the image: no words, letters, numbers, titles, captions, signs, logos or watermarks.',
     'If any vehicle appears (car, bus, boat, train, tram, plane): no license plates, no advertising, no brand names or logos on it. No brand names or logos anywhere in the image.',
     'No advertising of any kind: no billboards, posters, ad screens, shop or brand signs, branded clothing, bags or products.',
-    'If people appear, their faces may be visible, but they must be entirely fictional people: never a real, famous or identifiable person. Give each person a different, natural face; do not repeat the same face or person across the picture.',
+    'Never show a tour guide, a guide talking to a group, or a group posing for the camera.',
+    'If any person appears, they must be entirely fictional: never a real, famous or identifiable person. Give each person a different, natural face; do not repeat the same face or person.',
     'If you combine several scenes into one image, blend them smoothly and aesthetically with soft, natural fades between them. Never use dashed lines, borders, frames, dividing lines, split panels or a grid collage.',
     'Photorealistic, like a professional travel photograph: natural colors, sharp details, no illustration or cartoon style.',
     'Do not ask me any questions; create the image directly.',
@@ -51,7 +52,7 @@ const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 // Aktivite galerisi: 1. resim kapak (blog kapağıyla aynı tarif), 2.–6. resimler aynı konunun farklı yüzleri
 const GALLERY = {
     2: 'a different stop, place or highlight of this experience than the cover shows (another building, room, viewpoint or moment from the title or highlights)',
-    3: 'a few travelers enjoying this experience, with natural expressions; faces may be visible, each person with a different face, all fictional people',
+    3: 'two or three travelers quietly enjoying this experience on their own (no guide, no tour group), with natural expressions; faces may be visible, each person different and fictional; the place itself still fills most of the picture',
     4: 'a close-up detail typical of this experience: architecture, interior decoration, craftsmanship, food or texture',
     5: 'the main subject at a different time of day or season than a usual daytime photo: golden hour, blue hour, evening lights or snow',
     6: 'the wider setting of this experience: the streets, waterfront, square or scenery around it, seen from an unusual angle',
@@ -107,6 +108,7 @@ function promptFor(input) {
             `Activity: "${title}"` + (context ? ` (${context})` : ''),
             `This is gallery photo ${variant}. The cover photo already shows the classic main view, so this photo must show: ${focus}.`,
             styleFor(input, variant),
+            variant === 3 ? '' : 'People: none. Show the place, object or scene itself, empty or nearly empty; at most tiny, distant, unrecognizable figures in the background.',
             '',
             'Rules:',
             `- Size: ${width} × ${height} px, ${ratio} ${shape}. Keep the main subject in the center so it still looks good when the edges are cropped.`,
@@ -117,6 +119,7 @@ function promptFor(input) {
         `Create a ${shape} cover image for a travel website, exactly ${width} × ${height} pixels (aspect ratio ${ratio}).`,
         `Title / topic of the image: "${title}"` + (context ? ` (${context})` : ''),
         ...(input.dataset.aiVariant ? [styleFor(input, 1)] : []), // aktivite kapağı: aynı şehirdeki ürünlerin kapakları da birbirine benzemesin
+        'People: none. This is a cover image: show the place, food, object or scene itself with no people in it (at most tiny, distant, unrecognizable figures far in the background). No tour guides, no groups, no posing travelers.',
         '',
         'Rules:',
         `- Size: ${width} × ${height} px, ${ratio} ${shape}. Keep the main subject in the center so it still looks good when the edges are cropped.`,
