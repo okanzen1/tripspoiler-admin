@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Models\Attraction;
 use App\Models\Blog;
 use App\Models\CityGuideSection;
+use App\Models\PartnerLink;
 use App\Services\ImageUploader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\URL;
@@ -17,12 +18,12 @@ use Illuminate\Support\Facades\URL;
  */
 class QuickCover
 {
-    public const TYPES = ['blog', 'section', 'attraction', 'activity'];
+    public const TYPES = ['blog', 'section', 'attraction', 'activity', 'partner_link'];
 
     /** Aktivite galerisi: ChatGPT'de üretilen resim sayısı (1. resim kapak, kalanlar farklı açılar) */
     public const ACTIVITY_SLOTS = 6;
 
-    public static function find(string $type, int $id): Blog|CityGuideSection|Attraction|Activity
+    public static function find(string $type, int $id): Blog|CityGuideSection|Attraction|Activity|PartnerLink
     {
         abort_unless(in_array($type, self::TYPES, true), 404);
 
@@ -31,6 +32,7 @@ class QuickCover
             'section' => CityGuideSection::findOrFail($id),
             'attraction' => Attraction::findOrFail($id),
             'activity' => Activity::findOrFail($id),
+            'partner_link' => PartnerLink::findOrFail($id),
         };
     }
 
@@ -42,7 +44,7 @@ class QuickCover
     /**
      * @param  int|null  $slot  aktivite: 1 = kapak (galerinin başına girer), diğerleri galerinin sonuna eklenir
      */
-    public static function save(Blog|CityGuideSection|Attraction|Activity $model, UploadedFile $file, ?int $slot = null): void
+    public static function save(Blog|CityGuideSection|Attraction|Activity|PartnerLink $model, UploadedFile $file, ?int $slot = null): void
     {
         ini_set('memory_limit', '512M');
         $uploader = app(ImageUploader::class);
@@ -58,7 +60,10 @@ class QuickCover
 
             return;
         }
-        if ($model instanceof Blog) {
+        if ($model instanceof PartnerLink) {
+            // "Aradığını bulamadın mı?" kartının arka planı
+            $model->image_path = $uploader->cover($file, replace: $model->image_path);
+        } elseif ($model instanceof Blog) {
             $model->cover_path = $uploader->cover($file, replace: $model->cover_path);
         } elseif ($model instanceof Attraction) {
             $model->image_path = $uploader->cover($file, replace: $model->image_path);
@@ -69,10 +74,14 @@ class QuickCover
     }
 
     /** Aktivitede en son eklenen resim (panel yeni resmin geldiğini adres değişince anlar) */
-    public static function url(Blog|CityGuideSection|Attraction|Activity $model): ?string
+    public static function url(Blog|CityGuideSection|Attraction|Activity|PartnerLink $model): ?string
     {
         if ($model instanceof Activity) {
             return $model->images()->reorder()->latest('id')->first()?->url('sm');
+        }
+
+        if ($model instanceof PartnerLink) {
+            return $model->imageUrl('sm');
         }
 
         return ImageUploader::url($model instanceof Blog ? $model->cover_path : $model->image_path, 'sm');

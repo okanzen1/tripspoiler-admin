@@ -18,9 +18,42 @@ class PartnerLinkController extends Controller
 
     public function index()
     {
+        $links = PartnerLink::with(['city.country', 'partner'])->orderBy('sort_order')->orderBy('id')->get();
+        $links->each(fn (PartnerLink $link) => $link->setAttribute('ai_title', self::aiTitle($link, $links)));
+
         return view('admin.partner-links.index', [
-            'links' => PartnerLink::with(['city.country', 'partner'])->orderBy('sort_order')->orderBy('id')->get(),
+            'links' => $links,
+            // "Resimsizleri ChatGPT'de üret" kartı: resmi olmayan kartlar sırayla tek tek
+            'imageJobs' => $links->whereNull('image_path')->map(fn (PartnerLink $link) => [
+                'key' => route('chatgpt-image.status', ['partner_link', $link->id]),
+                'title' => $link->ai_title,
+                'context' => self::AI_CONTEXT,
+                'auto' => \App\Support\QuickCover::autoUrl('partner_link', $link->id),
+            ])->values(),
         ]);
+    }
+
+    /** ChatGPT tarifi: kartın yazıları resmin üstünde durur */
+    public const AI_CONTEXT = 'Vertical background photo of a "Didn\'t find what you\'re looking for? More activities in this city" card on a travel website. '
+        . 'Layout of the card on top of the photo: a white box with the partner logo in the top-left corner and a small round arrow icon in the top-right corner, so keep both top corners simple and uncluttered; '
+        . 'the main subject (the city\'s signature sight) sits in the upper and middle part of the frame; '
+        . 'the lower 40% must be calm and fairly dark (water, shadowed street, plain sky or square) because white text and a white button sit on it; '
+        . 'on phones the card is narrower and the sides get cropped, so nothing important near the left or right edges; '
+        . 'warm, vibrant golden-hour light preferred; no close-up faces';
+
+    /**
+     * Resmin konusu. Aynı şehrin ikinci kartı (ör. Megapass'in yanında GetYourGuide) aynı manzarayı almasın.
+     */
+    public static function aiTitle(PartnerLink $link, $links): string
+    {
+        $city = $link->city?->name ?? 'a famous European city';
+        $index = $links->where('city_id', $link->city_id)->values()->search(fn ($other) => $other->id === $link->id);
+
+        return match ((int) $index) {
+            0 => "{$city}: its most famous landmarks and skyline",
+            1 => "{$city}: a different famous view, a lively historic street, square or waterfront typical of the city",
+            default => "{$city}: a typical local scene from another part of the city",
+        };
     }
 
     public function create()

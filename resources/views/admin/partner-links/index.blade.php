@@ -14,6 +14,12 @@
 @endsection
 
 @section('content')
+    {{-- Resmi olmayan kartlar sırayla ChatGPT'de üretilir; üretim sürerken "Durdur" olur (resources/js/ai-image.js) --}}
+    @if ($imageJobs->isNotEmpty())
+        <div class="mb-5 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
+            <div data-ai-all="tile" data-ai-jobs="{{ $imageJobs->toJson() }}" data-ai-size="1200x1500" data-ai-scope="{{ __(':n kartın resmi yok, sırayla tek tek', ['n' => $imageJobs->count()]) }}"></div>
+        </div>
+    @endif
     <x-admin.card class="overflow-hidden">
         @if ($links->isEmpty())
             <div class="px-6 py-16 text-center">
@@ -42,9 +48,10 @@
                         </div>
 
                         @if ($thumb = $link->imageUrl('sm'))
-                            <img data-zoom src="{{ $thumb }}" alt="" loading="lazy" class="h-12 w-16 shrink-0 rounded-xl object-cover ring-1 ring-slate-200">
+                            <img data-zoom data-image-thumb src="{{ $thumb }}" alt="" loading="lazy" class="h-12 w-16 shrink-0 rounded-xl object-cover ring-1 ring-slate-200">
                         @else
-                            <x-admin.partner-logo :partner="$link->partner" class="size-12" />
+                            {{-- resim ChatGPT'den gelince bunun yerine resim çıkar (sayfa yenilenmez) --}}
+                            <span data-image-thumb data-thumb-class="h-12 w-16 shrink-0 rounded-xl object-cover ring-1 ring-slate-200" class="shrink-0"><x-admin.partner-logo :partner="$link->partner" class="size-12" /></span>
                         @endif
 
                         <div class="min-w-0 flex-1">
@@ -56,6 +63,9 @@
                                 <span @class(['rounded-md px-1.5 py-0.5 text-xs font-semibold', 'bg-emerald-50 text-emerald-700' => $link->type, 'bg-slate-100 text-slate-600' => !$link->type])>
                                     {{ $link->type ? __(\App\Models\PartnerLink::TYPES[$link->type] ?? $link->type) : __('Bütün sekmeler') }}
                                 </span>
+                                @unless ($link->image_path)
+                                    <span data-image-gone class="rounded-md bg-rose-50 px-1.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">{{ __('Resim yok') }}</span>
+                                @endunless
                                 @if ($link->count_label)
                                     <span class="rounded-md bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-700">{{ $link->count_label }} {{ __('aktivite') }}</span>
                                 @endif
@@ -65,6 +75,14 @@
                             @else
                                 <p class="mt-0.5 text-sm font-medium text-red-600">{{ __('Bağlantı yok: partnerin sitesi kayıtlı değil, sitede görünmez.') }}</p>
                             @endif
+                        </div>
+
+                        {{-- ChatGPT ile üret + Yapıştır: düzenleme sayfasına girmeden kaydedilir (resources/js/ai-image.js) --}}
+                        <div class="hidden shrink-0 items-center gap-1.5 sm:flex" data-ai-row-slot>
+                            <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" data-ai-quick @if ($link->image_path) data-ai-has-image @endif data-ai-size="1200x1500"
+                                data-ai-title="{{ $link->ai_title }}" data-ai-context="{{ \App\Http\Controllers\PartnerLinkController::AI_CONTEXT }}"
+                                data-upload-url="{{ route('quick-cover.store', ['partner_link', $link->id]) }}"
+                                data-auto-url="{{ \App\Support\QuickCover::autoUrl('partner_link', $link->id) }}" data-status-url="{{ route('chatgpt-image.status', ['partner_link', $link->id]) }}">
                         </div>
 
                         <div class="flex shrink-0 items-center gap-1.5">
