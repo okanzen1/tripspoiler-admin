@@ -13,6 +13,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 #[Description(<<<'TXT'
 Create a blog post, or update one when "blog" is given (only sent fields change). English only; content_html uses <h2>/<h3>, <p>, <ul><li>, <strong>, <a href>.
 cover_image_url is downloaded as the cover. related_activities are shown under the post ("related tours", where clicks come from).
+faqs are added to the post (shown as its FAQ section). published_at sets the post date (YYYY-MM-DD), also for drafts.
 New posts are drafts (active=false) unless the user asks to publish. Always tell the user the edit_url.
 TXT)]
 class SaveBlogPost extends PanelTool
@@ -32,6 +33,11 @@ class SaveBlogPost extends PanelTool
             'meta_title' => $schema->string(),
             'meta_description' => $schema->string(),
             'active' => $schema->boolean(),
+            'published_at' => $schema->string()->description('Post date, e.g. "2026-12-10" (kept for drafts; shown when published)'),
+            'faqs' => $schema->array()->items($schema->object([
+                'question' => $schema->string()->required(),
+                'answer' => $schema->string()->required(),
+            ]))->description('Questions and answers to add to the post (English, plain text)'),
         ];
     }
 
@@ -52,6 +58,10 @@ class SaveBlogPost extends PanelTool
             'meta_title' => ['nullable', 'string', 'max:255'],
             'meta_description' => ['nullable', 'string', 'max:500'],
             'active' => ['sometimes', 'boolean'],
+            'published_at' => ['nullable', 'date'],
+            'faqs' => ['nullable', 'array', 'max:30'],
+            'faqs.*.question' => ['required', 'string', 'max:500'],
+            'faqs.*.answer' => ['required', 'string', 'max:5000'],
         ]);
 
         if (isset($data['title'])) {
@@ -76,6 +86,9 @@ class SaveBlogPost extends PanelTool
             $blog->active = $data['active'];
             $blog->published_at ??= $data['active'] ? now() : null;
         }
+        if (filled($data['published_at'] ?? null)) {
+            $blog->published_at = \Illuminate\Support\Carbon::parse($data['published_at'])->setTime(9, 0);
+        }
         if ($creating) {
             $blog->slug = Panel::slug(Blog::class, $data['title']);
         }
@@ -97,8 +110,14 @@ class SaveBlogPost extends PanelTool
             $blog->activities()->sync($ids->mapWithKeys(fn ($id, $i) => [$id => ['sort_order' => $i]])->all());
         }
 
+        $faqOrder = (int) $blog->faqs()->max('sort_order');
+        foreach ($data['faqs'] ?? [] as $faq) {
+            $blog->faqs()->create(['question' => ['en' => trim($faq['question'])], 'answer' => ['en' => trim($faq['answer'])], 'sort_order' => ++$faqOrder, 'active' => true]);
+        }
+
         return [
             'result' => $creating ? 'created' : 'updated', 'id' => $blog->id, 'slug' => $blog->slug, 'active' => $blog->active,
+            'faqs_added' => count($data['faqs'] ?? []), 'published_at' => $blog->published_at?->toDateString(),
             'cover' => (bool) $blog->cover_path, 'cover_failed' => $coverFailed, 'edit_url' => route('blogs.edit', $blog),
         ];
     }
