@@ -16,7 +16,11 @@ function build() {
 }
 
 document.addEventListener('click', (event) => {
-    const thumb = event.target.closest?.('img[data-zoom]');
+    // Galeri kartları (aktivite görselleri vb., [data-image-grid]): resim sürüklenebilsin diye tıklanamaz,
+    // bu yüzden kartın kendisine tıklanınca büyür (Sil / Kapak yap düğmeleri hariç)
+    const card = event.target.closest?.('[data-image-grid] > *');
+    const thumb = event.target.closest?.('img[data-zoom]')
+        ?? (card && !event.target.closest('button, label, input, a') ? card.querySelector('img') : null);
     if (!thumb) return;
     event.preventDefault();
     event.stopPropagation();

@@ -229,7 +229,7 @@
                 @if ($editing)
                     @foreach ($activity->images as $image)
                         <div draggable="true" data-image-card="id:{{ $image->id }}"
-                            class="group relative cursor-grab overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 transition active:cursor-grabbing has-[[data-remove]:checked]:opacity-40">
+                            class="group relative cursor-zoom-in overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 transition active:cursor-grabbing has-[[data-remove]:checked]:opacity-40">
                             <img src="{{ $image->url('sm') }}" alt="" loading="lazy" draggable="false" class="pointer-events-none aspect-[4/3] w-full object-cover" />
                             <span data-cover-badge hidden class="absolute left-2 top-2 rounded-full bg-brand-900 px-2.5 py-1 text-[11px] font-bold text-white shadow">{{ __('Kapak') }}</span>
                             <span data-image-number class="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-white/90 text-[11px] font-bold text-slate-700 shadow"></span>
@@ -244,7 +244,7 @@
                 @endif
             </div>
             <template data-new-image-template>
-                <div draggable="true" class="group relative cursor-grab overflow-hidden rounded-2xl bg-white ring-1 ring-brand-200 transition active:cursor-grabbing">
+                <div draggable="true" class="group relative cursor-zoom-in overflow-hidden rounded-2xl bg-white ring-1 ring-brand-200 transition active:cursor-grabbing">
                     <img alt="" draggable="false" class="pointer-events-none aspect-[4/3] w-full object-cover" />
                     <span data-cover-badge hidden class="absolute left-2 top-2 rounded-full bg-brand-900 px-2.5 py-1 text-[11px] font-bold text-white shadow">{{ __('Kapak') }}</span>
                     <span data-image-number class="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-white/90 text-[11px] font-bold text-slate-700 shadow"></span>
