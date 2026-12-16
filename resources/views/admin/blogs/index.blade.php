@@ -78,47 +78,6 @@
                 ['name' => 'kind', 'label' => 'Tür', 'value' => $kind, 'options' => collect(\App\Models\Blog::KINDS)->map(fn ($label, $key) => __($label) . ' (' . ($kindCounts[$key] ?? 0) . ')')->all(), 'icon' => 'pen'],
             ]" />
 
-        {{-- hızlı seçim: şehirler düzenli bir ızgarada (sayılarıyla); seçince liste o şehre göre süzülür.
- --}}
-        @php
-            $cityOn = fn ($value) => (string) ($cityId ?? '') === $value;
-            $chip = fn (bool $on) => 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition ' . ($on ? 'bg-brand-900 text-white shadow-sm' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900');
-            $count = fn (bool $on) => 'rounded-md px-1.5 text-xs tabular-nums ' . ($on ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500');
-        @endphp
-        <div class="mx-5 mb-5 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-100">
-            <div class="mb-3 flex flex-wrap items-center gap-2">
-                <a href="{{ request()->fullUrlWithQuery(['city' => null, 'page' => null]) }}" @class([$chip($cityOn(''))])>
-                    {{ __('Tüm şehirler') }} <span @class([$count($cityOn(''))])>{{ $totalCount }}</span>
-                </a>
-                @if ($generalCount)
-                    <a href="{{ request()->fullUrlWithQuery(['city' => 'none', 'page' => null]) }}" @class([$chip($cityOn('none'))])>
-                        {{ __('Genel') }} <span @class([$count($cityOn('none'))])>{{ $generalCount }}</span>
-                    </a>
-                @endif
-                @if ($noCoverCount)
-                    @php($on = $cover === 'no')
-                    <a href="{{ request()->fullUrlWithQuery(['cover' => $on ? null : 'no', 'page' => null]) }}"
-                        @class(['ml-auto inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition', 'bg-rose-600 text-white shadow-sm' => $on, 'bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100' => !$on])>
-                        {{ __('Kapağı yok') }} <span @class(['rounded-md px-1.5 text-xs tabular-nums', 'bg-white/20 text-white' => $on, 'bg-white text-rose-600' => !$on])>{{ $noCoverCount }}</span>
-                    </a>
-                @endif
-            </div>
-
-            @if ($filterCities->isNotEmpty())
-                <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-1.5">
-                    @foreach ($filterCities as $c)
-                        @php($on = $cityOn((string) $c->id))
-                        <a href="{{ request()->fullUrlWithQuery(['city' => $c->id, 'page' => null]) }}" title="{{ $c->name }}"
-                            @class(['flex h-8 min-w-0 items-center justify-between gap-2 rounded-lg px-2.5 text-sm font-medium transition',
-                                'bg-brand-900 text-white shadow-sm' => $on, 'bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300 hover:text-slate-900' => !$on])>
-                            <span class="truncate">{{ $c->country->flag }} {{ $c->name }}</span>
-                            <span @class(['shrink-0 text-xs tabular-nums', 'text-white/70' => $on, 'text-slate-400' => !$on])>{{ $c->blogs_count }}</span>
-                        </a>
-                    @endforeach
-                </div>
-            @endif
-        </div>
-
         @if ($blogs->isEmpty())
             <div class="border-t border-slate-100 px-6 py-16 text-center">
                 <p class="text-sm font-semibold text-slate-900">{{ __('Yazı bulunamadı') }}</p>

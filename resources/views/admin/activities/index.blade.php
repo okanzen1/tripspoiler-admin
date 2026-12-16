@@ -32,6 +32,7 @@
                 ['name' => 'partner', 'label' => 'Partner', 'value' => $partnerId, 'options' => $filterPartners->all(), 'icon' => 'link'],
                 ['name' => 'type', 'label' => 'Tür', 'value' => $type?->value, 'options' => collect(\App\Enums\ActivityType::cases())->mapWithKeys(fn ($t) => [$t->value => $t->label()])->all(), 'icon' => 'ticket'],
                 ['name' => 'popular', 'label' => 'Öne çıkan', 'value' => $popular, 'options' => ['yes' => __('Öne çıkarılanlar'), 'no' => __('Öne çıkarılmayanlar')], 'icon' => 'star'],
+                ['name' => 'image', 'label' => 'Resim', 'value' => $image, 'options' => ['no' => __('Resmi olmayanlar'), 'yes' => __('Resmi olanlar')], 'icon' => 'image'],
             ]" />
 
         @if ($activities->isEmpty())

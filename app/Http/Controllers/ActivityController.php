@@ -28,6 +28,7 @@ class ActivityController extends Controller
         $partnerId = $request->integer('partner') ?: null;
         $type = ActivityType::tryFrom((string) $request->get('type'));
         $popular = in_array($request->get('popular'), ['yes', 'no'], true) ? $request->get('popular') : null;
+        $image = in_array($request->get('image'), ['yes', 'no'], true) ? $request->get('image') : null;
 
         // Durum dışındaki filtreler; sekmelerdeki sayılar (Tümü/Yayında/Pasif) da bunlara göre sayılır
         $filtered = fn () => Activity::query()
@@ -35,7 +36,8 @@ class ActivityController extends Controller
             ->when($cityId, fn ($q) => $q->where('city_id', $cityId))
             ->when($partnerId, fn ($q) => $q->where('partner_id', $partnerId))
             ->when($type, fn ($q) => $q->where('type', $type))
-            ->when($popular, fn ($q) => $q->where('is_popular', $popular === 'yes'));
+            ->when($popular, fn ($q) => $q->where('is_popular', $popular === 'yes'))
+            ->when($image, fn ($q) => $image === 'no' ? $q->doesntHave('images') : $q->has('images'));
 
         $activities = $filtered()->with(['city.country', 'partner', 'cover'])->withCount('images')
             ->when($status, fn ($q) => $q->where('active', $status === 'active'))
@@ -73,6 +75,7 @@ class ActivityController extends Controller
             'partnerId' => $partnerId,
             'type' => $type,
             'popular' => $popular,
+            'image' => $image,
             'filterPartners' => Partner::whereHas('activities')->orderBy('name')->pluck('name', 'id'),
             'filterCities' => City::with('country')->whereHas('activities')->orderBy('name')->get(),
             'activeCount' => Activity::active()->count(),
