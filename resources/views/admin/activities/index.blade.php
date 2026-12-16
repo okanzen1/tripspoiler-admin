@@ -32,7 +32,7 @@
                 ['name' => 'partner', 'label' => 'Partner', 'value' => $partnerId, 'options' => $filterPartners->all(), 'icon' => 'link'],
                 ['name' => 'type', 'label' => 'Tür', 'value' => $type?->value, 'options' => collect(\App\Enums\ActivityType::cases())->mapWithKeys(fn ($t) => [$t->value => $t->label()])->all(), 'icon' => 'ticket'],
                 ['name' => 'popular', 'label' => 'Öne çıkan', 'value' => $popular, 'options' => ['yes' => __('Öne çıkarılanlar'), 'no' => __('Öne çıkarılmayanlar')], 'icon' => 'star'],
-                ['name' => 'image', 'label' => 'Resim', 'value' => $image, 'options' => ['no' => __('Resmi olmayanlar'), 'yes' => __('Resmi olanlar')], 'icon' => 'image'],
+                ['name' => 'image', 'label' => 'Resim', 'value' => $image, 'options' => ['no' => __('Resmi olmayanlar'), 'partial' => __('Resmi yarım kalanlar (6\'dan az)'), 'yes' => __('Resmi olanlar')], 'icon' => 'image'],
             ]" />
 
         @if ($activities->isEmpty())
@@ -84,6 +84,9 @@
                                             <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                                                 <span class="rounded-md bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">{{ $activity->type->label() }}</span>
                                                 <x-admin.todo-pill type="activity" :id="$activity->id" />
+                                                @if ($activity->images_count > 0 && $activity->images_count < \App\Support\QuickCover::ACTIVITY_SLOTS && \App\Http\Controllers\ActivityController::aiGallery($activity))
+                                                    <span class="rounded-md bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-700 ring-1 ring-amber-200" title="{{ __('ChatGPT yarıda kaldı (ör. günlük sınır). Mor düğme ya da üstteki kart kalanları üretir.') }}">{{ __('Resim :n/:t · eksik', ['n' => $activity->images_count, 't' => \App\Support\QuickCover::ACTIVITY_SLOTS]) }}</span>
+                                                @endif
                                                 @if ($activity->otherLocales())
                                                     <span class="rounded-md bg-brand-50 px-1.5 py-0.5 font-medium text-brand-900" title="{{ strtoupper(implode(', ', $activity->otherLocales())) }}">+{{ count($activity->otherLocales()) }} dil</span>
                                                 @endif

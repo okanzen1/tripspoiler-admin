@@ -57,6 +57,42 @@ const GALLERY = {
     6: 'the wider setting of this experience: the streets, waterfront, square or scenery around it, seen from an unusual angle',
 };
 
+// Aktivite resimleri birbirine benzemesin: her resme (ürün + sıra) kendi bakış açısı, ışığı ve kadrajı düşer.
+// Seçim adresteki ürün/sıra numarasından hesaplanır: aynı resim her seferinde aynı tarifi alır, farklı resimler farklı.
+const VIEWS = [
+    'eye-level view from a few steps away',
+    'low angle looking up, making the subject feel grand',
+    'high vantage point looking down over the scene',
+    'aerial drone view from above',
+    'view framed through an archway, window or doorway',
+    'diagonal side view along a street, path or wall',
+    'wide establishing shot with plenty of surroundings',
+    'medium shot with a natural foreground element',
+];
+const LIGHTS = [
+    'soft early-morning light with long shadows',
+    'bright midday sun under a clear blue sky',
+    'warm golden-hour light',
+    'blue hour just after sunset with lights coming on',
+    'soft overcast light with rich, even colours',
+    'after a light rain, with reflections on the ground',
+];
+const LENSES = ['35 mm lens look', '24 mm wide-angle lens look', '50 mm natural lens look', '85 mm lens look with a softly blurred background'];
+
+function hash(text) {
+    let h = 2166136261;
+    for (const char of text) h = Math.imul(h ^ char.charCodeAt(0), 16777619);
+    return h >>> 0;
+}
+
+function styleFor(input, variant) {
+    const seed = hash((input.dataset.autoUrl || '').split('?')[0] + '|' + (input.dataset.aiTitle || '') + '|' + variant);
+    const pick = (list, salt) => list[(seed + salt * 7919) % list.length];
+    const light = variant === 5 ? null : pick(LIGHTS, 2); // 5. resim zaten farklı saat/mevsim
+    return [`Camera: ${pick(VIEWS, 1)}, ${pick(LENSES, 3)}.`, light ? `Light: ${light}.` : '', 'Make this photo clearly different from the other photos of this activity: different composition, angle and framing.']
+        .filter(Boolean).join(' ');
+}
+
 function promptFor(input) {
     const { title, context } = subjectFor(input);
     const [width, height] = sizeFor(input);
@@ -70,6 +106,7 @@ function promptFor(input) {
             `Create a ${shape} photo for the image gallery of a travel activity page, exactly ${width} × ${height} pixels (aspect ratio ${ratio}).`,
             `Activity: "${title}"` + (context ? ` (${context})` : ''),
             `This is gallery photo ${variant}. The cover photo already shows the classic main view, so this photo must show: ${focus}.`,
+            styleFor(input, variant),
             '',
             'Rules:',
             `- Size: ${width} × ${height} px, ${ratio} ${shape}. Keep the main subject in the center so it still looks good when the edges are cropped.`,
@@ -79,6 +116,7 @@ function promptFor(input) {
     return [
         `Create a ${shape} cover image for a travel website, exactly ${width} × ${height} pixels (aspect ratio ${ratio}).`,
         `Title / topic of the image: "${title}"` + (context ? ` (${context})` : ''),
+        ...(input.dataset.aiVariant ? [styleFor(input, 1)] : []), // aktivite kapağı: aynı şehirdeki ürünlerin kapakları da birbirine benzemesin
         '',
         'Rules:',
         `- Size: ${width} × ${height} px, ${ratio} ${shape}. Keep the main subject in the center so it still looks good when the edges are cropped.`,

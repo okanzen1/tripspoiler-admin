@@ -28,7 +28,7 @@ class ActivityController extends Controller
         $partnerId = $request->integer('partner') ?: null;
         $type = ActivityType::tryFrom((string) $request->get('type'));
         $popular = in_array($request->get('popular'), ['yes', 'no'], true) ? $request->get('popular') : null;
-        $image = in_array($request->get('image'), ['yes', 'no'], true) ? $request->get('image') : null;
+        $image = in_array($request->get('image'), ['yes', 'no', 'partial'], true) ? $request->get('image') : null;
 
         // Durum dışındaki filtreler; sekmelerdeki sayılar (Tümü/Yayında/Pasif) da bunlara göre sayılır
         $filtered = fn () => Activity::query()
@@ -37,7 +37,11 @@ class ActivityController extends Controller
             ->when($partnerId, fn ($q) => $q->where('partner_id', $partnerId))
             ->when($type, fn ($q) => $q->where('type', $type))
             ->when($popular, fn ($q) => $q->where('is_popular', $popular === 'yes'))
-            ->when($image, fn ($q) => $image === 'no' ? $q->doesntHave('images') : $q->has('images'));
+            ->when($image, fn ($q) => match ($image) {
+                'no' => $q->doesntHave('images'),
+                'partial' => $q->has('images', '<', \App\Support\QuickCover::ACTIVITY_SLOTS)->has('images')->whereHas('partner', fn ($p) => $p->where('name', 'like', '%GetYourGuide%')),
+                default => $q->has('images'),
+            });
 
         $activities = $filtered()->with(['city.country', 'partner', 'cover'])->withCount('images')
             ->when($status, fn ($q) => $q->where('active', $status === 'active'))
@@ -61,8 +65,11 @@ class ActivityController extends Controller
 
         // "Eksik resimleri ChatGPT'de üret": süzgece uyan bütün resimsiz aktiviteler, her birine 6 resim
         // (1. kapak, kalanlar farklı açılar; resources/js/ai-image.js). Resmi olanlara dokunulmaz.
-        $imageJobs = $filtered()->with('city')->doesntHave('images')->orderBy('city_id')->orderBy('sort_order')->get()
-            ->flatMap(fn (Activity $activity) => self::imageJobs($activity, range(1, \App\Support\QuickCover::ACTIVITY_SLOTS)))->values();
+        // Yarım kalanlar da (ör. 4 resimde ChatGPT sınırı doldu) kalan sıralarla tamamlanır; gerçek partner fotoğrafı olanlara dokunulmaz
+        $slots = \App\Support\QuickCover::ACTIVITY_SLOTS;
+        $imageJobs = $filtered()->with(['city', 'partner'])->withCount('images')->orderBy('city_id')->orderBy('sort_order')->get()
+            ->filter(fn (Activity $activity) => $activity->images_count === 0 || ($activity->images_count < $slots && self::aiGallery($activity)))
+            ->flatMap(fn (Activity $activity) => self::imageJobs($activity, range($activity->images_count + 1, $slots)))->values();
 
         return view('admin.activities.index', [
             'imageJobs' => $imageJobs,
@@ -83,6 +90,15 @@ class ActivityController extends Controller
             'filteredActive' => $filtered()->where('active', true)->count(),
             'filteredTotal' => $filtered()->count(),
         ]);
+    }
+
+    /**
+     * Resimleri tamamen ChatGPT'de üretilen aktiviteler: partnerin fotoğraflarını kullanamadığımız (GetYourGuide) ürünler.
+     * Bunlarda 6'dan az resim "yarım kaldı" demektir; Megapass gibi gerçek fotoğraflı ürünlerde değil.
+     */
+    public static function aiGallery(Activity $activity): bool
+    {
+        return str_contains(strtolower((string) $activity->partner?->name), 'getyourguide');
     }
 
     /**
