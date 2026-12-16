@@ -296,7 +296,6 @@ class BlogController extends Controller
 
         $blog->cover_path = $this->uploader->cover($request->file('image'), replace: $blog->cover_path);
         $blog->save();
-        \App\Support\QuickCover::publishBlogWhenCovered($blog); // kapak gelince taslak beklemeden yayına girer
 
         return response()->json(['message' => __('Kapak kaydedildi.'), 'url' => $blog->coverUrl('sm')]);
     }

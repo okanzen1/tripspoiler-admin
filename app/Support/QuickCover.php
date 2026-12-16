@@ -55,7 +55,6 @@ class QuickCover
             } else {
                 $model->images()->create([...$data, 'sort_order' => $model->images()->exists() ? ((int) $model->images()->max('sort_order')) + 1 : 0]);
             }
-            self::publishWhenComplete($model);
 
             return;
         }
@@ -67,36 +66,6 @@ class QuickCover
             $model->image_path = $uploader->section($file, $model->image_path);
         }
         $model->save();
-        if ($model instanceof Blog) {
-            self::publishBlogWhenCovered($model);
-        }
-    }
-
-    /**
-     * Taslak aktivite resimleri tamamlanınca (6 resim) ve içeriği eksiksizse kendiliğinden yayına girer
-     * (kullanıcı kararı 2026-12-16: "resimleri tamamlanan, her şeyi tamamlanan ürünleri yayına al").
-     */
-    public static function publishWhenComplete(Activity $activity): void
-    {
-        $ready = !$activity->active
-            && $activity->images()->count() >= self::ACTIVITY_SLOTS
-            && $activity->partner_id && filled($activity->affiliate_url)
-            && filled(strip_tags((string) $activity->getTranslation('description', 'en', false)))
-            && filled($activity->getTranslation('meta_title', 'en', false))
-            && $activity->faqs()->exists();
-        if ($ready) {
-            $activity->update(['active' => true]);
-        }
-    }
-
-    /** Taslak blog kapağı gelince, yazısı doluysa beklemeden yayına girer (tarihi yoksa bugün) */
-    public static function publishBlogWhenCovered(Blog $blog): void
-    {
-        if (!$blog->active && $blog->cover_path
-            && filled($blog->getTranslation('title', 'en', false))
-            && filled(strip_tags((string) $blog->getTranslation('content', 'en', false)))) {
-            $blog->update(['active' => true, 'published_at' => $blog->published_at ?? now()]);
-        }
     }
 
     /** Aktivitede en son eklenen resim (panel yeni resmin geldiğini adres değişince anlar) */
