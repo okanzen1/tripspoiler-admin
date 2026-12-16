@@ -37,7 +37,7 @@ class ActivityController extends Controller
             ->when($type, fn ($q) => $q->where('type', $type))
             ->when($popular, fn ($q) => $q->where('is_popular', $popular === 'yes'));
 
-        $activities = $filtered()->with(['city.country', 'partner', 'cover'])
+        $activities = $filtered()->with(['city.country', 'partner', 'cover'])->withCount('images')
             ->when($status, fn ($q) => $q->where('active', $status === 'active'))
             ->orderBy('city_id')
             ->orderBy('sort_order')
@@ -57,7 +57,13 @@ class ActivityController extends Controller
             }
         }
 
+        // "Eksik resimleri ChatGPT'de üret": süzgece uyan bütün resimsiz aktiviteler, her birine 6 resim
+        // (1. kapak, kalanlar farklı açılar; resources/js/ai-image.js). Resmi olanlara dokunulmaz.
+        $imageJobs = $filtered()->with('city')->doesntHave('images')->orderBy('city_id')->orderBy('sort_order')->get()
+            ->flatMap(fn (Activity $activity) => self::imageJobs($activity, range(1, \App\Support\QuickCover::ACTIVITY_SLOTS)))->values();
+
         return view('admin.activities.index', [
+            'imageJobs' => $imageJobs,
             'activities' => $activities,
             'positions' => $positions,
             'clicks' => $clicks,
@@ -74,6 +80,28 @@ class ActivityController extends Controller
             'filteredActive' => $filtered()->where('active', true)->count(),
             'filteredTotal' => $filtered()->count(),
         ]);
+    }
+
+    /**
+     * ChatGPT resim işleri: her sıra (slot) ayrı iş; 1 = kapak (blog kapağıyla aynı tarif), 2+ = galeri, farklı açı.
+     *
+     * @param  int[]  $slots
+     */
+    public static function imageJobs(Activity $activity, array $slots): array
+    {
+        $title = $activity->getTranslation('name', 'en', false);
+        // Galeri resimleri farklı duraklar göstersin diye öne çıkanların ilk 4 satırı da tarife eklenir
+        $highlights = collect(preg_split('/\R/', (string) $activity->getTranslation('highlights', 'en', false)))
+            ->map(fn ($line) => trim($line))->filter()->take(4)->implode('; ');
+        $context = collect([$activity->city ? 'City: ' . $activity->city->name : '', $highlights ? 'Highlights: ' . $highlights : ''])->filter()->implode(' | ');
+
+        return array_map(fn (int $slot) => [
+            'key' => route('chatgpt-image.status', ['activity', $activity->id, 'slot' => $slot]),
+            'title' => $title,
+            'context' => $context,
+            'variant' => $slot,
+            'auto' => \App\Support\QuickCover::autoUrl('activity', $activity->id, $slot),
+        ], $slots);
     }
 
     public function create()

@@ -4,7 +4,7 @@
 // ChatGPT'de resmi kopyalayıp panelde Ctrl+V yapınca resim, son kullanılan resim alanına yerleşir.
 import { t } from './i18n';
 import { toast } from './toast';
-import { generate, generateMany, openChatGpt, queueSize, register, stopAll, untried } from './chatgpt-queue';
+import { cancelMany, generate, generateMany, openChatGpt, queueSize, register, stopAll, untried } from './chatgpt-queue';
 
 const RULES = [
     'The main subject of the image must be exactly the topic of the title above; make it clearly recognizable and the focus of the picture.',
@@ -46,12 +46,34 @@ function sizeFor(input) {
 
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
+// Aktivite galerisi: 1. resim kapak (blog kapağıyla aynı tarif), 2.–6. resimler aynı konunun farklı yüzleri
+const GALLERY = {
+    2: 'a different stop, place or highlight of this experience than the cover shows (another building, room, viewpoint or moment from the title or highlights)',
+    3: 'travelers enjoying this experience, seen from behind or from a distance so that no faces are recognizable',
+    4: 'a close-up detail typical of this experience: architecture, interior decoration, craftsmanship, food or texture',
+    5: 'the main subject at a different time of day or season than a usual daytime photo: golden hour, blue hour, evening lights or snow',
+    6: 'the wider setting of this experience: the streets, waterfront, square or scenery around it, seen from an unusual angle',
+};
+
 function promptFor(input) {
     const { title, context } = subjectFor(input);
     const [width, height] = sizeFor(input);
     const d = gcd(width, height);
     const ratio = `${width / d}:${height / d}`;
     const shape = width > height ? 'wide horizontal (landscape)' : width < height ? 'vertical (portrait)' : 'square';
+    const variant = Number(input.dataset.aiVariant || 1);
+    if (variant > 1) {
+        const focus = GALLERY[variant] ?? GALLERY[2 + ((variant - 2) % 5)];
+        return [
+            `Create a ${shape} photo for the image gallery of a travel activity page, exactly ${width} × ${height} pixels (aspect ratio ${ratio}).`,
+            `Activity: "${title}"` + (context ? ` (${context})` : ''),
+            `This is gallery photo ${variant}. The cover photo already shows the classic main view, so this photo must show: ${focus}.`,
+            '',
+            'Rules:',
+            `- Size: ${width} × ${height} px, ${ratio} ${shape}. Keep the main subject in the center so it still looks good when the edges are cropped.`,
+            ...RULES.map((rule) => '- ' + rule),
+        ].join('\n');
+    }
     return [
         `Create a ${shape} cover image for a travel website, exactly ${width} × ${height} pixels (aspect ratio ${ratio}).`,
         `Title / topic of the image: "${title}"` + (context ? ` (${context})` : ''),
@@ -166,6 +188,62 @@ function quickRow(input) {
 
     ['pointerenter', 'click'].forEach((type) => row.addEventListener(type, () => (active = input)));
     const setOpen = (icon, tip, next) => { open.innerHTML = icon; open.dataset.tip = tip; state = next; paint(); };
+    // Aktivite: bir düğme birden çok resim (galeri) üretir; her resim sırada ayrı iş, düğme hepsinin ortak durumunu gösterir
+    let rowJobs = null;
+    try {
+        rowJobs = input.dataset.aiJobs ? JSON.parse(input.dataset.aiJobs) : null;
+    } catch {
+        rowJobs = null;
+    }
+    if (rowJobs?.length) {
+        const states = new Map();
+        const show = () => {
+            const list = [...states.values()];
+            const busy = list.filter((entry) => entry.state === 'busy').length;
+            const queued = list.filter((entry) => entry.state === 'queued');
+            const left = busy + queued.length;
+            if (busy) setOpen(ICON_BUSY, t('ChatGPT\'de üretiliyor · kalan :n resim · basınca iptal edilir', { n: left }), 'busy');
+            else if (queued.length) {
+                const first = Math.min(...queued.map((entry) => entry.n));
+                const resumeAt = queued.find((entry) => entry.resumeAt)?.resumeAt;
+                setOpen(ICON_WAIT, resumeAt
+                    ? t('Sırada (:n resim) · ChatGPT günlük sınırı dolu, saat :time\'de kendiliğinden başlar · basınca sıradan çıkar', { n: left, time: resumeAt })
+                    : t('Sırada (:n resim, ilki :first.) · basınca sıradan çıkar', { n: left, first }), 'queued');
+            } else setOpen(ICON_OPEN, input.dataset.aiTip || t('ChatGPT ile resim üret'), 'idle');
+        };
+        rowJobs.forEach((entry) => {
+            states.set(entry.key, { state: 'idle' });
+            register(entry.key, {
+                busy() { states.set(entry.key, { state: 'busy' }); show(); },
+                queued(n, resumeAt) { states.set(entry.key, { state: 'queued', n, resumeAt }); show(); },
+                idle() { states.set(entry.key, { state: 'idle' }); show(); },
+                failed() { states.set(entry.key, { state: 'idle' }); show(); },
+                saved(url) {
+                    states.set(entry.key, { state: 'idle' });
+                    // liste resmi kapak kalsın: sadece kapak (1.) gelince ya da hiç resim yokken değişir
+                    if (Number(entry.variant) === 1 || !row.querySelector('img[data-image-thumb]')) showSaved({ url });
+                    else window.liveRefresh?.();
+                    show();
+                },
+            });
+        });
+        const asJob = (entry) => {
+            const fake = { dataset: { aiTitle: entry.title, aiContext: entry.context, aiSize: input.dataset.aiSize, autoUrl: entry.auto, aiVariant: entry.variant } };
+            return { key: entry.key, statusUrl: entry.key, url: 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(fake)) + '&tsauto=1' + jobFor(fake) };
+        };
+        open.addEventListener('click', () => {
+            active = input;
+            if (state === 'busy' || state === 'queued') return cancelMany(rowJobs.map((entry) => entry.key));
+            generateMany(rowJobs.map(asJob), true);
+        });
+        paste.addEventListener('click', () => {
+            active = input;
+            readClipboard();
+        });
+        input.addEventListener('change', () => upload());
+        show();
+        return;
+    }
     // Sıra (chatgpt-queue.js): sayfa değişse de sürer; düğme sıradaki durumu gösterir
     const key = input.dataset.statusUrl;
     if (key) {
@@ -195,7 +273,9 @@ function quickRow(input) {
     });
 
     // küçültme (image-compress.js) bitince gelen olay: kaydet
-    input.addEventListener('change', async () => {
+    input.addEventListener('change', () => upload());
+
+    async function upload() {
         const file = input.files?.[0];
         if (!file) return;
         paste.disabled = open.disabled = true;
@@ -218,7 +298,7 @@ function quickRow(input) {
             pasteIdle();
             toast(error.message || t('Resim kaydedilemedi, tekrar dene.'), true);
         }
-    });
+    }
 
     // Kaydedilen resmi satırda göster (elle yapıştırma ya da ChatGPT betiğinin kendiliğinden gönderdiği)
     function showSaved(data) {
@@ -278,7 +358,7 @@ function allButton(holder) {
     }
     const saved = new Set(); // bu arada resmi gelenler
     window.addEventListener('ts-cover-saved', (event) => saved.add(event.detail));
-    const asInput = (job) => ({ dataset: { aiTitle: job.title, aiContext: job.context, aiSize: holder.dataset.aiSize || '1600x900', autoUrl: job.auto } });
+    const asInput = (job) => ({ dataset: { aiTitle: job.title, aiContext: job.context, aiSize: holder.dataset.aiSize || '1600x900', autoUrl: job.auto, aiVariant: job.variant } });
     const allMissing = () => serverJobs
         ? serverJobs.filter((job) => !saved.has(job.key)).map((job) => ({ key: job.key, statusUrl: job.key, url: () => 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(asInput(job))) + '&tsauto=1' + jobFor(asInput(job)) }))
         : quickRows.filter((row) => row.missing()).map((row) => ({ key: row.key, statusUrl: row.key, url: () => row.job().url }));

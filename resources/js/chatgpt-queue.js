@@ -171,14 +171,15 @@ export function generate(entry) {
     pump();
 }
 
-/** "Tümünü yap": verilenlerin hepsini sıranın sonuna ekle (zaten sırada/üretilmekte olanlar atlanır) */
-export function generateMany(entries) {
+/** "Tümünü yap": verilenlerin hepsini sıranın sonuna ekle (zaten sırada/üretilmekte olanlar atlanır).
+ *  force: satırdan elle basıldı (aktivite galerisi), yakında denenmiş olsa da alınır */
+export function generateMany(entries, force = false) {
     const queue = load();
     // 12 saat içinde denenmiş olanlar (yapılamayanlar dahil) toplu üretimde bir daha alınmaz; tek tek satırdan basılabilir
     const DAY = 12 * 3600 * 1000;
     Object.keys(queue.tried).forEach((key) => { if (Date.now() - queue.tried[key] > DAY) delete queue.tried[key]; });
     const taken = new Set([...queue.running, ...queue.waiting].map((entry) => entry.key));
-    const fresh = entries.filter((entry) => !taken.has(entry.key) && !queue.tried[entry.key]);
+    const fresh = entries.filter((entry) => !taken.has(entry.key) && (force || !queue.tried[entry.key]));
     const skipped = entries.length - fresh.length;
     if (!fresh.length) {
         save(queue);
@@ -205,6 +206,18 @@ export const queueSize = () => {
     const queue = load();
     return queue.running.length + queue.waiting.length;
 };
+
+/** Bir satırın bütün işleri (aktivite galerisi): sıradakiler çıkar, üretilen iptal olur */
+export function cancelMany(keys) {
+    const queue = load();
+    const set = new Set(keys);
+    const had = queue.running.some((entry) => set.has(entry.key));
+    queue.running = queue.running.filter((entry) => !set.has(entry.key));
+    queue.waiting = queue.waiting.filter((entry) => !set.has(entry.key));
+    save(queue);
+    pump();
+    toast(had ? t('İptal edildi. (ChatGPT sekmesi açıksa kapatabilirsin.)') : t('Sıradan çıkarıldı.'));
+}
 
 /** "Durdur": sıradakiler ve üretilenler bırakılır, yeni ChatGPT açılmaz */
 export function stopAll() {

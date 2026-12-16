@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Http\Controllers\SiteSettingsController;
+use App\Models\Activity;
 use App\Models\Attraction;
 use App\Models\Blog;
 use App\Models\CityGuideSection;
@@ -11,14 +12,17 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\URL;
 
 /**
- * Listeden hızlı kapak (blog, şehir rehberi alanı, yer): panelde "Kopyaladığın resmi kaydet" ya da
+ * Listeden hızlı kapak (blog, şehir rehberi alanı, yer) ve aktivite galerisi: panelde "Kopyaladığın resmi kaydet" ya da
  * ChatGPT betiğinin (public/tripspoiler-chatgpt.user.js) kendiliğinden gönderdiği resim buradan kaydedilir.
  */
 class QuickCover
 {
-    public const TYPES = ['blog', 'section', 'attraction'];
+    public const TYPES = ['blog', 'section', 'attraction', 'activity'];
 
-    public static function find(string $type, int $id): Blog|CityGuideSection|Attraction
+    /** Aktivite galerisi: ChatGPT'de üretilen resim sayısı (1. resim kapak, kalanlar farklı açılar) */
+    public const ACTIVITY_SLOTS = 6;
+
+    public static function find(string $type, int $id): Blog|CityGuideSection|Attraction|Activity
     {
         abort_unless(in_array($type, self::TYPES, true), 404);
 
@@ -26,6 +30,7 @@ class QuickCover
             'blog' => Blog::findOrFail($id),
             'section' => CityGuideSection::findOrFail($id),
             'attraction' => Attraction::findOrFail($id),
+            'activity' => Activity::findOrFail($id),
         };
     }
 
@@ -34,10 +39,25 @@ class QuickCover
         return $type === 'blog' ? 5120 : SiteSettingsController::MAX_KB;
     }
 
-    public static function save(Blog|CityGuideSection|Attraction $model, UploadedFile $file): void
+    /**
+     * @param  int|null  $slot  aktivite: 1 = kapak (galerinin başına girer), diğerleri galerinin sonuna eklenir
+     */
+    public static function save(Blog|CityGuideSection|Attraction|Activity $model, UploadedFile $file, ?int $slot = null): void
     {
         ini_set('memory_limit', '512M');
         $uploader = app(ImageUploader::class);
+        if ($model instanceof Activity) {
+            $data = $uploader->activity($file);
+            if ($slot === 1) {
+                // kapak: diğerleri bir sıra kayar, yeni resim en başa (sıra numarası eksi olamaz)
+                $model->images()->increment('sort_order');
+                $model->images()->create([...$data, 'sort_order' => 0]);
+            } else {
+                $model->images()->create([...$data, 'sort_order' => $model->images()->exists() ? ((int) $model->images()->max('sort_order')) + 1 : 0]);
+            }
+
+            return;
+        }
         if ($model instanceof Blog) {
             $model->cover_path = $uploader->cover($file, replace: $model->cover_path);
         } elseif ($model instanceof Attraction) {
@@ -48,14 +68,19 @@ class QuickCover
         $model->save();
     }
 
-    public static function url(Blog|CityGuideSection|Attraction $model): ?string
+    /** Aktivitede en son eklenen resim (panel yeni resmin geldiğini adres değişince anlar) */
+    public static function url(Blog|CityGuideSection|Attraction|Activity $model): ?string
     {
+        if ($model instanceof Activity) {
+            return $model->images()->reorder()->latest('id')->first()?->url('sm');
+        }
+
         return ImageUploader::url($model instanceof Blog ? $model->cover_path : $model->image_path, 'sm');
     }
 
     /** ChatGPT betiğinin resmi gönderdiği imzalı adres (giriş gerektirmez, 6 saat geçerli) */
-    public static function autoUrl(string $type, int $id): string
+    public static function autoUrl(string $type, int $id, ?int $slot = null): string
     {
-        return URL::temporarySignedRoute('chatgpt-image.store', now()->addHours(6), ['type' => $type, 'id' => $id]);
+        return URL::temporarySignedRoute('chatgpt-image.store', now()->addHours(6), ['type' => $type, 'id' => $id] + ($slot ? ['slot' => $slot] : []));
     }
 }

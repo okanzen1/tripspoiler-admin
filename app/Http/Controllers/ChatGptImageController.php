@@ -28,7 +28,7 @@ class ChatGptImageController extends Controller
             return response()->json(['message' => 'ok']);
         }
         $request->validate(['image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:' . QuickCover::maxKb($type)]]);
-        QuickCover::save($model, $request->file('image'));
+        QuickCover::save($model, $request->file('image'), $request->integer('slot') ?: null);
         Cache::forget(self::errorKey($type, $id));
 
         return response()->json(['message' => __('Kapak kaydedildi.'), 'url' => QuickCover::url($model)]);
@@ -39,7 +39,7 @@ class ChatGptImageController extends Controller
     {
         $model = QuickCover::find($type, $id);
         $request->validate(['image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:' . QuickCover::maxKb($type)]]);
-        QuickCover::save($model, $request->file('image'));
+        QuickCover::save($model, $request->file('image'), $request->integer('slot') ?: null);
 
         return response()->json(['message' => __('Kapak kaydedildi.'), 'url' => QuickCover::url($model)]);
     }
