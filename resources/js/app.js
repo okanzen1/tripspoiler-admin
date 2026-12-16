@@ -15,6 +15,7 @@ import './repeater';
 import './faq-bulk';
 import './review-bulk';
 import './dropdown';
+import './filter-select';
 import './sortable-cards';
 import './page-sections';
 import './confirm-dialog';

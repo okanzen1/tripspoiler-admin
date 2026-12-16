@@ -76,7 +76,7 @@
                         @if ($on)
                             <span class="text-xs text-white/70">{{ __($filter['label']) }}:</span>
                         @endif
-                        <select name="{{ $filter['name'] }}" onchange="this.form.submit()" aria-label="{{ __($filter['label']) }}"
+                        <select name="{{ $filter['name'] }}" data-filter-select onchange="this.form.submit()" aria-label="{{ __($filter['label']) }}"
                             @class(['max-w-52 cursor-pointer appearance-none truncate border-0 bg-transparent py-0 pl-0 pr-5 text-sm outline-none focus:ring-0', 'font-semibold' => $on, 'font-medium' => !$on])>
                             {{-- seçili değilken hapın üstünde filtrenin adı yazar ("Şehir"), listede "Tümü" --}}
                             <option value="" class="text-slate-900">{{ $on ? __('Tümü') : __($filter['label']) }}</option>
