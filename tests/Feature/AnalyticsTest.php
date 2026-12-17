@@ -155,7 +155,7 @@ class AnalyticsTest extends TestCase
     public function test_one_filter_bar_applies_device_and_country_to_every_number(): void
     {
         $this->visit('a', 's1', '/x', '2026-10-31 10:00:00', ['device' => 'mobile', 'country' => 'TR']);
-        $this->visit('b', 's2', '/y', '2026-10-31 11:00:00', ['device' => 'desktop', 'country' => 'US']);
+        $this->visit('b', 's2', '/y', '2026-10-31 11:00:00', ['device' => 'desktop', 'country' => 'US', 'duration' => 10]); // 10 sn kaldı → insan
         $this->click('a', '/x', '2026-10-31 10:01:00', extra: ['device' => 'mobile', 'country' => 'TR']);
 
         // bugün (range=1), yalnızca telefon
