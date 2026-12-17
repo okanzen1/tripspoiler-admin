@@ -77,11 +77,11 @@ class Analytics
     public function daily(): array
     {
         $visits = $this->visits($this->start, $this->end)
-            ->selectRaw('DATE(created_at) as day, COUNT(DISTINCT visitor_id) as visitors, COUNT(*) as views')
+            ->selectRaw('DATE(created_at) as day, COUNT(DISTINCT COALESCE(ip_hash, visitor_id)) as visitors, COUNT(*) as views')
             ->groupBy('day')->get()->keyBy('day');
 
         $clicks = $this->clicks($this->start, $this->end)
-            ->selectRaw('DATE(created_at) as day, COUNT(*) as clicks, COUNT(DISTINCT visitor_id) as clickers')
+            ->selectRaw('DATE(created_at) as day, COUNT(*) as clicks, COUNT(DISTINCT COALESCE(ip_hash, visitor_id)) as clickers')
             ->groupBy('day')->get()->keyBy('day');
 
         $series = ['labels' => [], 'visitors' => [], 'views' => [], 'clicks' => [], 'ctr' => []];
@@ -107,11 +107,11 @@ class Analytics
     public function topPages(int $limit = 8): Collection
     {
         $views = $this->visits($this->start, $this->end)
-            ->selectRaw('path, MAX(page_type) as page_type, COUNT(*) as views, COUNT(DISTINCT visitor_id) as visitors')
+            ->selectRaw('path, MAX(page_type) as page_type, COUNT(*) as views, COUNT(DISTINCT COALESCE(ip_hash, visitor_id)) as visitors')
             ->groupBy('path')->get()->keyBy('path');
 
         $clicks = $this->clicks($this->start, $this->end)
-            ->selectRaw('path, COUNT(*) as clicks, COUNT(DISTINCT visitor_id) as clickers')
+            ->selectRaw('path, COUNT(*) as clicks, COUNT(DISTINCT COALESCE(ip_hash, visitor_id)) as clickers')
             ->groupBy('path')->get()->keyBy('path');
 
         return $views->keys()->merge($clicks->keys())->unique()
@@ -166,7 +166,7 @@ class Analytics
         $names = ['desktop' => __('Masaüstü'), 'mobile' => __('Mobil'), 'tablet' => __('Tablet')];
 
         return $this->share(
-            $this->visits($this->start, $this->end)->selectRaw('device as label, COUNT(DISTINCT visitor_id) as total')->groupBy('device'),
+            $this->visits($this->start, $this->end)->selectRaw('device as label, COUNT(DISTINCT COALESCE(ip_hash, visitor_id)) as total')->groupBy('device'),
             fn ($label) => $names[$label] ?? __('Bilinmiyor'),
         );
     }
@@ -174,7 +174,7 @@ class Analytics
     public function countries(): Collection
     {
         return $this->share(
-            $this->visits($this->start, $this->end)->selectRaw('country as label, COUNT(DISTINCT visitor_id) as total')->groupBy('country'),
+            $this->visits($this->start, $this->end)->selectRaw('country as label, COUNT(DISTINCT COALESCE(ip_hash, visitor_id)) as total')->groupBy('country'),
             fn ($label) => $label ? (\Locale::getDisplayRegion("-{$label}", app()->getLocale()) ?: $label) : __('Bilinmiyor'),
             limit: 6,
         );
@@ -328,9 +328,9 @@ class Analytics
     private function totals(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $visits = $this->visits($from, $to)
-            ->selectRaw('COUNT(DISTINCT visitor_id) as visitors, COUNT(*) as views')->first();
+            ->selectRaw('COUNT(DISTINCT COALESCE(ip_hash, visitor_id)) as visitors, COUNT(*) as views')->first();
         $clicks = $this->clicks($from, $to)
-            ->selectRaw('COUNT(*) as clicks, COUNT(DISTINCT visitor_id) as clickers')->first();
+            ->selectRaw('COUNT(*) as clicks, COUNT(DISTINCT COALESCE(ip_hash, visitor_id)) as clickers')->first();
 
         $visitors = (int) $visits->visitors;
 
