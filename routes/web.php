@@ -283,6 +283,16 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::post('/pinterest/tekrar-dene', [\App\Http\Controllers\PinterestController::class, 'retryFailed'])->name('pinterest.retry');
     Route::post('/pinterest/blog/{blog}', [\App\Http\Controllers\PinterestController::class, 'send'])->middleware('throttle:20,1')->name('pinterest.send');
     Route::post('/pinterest/aktivite/{activity}', [\App\Http\Controllers\PinterestController::class, 'sendActivity'])->middleware('throttle:20,1')->name('pinterest.send-activity');
+    // Instagram: sitedeki sosyal medya bölümünde hesabın son paylaşımları (App\Services\Instagram)
+    Route::controller(\App\Http\Controllers\InstagramController::class)->prefix('instagram')->name('instagram.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/uygulama', 'saveApp')->name('app');
+        Route::get('/connect', 'connect')->name('connect');
+        Route::get('/callback', 'callback')->name('callback');
+        Route::delete('/baglanti', 'disconnect')->name('disconnect');
+        Route::post('/yenile', 'sync')->middleware('throttle:10,1')->name('sync');
+        Route::put('/sitede', 'toggle')->name('toggle');
+    });
     // Social Media: ChatGPT bağlantısının (/mcp/social) kaydettiği Instagram / TikTok paylaşımları (yalnızca görüntüleme)
     Route::get('/sosyal-medya', [\App\Http\Controllers\SocialMediaController::class, 'index'])->name('social-media.index');
     Route::patch('/sosyal-medya/{post}', [\App\Http\Controllers\SocialMediaController::class, 'update'])->whereNumber('post')->name('social-media.update');

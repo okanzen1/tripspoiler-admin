@@ -83,6 +83,18 @@
                 'icon' => '<circle cx="12" cy="12" r="9" /><path d="M10.5 8.5c3-1.5 6 0 5.5 3s-3 4-4.5 3M11.5 10l-2.5 11" />',
             ],
             [
+                'key' => 'instagram',
+                'title' => 'Instagram',
+                'description' => 'Sitedeki sosyal medya bölümünde hesabın son paylaşımları, takipçi ve beğeni sayıları.',
+                'url' => route('instagram.index'),
+                'stat' => \App\Services\Instagram::connected()
+                    ? (\App\Services\Instagram::enabled() ? __('Sitede görünüyor') : __('Gizli'))
+                    : __('Bağlı değil'),
+                'warn' => !\App\Services\Instagram::connected() || filled(\App\Models\Setting::get('instagram_error')),
+                'color' => 'pink',
+                'icon' => '<rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.5h.01" />',
+            ],
+            [
                 'key' => 'social-media',
                 'title' => 'Social Media',
                 'description' => 'ChatGPT ile Metricool\'a gönderilen Instagram ve TikTok paylaşımları: görseller, açıklamalar, takvim.',

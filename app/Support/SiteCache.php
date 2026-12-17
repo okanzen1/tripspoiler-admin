@@ -24,7 +24,8 @@ class SiteCache
     ];
 
     /** Siteyi etkilemeyen, sık yazılan ayarlar (zamanlayıcı, Pinterest, Search Console…) */
-    private const QUIET_SETTINGS = ['page_cache_version', 'pinterest_', 'gsc_', 'indexnow_', 'mailbox', 'scheduler'];
+    private const QUIET_SETTINGS = ['page_cache_version', 'pinterest_', 'gsc_', 'indexnow_', 'mailbox', 'scheduler', 'instagram_'];
+    // instagram_: saatlik eşitleme çoğu zaman bir şey değiştirmez; site verisi değişince App\Services\Instagram kendisi eskitir (touch)
 
     private static bool $pending = false;
 
@@ -59,6 +60,12 @@ class SiteCache
         self::$pending = false;
         self::$lastWrite = time();
         rescue(fn () => Setting::put('page_cache_version', (string) now()->getTimestampMs()), null, false);
+    }
+
+    /** Sitedeki hazır sayfaları hemen eskit (sessiz ayarlardan biri siteyi gerçekten değiştirdiğinde) */
+    public static function touch(): void
+    {
+        Setting::put('page_cache_version', (string) now()->getTimestampMs());
     }
 
     private static function quiet(string $key): bool

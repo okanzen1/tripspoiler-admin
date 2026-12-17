@@ -29,6 +29,7 @@ class SectionColor
         'shop-requests' => 'fuchsia',
         'management' => 'orange',
         'pinterest' => 'rose',
+        'instagram' => 'pink',
         'social-media' => 'pink',
         'indexnow' => 'sky',
         'search-console' => 'emerald',
