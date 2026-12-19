@@ -106,6 +106,7 @@ async function pump() {
                 queue.running = queue.running.filter((other) => other.key !== entry.key);
                 if (done) {
                     delete queue.failed[entry.key];
+                    delete queue.tried[entry.key]; // başarılı: resim sonradan silinirse toplu üretim yeniden alabilsin
                     rows.get(entry.key)?.saved(status.url);
                     window.dispatchEvent(new CustomEvent('ts-cover-saved', { detail: entry.key }));
                     toast(t('ChatGPT\'deki resim kaydedildi.'));
@@ -195,10 +196,10 @@ export function generateMany(entries, force = false) {
 }
 
 /** Toplu üretimde alınabilecekler: sırada olmayan ve 12 saatte denenmemiş olanlar */
-export function untried(keys) {
+export function untried(keys, force = false) {
     const queue = load();
     const taken = new Set([...queue.running, ...queue.waiting].map((entry) => entry.key));
-    return keys.filter((key) => !taken.has(key) && !(queue.tried[key] && Date.now() - queue.tried[key] < 12 * 3600 * 1000));
+    return keys.filter((key) => !taken.has(key) && (force || !(queue.tried[key] && Date.now() - queue.tried[key] < 12 * 3600 * 1000)));
 }
 
 /** Sırada ve üretilmekte olan resim sayısı (bütün panel sayfaları için) */

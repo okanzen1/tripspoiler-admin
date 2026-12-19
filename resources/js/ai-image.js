@@ -413,7 +413,7 @@ function allButton(holder) {
     // sıraya alınabilecekler: sırada olmayan ve 12 saatte denenmemiş eksikler (tekrar basınca aynıları alınmaz)
     const addable = () => {
         const list = allMissing();
-        const keys = new Set(untried(list.map((job) => job.key)));
+        const keys = new Set(untried(list.map((job) => job.key), !serverJobs)); // tek sayfanın düğmesi (ör. bir şehrin alanları): daha önce denenenler de alınır
         return list.filter((job) => keys.has(job.key));
     };
 
@@ -473,7 +473,7 @@ function allButton(holder) {
     };
     add.addEventListener('click', () => {
         const jobs = addable().map((job) => ({ key: job.key, statusUrl: job.statusUrl, url: job.url() }));
-        if (jobs.length) generateMany(jobs);
+        if (jobs.length) generateMany(jobs, !serverJobs);
         render();
     });
     stop.addEventListener('click', () => {
