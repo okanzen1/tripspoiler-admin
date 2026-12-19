@@ -182,6 +182,16 @@
                 'color' => \App\Support\SectionColor::forRoute('queue'),
                 'icon' => '<path d="M4 6h16M4 12h10M4 18h7" /><circle cx="18" cy="16" r="3" /><path d="M18 14.5V16l1 1" />',
             ],
+            [
+                'key' => 'chatgpt-script',
+                'title' => 'ChatGPT betiği',
+                'description' => 'Resimleri ChatGPT ile üreten Tampermonkey betiğini kur ya da güncelle. Açılan sayfada "Kur" ya da "Güncelle"ye bas.',
+                'url' => url('/tripspoiler-chatgpt.user.js'),
+                'external' => true,
+                'stat' => (preg_match('/@version\s+([\d.]+)/', (string) @file_get_contents(public_path('tripspoiler-chatgpt.user.js')), $m) ? __('Güncel sürüm :v', ['v' => $m[1]]) : __('Betik')),
+                'color' => 'emerald',
+                'icon' => '<path d="M12 3v12M7 10l5 5 5-5M5 21h14" />',
+            ],
         ];
         $cards = \App\Http\Controllers\ManagementController::sorted($cards, 'management_order');
     @endphp
@@ -202,7 +212,7 @@
 
     <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4" data-sortable-grid data-order-key="management_order" data-order-url="{{ route('cards.order') }}">
         @foreach ($cards as $card)
-            <a href="{{ $card['url'] }}" class="group relative block focus-visible:outline-none" data-card="{{ $card['key'] }}"
+            <a href="{{ $card['url'] }}" @if ($card['external'] ?? false) target="_blank" rel="noopener" @endif class="group relative block focus-visible:outline-none" data-card="{{ $card['key'] }}"
                 data-search="{{ mb_strtolower(__($card['title']) . ' ' . __($card['description'])) }}">
                 <x-admin.card class="flex h-full flex-col p-6 transition group-hover:-translate-y-1 group-hover:shadow-xl group-hover:ring-brand-200 group-focus-visible:ring-2 group-focus-visible:ring-brand-500">
                     <div class="flex items-start justify-between">
