@@ -261,11 +261,12 @@
                         @endphp
                         {{-- satır: kayıttan sonra sunucudan yerinde yenilenir (data-live) --}}
                         <li data-live="hero-city-{{ $rowCity->id }}" data-city-row>
-                            <div class="flex items-center gap-4 px-6 py-3.5 transition hover:bg-slate-50">
+                            {{-- satırın her yeri düzenleme panelini açar; küçük resme tıklanınca resim büyür (resources/js/image-zoom.js) --}}
+                            <div data-city-open class="flex cursor-pointer items-center gap-4 px-6 py-3.5 transition hover:bg-slate-50">
                                 {{-- küçük önizleme --}}
                                 @if ($hasImages)
                                     <span class="relative aspect-[16/9] w-24 shrink-0 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200">
-                                        <img src="{{ $desk ?: $generalDesktop }}" alt="" data-preview @class(['absolute inset-0 size-full object-cover', 'opacity-50 grayscale' => !$desk]) style="object-position: {{ $cityFocus }}% center">
+                                        <img src="{{ $desk ?: $generalDesktop }}" alt="" data-preview data-zoom title="{{ __('Büyüt') }}" @class(['absolute inset-0 size-full cursor-zoom-in object-cover', 'opacity-50 grayscale' => !$desk]) style="object-position: {{ $cityFocus }}% center">
                                     </span>
                                 @endif
 
