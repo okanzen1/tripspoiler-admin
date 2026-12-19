@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      4.3
+// @version      4.4
 // @match        https://chatgpt.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
@@ -195,7 +195,7 @@
 
     // ChatGPT resim yerine hata yazdı (ör. "rate limit", "couldn't generate"): panele bildir, sohbeti sil, sekmeyi kapat.
     // Panel düğmesi kırmızı olur; tekrar basınca yeniden dener.
-    const ERROR_TEXT = /rate limit|limit has been reached|couldn.t generate|could not generate|can.t generate|cannot generate|unable to generate|wasn.t able to generate|was not able to generate|try again later|please wait|something went wrong|content polic|oluşturamadım|üretemedim|sınır(ına)? (ulaş|doldu)|daha sonra tekrar dene|bir hata oluştu/i;
+    const ERROR_TEXT = /rate limit|limit has been reached|couldn.t generate|could not generate|can.t generate|cannot generate|unable to generate|wasn.t able to generate|was not able to generate|try again later|please wait|something went wrong|content polic|polic(y|ies)|violate|içerik politika|politikalarımız|ihlal edebilir|ihlal ediyor|oluşturamadım|üretemedim|sınır(ına)? (ulaş|doldu)|daha sonra tekrar dene|bir hata oluştu/i;
     let failing = false;
     async function fail(reason) {
         if (failing) return;
@@ -300,6 +300,9 @@
         }
         if (!seenBusy) return;
         if (!newest) {
+            // ChatGPT reddetti (ör. "içerik politikalarımızı ihlal edebilir"): cevapta küçük bir resim kalıntısı olsa da hata say
+            const refusal = (answer?.innerText || '').trim();
+            if (refusal && ERROR_TEXT.test(refusal) && missing >= 1) return fail(refusal.replace(/\s+/g, ' ').slice(0, 300));
             if (++missing === 10) say('Resim bulunamadı. Resmi kopyalayıp panelde "Kopyaladığın resmi kaydet"e bas.', 'error');
             return;
         }
