@@ -3,6 +3,8 @@
 @php
     $active = request()->routeIs(...($match ?? [$route]));
     $color = \App\Support\SectionColor::forRoute($route);
+    // 3 ve daha fazla rozet yazıyı kesiyordu ("Y…"): o zaman rozetler yazının altına iner (dar menüde eski hâli)
+    $stack = collect([$todo, $seo, $link, $badge])->filter(fn ($n) => $n > 0)->count() >= 3;
 @endphp
 
 <a href="{{ route($route) }}" title="{{ __($label) }}{{ $badge ? " ({$badge}" . ($badgeTitle ? " {$badgeTitle}" : '') . ')' : '' }}{{ $link ? " · {$link} {$linkTitle}" : '' }}{{ $todo ? ' · ' . __(':count kaydın çevirisi eksik', ['count' => $todo]) : '' }}" @if ($active) aria-current="page" @endif
@@ -17,7 +19,9 @@
             {{ $slot }}
         </svg>
     </span>
+    <span @class(['flex min-w-0 flex-1 flex-col gap-1 lg:collapsed:contents' => $stack, 'contents' => !$stack])>
     <span class="flex-1 truncate lg:collapsed:hidden">{{ __($label) }}</span>
+    <span @class(['flex flex-wrap items-center gap-1 lg:collapsed:contents' => $stack, 'contents' => !$stack])>
     {{-- mor: çevirisi eksik kayıt sayısı (App\Support\TranslationTodo) --}}
     @if ($todo > 0)
         <span title="{{ __(':count kaydın çevirisi eksik', ['count' => $todo]) }}" @class([
@@ -49,4 +53,6 @@
             'bg-slate-100 text-slate-700' => $badgeTone === 'count' && $active,
         ])>{{ number_format($badge, 0, ',', '.') }}</span>
     @endif
+    </span>
+    </span>
 </a>
