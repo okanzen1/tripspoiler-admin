@@ -58,41 +58,34 @@
         @php
             $missing = \App\Support\MissingImages::guideSections()->countBy('city_id');
         @endphp
-        <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <x-admin.card class="divide-y divide-slate-100 overflow-hidden">
             @foreach ($cities as $city)
                 @php
                     $percent = $topicCount ? min(100, round($city->live_count / $topicCount * 100)) : 0;
                 @endphp
-                <a href="{{ route('city-guides.show', $city) }}" class="group block focus-visible:outline-none">
-                    <x-admin.card class="flex h-full flex-col p-6 transition group-hover:-translate-y-1 group-hover:shadow-xl">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="flex items-center gap-3">
-                                <span class="grid size-12 place-items-center rounded-2xl bg-slate-100 text-2xl leading-none">{{ $flag($city->country?->code) ?: '📍' }}</span>
-                                <div>
-                                    <p class="text-lg font-semibold text-slate-900">{{ $city->name }}</p>
-                                    <p class="text-sm text-slate-500">{{ $city->country?->name }} · {{ __(':n aktivite', ['n' => $city->activities_count]) }}</p>
-                                    @if ($cityTodo = \App\Support\TranslationTodo::under(route('city-guides.show', $city)) + \App\Support\TranslationTodo::count('city-guide-topic'))
-                                        <span class="mt-1 inline-flex items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 ring-1 ring-purple-200">{{ __(':count çeviri eksik', ['count' => $cityTodo]) }}</span>
-                                    @endif
-                                    @if ($missing[$city->id] ?? 0)
-                                        <span class="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">{{ __(':count alanda resim eksik', ['count' => $missing[$city->id]]) }}</span>
-                                    @endif
-                                </div>
-                            </div>
-                            <span class="text-sm font-semibold text-brand-900 transition group-hover:translate-x-1">{{ __('Aç') }} →</span>
+                <a href="{{ route('city-guides.show', $city) }}" class="group flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 transition hover:bg-slate-50 focus-visible:outline-none">
+                    <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-lg leading-none">{{ $flag($city->country?->code) ?: '📍' }}</span>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <p class="font-semibold text-slate-900">{{ $city->name }}</p>
+                            <span class="text-sm text-slate-500">{{ $city->country?->name }} · {{ __(':n aktivite', ['n' => $city->activities_count]) }}</span>
+                            @if ($cityTodo = \App\Support\TranslationTodo::under(route('city-guides.show', $city)) + \App\Support\TranslationTodo::count('city-guide-topic'))
+                                <span class="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 ring-1 ring-purple-200">{{ __(':count çeviri eksik', ['count' => $cityTodo]) }}</span>
+                            @endif
+                            @if ($missing[$city->id] ?? 0)
+                                <span class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">{{ __(':count alanda resim eksik', ['count' => $missing[$city->id]]) }}</span>
+                            @endif
                         </div>
-                        <div class="mt-6">
-                            <div class="flex items-center justify-between text-xs font-medium">
-                                <span class="text-slate-500">{{ __('Yayındaki alanlar') }}</span>
-                                <span @class(['font-semibold', 'text-emerald-700' => $city->live_count, 'text-slate-400' => !$city->live_count])>{{ $city->live_count }} / {{ $topicCount }}</span>
-                            </div>
-                            <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                                <div class="h-full rounded-full bg-emerald-500 transition-all" style="width: {{ $percent }}%"></div>
-                            </div>
+                    </div>
+                    <div class="flex w-full items-center gap-3 sm:w-56">
+                        <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                            <div class="h-full rounded-full bg-emerald-500 transition-all" style="width: {{ $percent }}%"></div>
                         </div>
-                    </x-admin.card>
+                        <span @class(['w-12 text-right text-xs font-semibold', 'text-emerald-700' => $city->live_count, 'text-slate-400' => !$city->live_count])>{{ $city->live_count }} / {{ $topicCount }}</span>
+                    </div>
+                    <span class="text-sm font-semibold text-brand-900 transition group-hover:translate-x-1">{{ __('Aç') }} →</span>
                 </a>
             @endforeach
-        </div>
+        </x-admin.card>
     @endif
 @endsection
