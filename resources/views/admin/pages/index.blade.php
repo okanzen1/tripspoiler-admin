@@ -86,8 +86,8 @@
                         $page->hasOwnSeo() ? [__('SEO'), route('pages.seo', $page)] : null,
                     ]));
                 @endphp
-                <li class="grid items-center gap-4 px-6 py-4 transition hover:bg-slate-200/50 hover:shadow-sm hover:ring-1 hover:ring-slate-300/70 md:grid-cols-12 cursor-pointer">
-                    <a href="{{ route('pages.edit', $page) }}" class="flex min-w-0 items-center gap-4 md:col-span-5">
+                <li class="relative grid items-center gap-4 px-6 py-4 transition hover:bg-slate-200/50 hover:shadow-sm hover:ring-1 hover:ring-slate-300/70 md:grid-cols-12 cursor-pointer">
+                    <a href="{{ route('pages.edit', $page) }}" class="flex min-w-0 items-center gap-4 after:absolute after:inset-0 md:col-span-5">
                         <span class="grid size-11 shrink-0 place-items-center rounded-xl {{ $colors[$page->key] ?? 'bg-brand-50 text-brand-900' }}">
                             <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{!! $icons[$page->key] ?? $icons['about'] !!}</svg>
                         </span>
@@ -111,13 +111,13 @@
                             <span class="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2.5 py-1 text-[11px] font-semibold text-purple-700 ring-1 ring-purple-200"><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M22 22l-5-10-5 10M14 18h6" /></svg>{{ __(':count çeviri eksik', ['count' => $todo]) }}</span>
                         @endif
                         @if ($missing = \App\Support\MissingImages::cityBanners()[$page->key] ?? 0)
-                            <a href="{{ route('pages.hero-text', $page) }}#sehirler" class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">{{ __(':n şehrin resmi eksik', ['n' => $missing]) }}</a>
+                            <a href="{{ route('pages.hero-text', $page) }}#sehirler" class="relative z-10 inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">{{ __(':n şehrin resmi eksik', ['n' => $missing]) }}</a>
                         @endif
                         @if ($sectionCount !== null)
                             <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700">{{ __(':n bölüm açık', ['n' => $sectionCount]) }}</span>
                         @endif
                     </div>
-                    <div class="flex flex-wrap gap-1.5 md:col-span-4 md:justify-end">
+                    <div class="relative z-10 flex flex-wrap gap-1.5 md:col-span-4 md:justify-end">
                         @foreach ($links as [$label, $href])
                             <a href="{{ $href }}" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-brand-900 hover:text-white hover:ring-brand-900">{{ $label }}</a>
                         @endforeach
