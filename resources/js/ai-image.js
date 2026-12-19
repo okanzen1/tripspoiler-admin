@@ -423,6 +423,31 @@ function allButton(holder) {
     };
     const add = make();
     const stop = make();
+
+    // ChatGPT betiğini kurma / güncelleme yeri: Tampermonkey adresi açınca "Kur" ya da "Güncelle" düğmesini gösterir
+    const script = document.createElement('a');
+    script.href = '/tripspoiler-chatgpt.user.js';
+    script.target = '_blank';
+    script.rel = 'noopener';
+    script.dataset.tip = t('Tampermonkey açılır: "Kur" ya da "Güncelle"ye bas. Sürüm numarası buradakiyle aynı olmalı.');
+    script.className = tile
+        ? 'group flex h-full min-h-[4.5rem] w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-emerald-200'
+        : 'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-50';
+    script.innerHTML = tile
+        ? `<span class="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-sm">${svg('<path d="M12 3v12M7 10l5 5 5-5M5 21h14" />', 'size-5')}</span>`
+            + '<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-slate-900"></span><span class="block text-xs text-slate-500"></span></span>'
+        : `${svg('<path d="M12 3v12M7 10l5 5 5-5M5 21h14" />', 'size-4')}<span></span>`;
+    const [scriptTitle, scriptSub] = tile ? script.querySelectorAll('.flex-1 > span') : [script.querySelector(':scope > span')];
+    scriptTitle.textContent = t('ChatGPT betiğini kur / güncelle');
+    if (tile && scriptSub) scriptSub.textContent = t('Tampermonkey betiği');
+    holder.append(script);
+    // güncel sürümü betiğin kendisinden oku (önbelleğe alınmıyor)
+    fetch('/tripspoiler-chatgpt.user.js', { cache: 'no-store' }).then((r) => r.text()).then((text) => {
+        const version = text.match(/@version\s+([\d.]+)/)?.[1];
+        if (!version) return;
+        if (tile && scriptSub) scriptSub.textContent = t('Tampermonkey betiği · güncel sürüm :v', { v: version });
+        else scriptTitle.textContent = t('ChatGPT betiği :v', { v: version });
+    }).catch(() => {});
     const scope = holder.dataset.aiScope || (serverJobs ? t('Bütün sayfalardakiler, sırayla tek tek') : t('Bu sayfadakiler, sırayla tek tek'));
 
     // kart / başlık düğmesi çizimi; renk: mor (üret), kırmızı (durdur)
