@@ -223,6 +223,10 @@
         {{-- 4 ŞEHİRLER: liste --}}
         @php
             $rows = $page->key === 'blog' ? $archCities->map(fn ($r) => $r['city']) : $rowCities;
+            // resmi olmayan şehirler en altta (kendi aralarında alfabetik); resim gelince yerine döner
+            if ($hasImages) {
+                $rows = $rows->sortBy(fn ($c) => $cityBanners->get($c->id)?->image ? 0 : 1)->values();
+            }
         @endphp
         @if ($rows->isNotEmpty())
             <x-admin.card class="scroll-mt-20 overflow-hidden" id="sehirler">
