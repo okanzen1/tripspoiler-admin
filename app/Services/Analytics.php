@@ -259,8 +259,9 @@ class Analytics
             ->groupBy('who')->map(fn ($sessions) => $sessions->sum(fn ($s) => max(0, strtotime((string) $s->ended) - strtotime((string) $s->started))));
 
         $rows = Visit::query()->whereIn('id', $groups->pluck('last_id')->merge($groups->pluck('first_id')))->get()->keyBy('id');
+        // Partner sütunu: kaç tıklama + hangi partnere, hangi linke gitti (en yeni önce)
         $clicks = AffiliateClick::query()->whereIn(DB::raw('COALESCE(ip_hash, visitor_id)'), $groups->pluck('who'))
-            ->selectRaw('COALESCE(ip_hash, visitor_id) as who, COUNT(*) as total')->groupBy('who')->pluck('total', 'who');
+            ->selectRaw('COALESCE(ip_hash, visitor_id) as who, partner, target_url, created_at')->latest('id')->get()->groupBy('who');
 
         return $groups->map(fn ($group) => (object) [
             'who' => $group->who,
@@ -271,7 +272,8 @@ class Analytics
             // ölçülen süre (sekme öndeyken); yoksa sayfalar arası zamandan tahmin; o da yoksa bilinmiyor (null)
             'duration' => (int) $group->measured > 0 ? (int) $group->duration : (($spans[$group->who] ?? 0) > 0 ? (int) $spans[$group->who] : null),
             'estimated' => (int) $group->measured === 0 && ($spans[$group->who] ?? 0) > 0,
-            'clicks' => (int) ($clicks[$group->who] ?? 0),
+            'clicks' => isset($clicks[$group->who]) ? $clicks[$group->who]->count() : 0,
+            'clickList' => isset($clicks[$group->who]) ? $clicks[$group->who]->values() : collect(),
         ]);
     }
 

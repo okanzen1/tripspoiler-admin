@@ -4,6 +4,8 @@
     $countryName = fn (?string $code) => $code ? (\Locale::getDisplayRegion("-{$code}", app()->getLocale()) ?: $code) : __('Bilinmiyor');
     $deviceName = ['mobile' => __('Telefon'), 'tablet' => __('Tablet'), 'desktop' => __('Bilgisayar')];
     // cihaz rozetleri: telefon mor, bilgisayar mavi, tablet turuncu
+    // partner tıklamalarında kayıtlı kısa ad (ör. getyourguide) → panelde görünen ad (ör. GetYourGuide)
+    $partnerNames = \App\Models\Partner::query()->pluck('name', 'slug')->all();
     $deviceTone = ['mobile' => 'bg-violet-50 text-violet-700 ring-violet-200', 'desktop' => 'bg-sky-50 text-sky-700 ring-sky-200', 'tablet' => 'bg-amber-50 text-amber-700 ring-amber-200'];
 @endphp
 
@@ -85,7 +87,21 @@
                         </td>
                         <td class="px-6 py-2.5 text-right">
                             @if ($visitor->clicks)
-                                <span class="rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">{{ $visitor->clicks }}</span>
+                                {{-- hangi partnere tıkladı + gittiği link (tıklayınca yeni sekmede açılır) --}}
+                                <span class="inline-flex flex-col items-end gap-1">
+                                    @foreach ($visitor->clickList->take(3) as $click)
+                                        @php $target = parse_url($click->target_url); @endphp
+                                        <a href="{{ $click->target_url }}" target="_blank" rel="noopener noreferrer" title="{{ $click->target_url }}"
+                                            class="group inline-flex max-w-[15rem] items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1 text-xs ring-1 ring-amber-200 transition hover:bg-amber-100">
+                                            <span class="shrink-0 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-2 py-0.5 text-[10px] font-bold text-white">{{ $partnerNames[$click->partner] ?? \Illuminate\Support\Str::headline($click->partner) }}</span>
+                                            <span class="min-w-0 truncate text-amber-900 group-hover:underline">{{ ($target['path'] ?? '') !== '' && ($target['path'] ?? '') !== '/' ? $target['path'] : ($target['host'] ?? $click->target_url) }}</span>
+                                            <svg class="size-3 shrink-0 text-amber-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+                                        </a>
+                                    @endforeach
+                                    @if ($visitor->clicks > 3)
+                                        <a href="{{ $url }}" class="text-[11px] font-semibold text-amber-700 hover:underline">{{ __('+:count tıklama daha', ['count' => $visitor->clicks - 3]) }}</a>
+                                    @endif
+                                </span>
                             @else
                                 <span class="text-slate-300">—</span>
                             @endif

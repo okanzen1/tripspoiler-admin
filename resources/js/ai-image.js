@@ -128,6 +128,9 @@ function promptFor(input) {
 }
 
 // Paneldeki tek resimlik alanlar (çoklu galeri, logo/avatar ve SVG ikon alanları hariç)
+// data-ai-tiles satırındaki kart düğme görünümü (Blade'deki "Resim seç" kartıyla aynı)
+const TILE = 'flex flex-col items-center justify-center gap-2 rounded-2xl bg-white px-2 py-3 text-center text-xs font-semibold leading-tight text-slate-700 ring-1 ring-slate-200 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md hover:ring-slate-300';
+
 const inputs = [...document.querySelectorAll('input[type="file"][accept*="image"]:not([multiple]):not([data-no-compress])')]
     .filter((input) => {
         const box = input.closest('[data-image-upload]');
@@ -506,9 +509,28 @@ inputs.forEach((input) => {
     hint.className = 'text-xs text-slate-500';
     hint.textContent = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
 
+    // Kart düğmeler (data-ai-tiles satırı, ör. şehir banner penceresi): üçü aynı boyda, ikon üstte, kısa yazı
+    const tiles = row?.dataset.aiTiles !== undefined;
+    if (tiles) {
+        const tile = (button, tone, label) => {
+            const icon = button.querySelector('svg');
+            icon.setAttribute('class', 'size-4');
+            button.className = TILE;
+            button.innerHTML = `<i class="grid size-9 place-items-center rounded-xl text-white shadow-sm ${tone}"></i><span></span>`;
+            button.querySelector('i').append(icon);
+            button.querySelector('span').textContent = label;
+        };
+        tile(open, 'bg-gradient-to-br from-emerald-500 to-emerald-700', t('ChatGPT ile üret'));
+        tile(paste, 'bg-gradient-to-br from-amber-400 to-orange-500', t('Yapıştır'));
+        hint.className = 'mt-2 text-[11px] text-slate-400';
+    }
+
     if (slot) {
         slot.className = 'grid gap-2';
         slot.append(open, paste, hint);
+    } else if (tiles) {
+        label.after(open, paste);
+        row.after(hint);
     } else if (row && row.classList.contains('flex')) {
         label.after(open, paste); // Resim seç · ChatGPT ile üret · Yapıştır (Kaldır en sonda kalır)
         row.after(hint);

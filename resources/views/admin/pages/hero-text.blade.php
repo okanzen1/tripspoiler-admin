@@ -329,19 +329,22 @@
                                                         <span data-note class="absolute bottom-2 right-2 rounded-md bg-slate-950/70 px-2 py-1 text-[11px] font-medium text-white/85">{{ __('Şu an genel resim kullanılıyor') }}</span>
                                                     @endif
                                                 </div>
-                                                <div class="mt-3 flex flex-wrap items-center gap-2">
-                                                    <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-brand-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800">
-                                                        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
-                                                        {{ $desk ? __('Resmi değiştir') : __('Şehre özel resim seç') }}
+                                                {{-- üç eşit kart: bilgisayardan seç · ChatGPT ile üret · yapıştır (son ikisi resources/js/ai-image.js, data-ai-tiles) --}}
+                                                <div class="mt-3 grid grid-cols-3 gap-2" data-ai-tiles>
+                                                    <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl bg-white px-2 py-3 text-center text-xs font-semibold leading-tight text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-slate-300">
+                                                        <i class="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand-800 to-brand-900 text-white shadow-sm">
+                                                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
+                                                        </i>
+                                                        <span>{{ $desk ? __('Resmi değiştir') : __('Bilgisayardan seç') }}</span>
                                                         <input type="file" name="city[{{ $rowCity->id }}]" accept="image/jpeg,image/png,image/webp" class="sr-only" data-ai-size="{{ $spec['desktop'][0][0] }}x{{ $spec['desktop'][0][1] }}">
                                                     </label>
-                                                    @if ($desk)
-                                                        <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-500 hover:bg-red-50 hover:text-red-600">
-                                                            <input type="checkbox" name="remove[city][{{ $rowCity->id }}]" value="1" class="rounded border-slate-300 text-red-600" data-remove-image>{{ __('Kaldır, genel resmi kullan') }}
-                                                        </label>
-                                                    @endif
-                                                    <span class="text-xs font-medium text-emerald-700" data-file-name></span>
                                                 </div>
+                                                <span class="mt-2 block text-xs font-medium text-emerald-700" data-file-name></span>
+                                                @if ($desk)
+                                                    <label class="mt-1 inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-red-50 hover:text-red-600">
+                                                        <input type="checkbox" name="remove[city][{{ $rowCity->id }}]" value="1" class="rounded border-slate-300 text-red-600" data-remove-image>{{ __('Kaldır, genel resmi kullan') }}
+                                                    </label>
+                                                @endif
                                                 @include('admin.partials.image-history', ['slot' => \App\Models\ImageHistory::bannerSlot($page->key, $rowCity->id), 'current' => $banner?->image])
                                             </section>
 
@@ -358,19 +361,21 @@
                                                         {{ __('Telefon') }}
                                                     </p>
                                                     <p class="mt-1 text-sm text-slate-500">{{ $mob ? __('Telefonda bu resim görünür.') : __('Ayrı resim yoksa masaüstü resminden kesilir.') }}</p>
-                                                    <div class="mt-3 flex flex-wrap items-center gap-2">
-                                                        <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50">
-                                                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
-                                                            {{ $mob ? __('Değiştir') : __('Telefon resmi seç') }}
+                                                    <div class="mt-3 grid grid-cols-3 gap-2" data-ai-tiles>
+                                                        <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl bg-white px-2 py-3 text-center text-xs font-semibold leading-tight text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-slate-300">
+                                                            <i class="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand-800 to-brand-900 text-white shadow-sm">
+                                                                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
+                                                            </i>
+                                                            <span>{{ $mob ? __('Değiştir') : __('Bilgisayardan seç') }}</span>
                                                             <input type="file" name="city_mobile[{{ $rowCity->id }}]" accept="image/jpeg,image/png,image/webp" class="sr-only" data-ai-size="{{ $spec['mobile'][0][0] }}x{{ $spec['mobile'][0][1] }}">
                                                         </label>
-                                                        @if ($mob)
-                                                            <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-500 hover:bg-red-50 hover:text-red-600">
-                                                                <input type="checkbox" name="remove[city_mobile][{{ $rowCity->id }}]" value="1" class="rounded border-slate-300 text-red-600" data-remove-image>{{ __('Kaldır') }}
-                                                            </label>
-                                                        @endif
                                                     </div>
-                                                    <span class="mt-1 block text-xs font-medium text-emerald-700" data-file-name></span>
+                                                    <span class="mt-2 block text-xs font-medium text-emerald-700" data-file-name></span>
+                                                    @if ($mob)
+                                                        <label class="mt-1 inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-red-50 hover:text-red-600">
+                                                            <input type="checkbox" name="remove[city_mobile][{{ $rowCity->id }}]" value="1" class="rounded border-slate-300 text-red-600" data-remove-image>{{ __('Kaldır') }}
+                                                        </label>
+                                                    @endif
                                                     @include('admin.partials.image-history', ['slot' => \App\Models\ImageHistory::bannerSlot($page->key, $rowCity->id, true), 'current' => $banner?->image_mobile, 'mobile' => true])
                                                 </div>
                                             </section>
