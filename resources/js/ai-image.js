@@ -7,7 +7,9 @@ import { toast } from './toast';
 import { cancelMany, generate, generateMany, openChatGpt, queueSize, register, stopAll, untried } from './chatgpt-queue';
 
 const RULES = [
+    'This is a brand-new, independent request: ignore all earlier conversations, saved memories and previously created images. Never reuse, copy or imitate an earlier image; start completely from scratch.',
     'The main subject of the image must be exactly the topic of the title above; make it clearly recognizable and the focus of the picture.',
+    'If a city or place is named above, the image must unmistakably show THAT city or place (its own real landmarks, streets, architecture, landscape and character), never another city or a different location.',
     'Absolutely NO trees anywhere: no trees, no palm trees, no forests, no bushes, no hedges.',
     'Do not fall back on a generic scenic landscape or the same skyline view; show the actual subject (the specific place, building, activity, food, object or situation) from a fresh, interesting viewpoint. Vary the composition, angle, light and time of day.',
     'NO text of any kind in the image: no words, letters, numbers, titles, captions, signs, logos or watermarks.',
