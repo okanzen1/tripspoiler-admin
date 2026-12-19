@@ -158,6 +158,8 @@ class TranslationTodo
                     (bool) $model->activity_id => 'activity:' . $model->activity_id,
                     (bool) $model->shop_product_id => 'shop-product:' . $model->shop_product_id,
                     (bool) $model->blog_id => 'blog:' . $model->blog_id,
+                    // gezilecek yerin SSS'leri yerle birlikte çevrilir (ModelTranslator::children)
+                    (bool) $model->attraction_id => 'attraction:' . $model->attraction_id,
                     default => null,
                 } : null;
                 $items[] = ['type' => $type, 'id' => $model->getKey(), 'url' => $owner['url'], 'title' => (string) $owner['title'], 'locales' => $pending, 'missing' => $missing, 'parent' => $parent];
