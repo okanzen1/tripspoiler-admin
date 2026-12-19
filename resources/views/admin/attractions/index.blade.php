@@ -36,7 +36,31 @@
                 <p class="text-sm font-semibold text-slate-900">{{ $filtered ? __('Yer bulunamadı') : __('Henüz yer yok') }}</p>
                 <p class="mt-1 text-sm text-slate-500">{{ $filtered ? __('Filtreyi değiştir.') : __('İlk yeri ekle (ör. Topkapı Sarayı) ve biletlerini bağla.') }}</p>
             </div>
+        @elseif (!$selectedCity && blank($search))
+            {{-- Şehir seçilmemişse önce şehirler listelenir; tıklanınca o şehrin yerleri açılır. Resmi eksik şehirler en altta. --}}
+            <ul class="divide-y divide-slate-100 border-t border-slate-100">
+                @foreach ($menu->filter(fn ($m) => $m['city'])->sortBy(fn ($m) => $m['missing'] ? 1 : 0)->values() as $m)
+                    <li>
+                        <a href="{{ route('attractions.index', array_merge(request()->except('city', 'page'), ['city' => $m['city']->id])) }}" class="group flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3 transition hover:bg-slate-50">
+                            <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-lg leading-none">{{ $m['city']->country?->flag ?: '📍' }}</span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="font-semibold text-slate-900">{{ $m['city']->name }}</p>
+                                    <span class="text-sm text-slate-500">{{ $m['city']->country?->name }} · {{ __(':n yer', ['n' => $m['count']]) }}</span>
+                                    @if ($m['missing'])
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">{{ __(':n resim eksik', ['n' => $m['missing']]) }}</span>
+                                    @endif
+                                </div>
+                            </div>
+                            <span class="text-sm font-semibold text-brand-900 transition group-hover:translate-x-1">{{ __('Aç') }} →</span>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
         @else
+            @if ($selectedCity)
+                <a href="{{ route('attractions.index', request()->except('city', 'page')) }}" class="flex items-center gap-2 border-t border-slate-100 px-6 py-3 text-sm font-semibold text-brand-900 hover:bg-slate-50">← {{ __('Bütün şehirler') }} <span class="font-normal text-slate-400">· {{ $selectedCity->name }}</span></a>
+            @endif
             <ul class="divide-y divide-slate-100 border-t border-slate-100">
                 @foreach ($items as $attraction)
                     <li class="relative flex items-center gap-4 px-6 py-4 transition hover:bg-slate-50/60">
