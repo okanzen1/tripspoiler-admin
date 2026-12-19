@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      4.4
+// @version      4.5
 // @match        https://chatgpt.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
@@ -9,6 +9,8 @@
 // @run-at       document-start
 // @grant        GM_xmlhttpRequest
 // @grant        GM_openInTab
+// @grant        GM_getValue
+// @grant        GM_setValue
 // @grant        window.close
 // @connect      admin.tripspoiler.com
 // @connect      127.0.0.1
@@ -117,8 +119,51 @@
         || /Görsel oluşturuluyor|Görüntü oluşturuluyor|Creating image|Generating image/i.test(document.querySelector('main')?.innerText || '');
 
     // Üretilen resim: alt "Oluşturulan görsel 1" / "Generated image 1", adresi sayfaya gömülü (blob:)
-    const images = () => [...document.querySelectorAll('main img')].filter((img) => img.complete && img.naturalWidth >= 700
-        && (/oluşturulan görsel|generated image|görsel|image/i.test(img.alt) || /^blob:|estuary|oaiusercontent/i.test(img.currentSrc || img.src)));
+    // Sadece bu sohbette, son isteğimizden SONRA gelen cevaplardaki resimler (sayfadaki eski/önerilen resimler değil).
+    // Tarif gönderilmeden önce sayfada duran resimler de hiç sayılmaz (before).
+    const before = new Set();
+    const candidates = () => {
+        const turns = [...document.querySelectorAll('main article, main [data-testid^="conversation-turn"]')];
+        let scope = [];
+        if (turns.length) {
+            const lastUser = turns.map((turn) => !!turn.querySelector('[data-message-author-role="user"]')).lastIndexOf(true);
+            if (lastUser < 0) return [];
+            scope = turns.slice(lastUser + 1).flatMap((turn) => [...turn.querySelectorAll('img')]);
+        } else {
+            scope = [...document.querySelectorAll('main img')];
+        }
+        return scope.filter((img) => img.complete && img.naturalWidth >= 700
+            && (/oluşturulan görsel|generated image|görsel|image/i.test(img.alt) || /^blob:|estuary|oaiusercontent/i.test(img.currentSrc || img.src)));
+    };
+    const images = () => candidates().filter((img) => !before.has(img.currentSrc || img.src));
+
+    // Bütün sekmeler ortak: son 6 saatte panele giden resimlerin parmak izi. Aynı resim başka bir konuya bir daha gitmez.
+    const SENT = 'tripspoiler-sent-prints';
+    const recentPrints = () => {
+        try {
+            return (GM_getValue(SENT, []) || []).filter((entry) => Date.now() - entry.at < 6 * 3600 * 1000);
+        } catch {
+            return [];
+        }
+    };
+    const rememberPrint = (print) => {
+        try {
+            GM_setValue(SENT, [...recentPrints(), { print, u: job.u.split('?')[0], at: Date.now() }].slice(-300));
+        } catch {
+            // saklanamadı: sadece bu sekmedeki kontrol kalır
+        }
+    };
+    const sameAsOther = (print) => {
+        const mine = job.u.split('?')[0];
+        return recentPrints().some((entry) => entry.u !== mine && similar(entry.print, print));
+    };
+    // 8×8 parmak izleri neredeyse aynıysa (sıkıştırma farkı) aynı resim say
+    const similar = (a, b) => {
+        if (a.length !== b.length) return false;
+        let diff = 0;
+        for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
+        return diff <= a.length * 0.08;
+    };
 
     const request = (options) => new Promise((resolve, reject) => GM_xmlhttpRequest({ ...options, onload: resolve, onerror: reject, ontimeout: reject }));
 
@@ -237,6 +282,10 @@
             const bitmap = await bitmapOf(img);
             const { print, light } = probe(bitmap);
             if (job.sent.includes(print)) return tries.set(src, 99); // bu resim zaten gitti
+            if (sameAsOther(print)) { // başka bir konuya giden resmin aynısı: gönderme, hata say
+                tries.set(src, 99);
+                return fail('Sayfada eski bir resim bulundu (başka konuya giden resmin aynısı), gönderilmedi');
+            }
             if (light < 12) { // siyah / boş: resim daha hazır değil, biraz sonra yeniden bak
                 const n = (tries.get(src) || 0) + 1;
                 tries.set(src, n);
@@ -252,6 +301,7 @@
             if (response.status === 403) throw new Error('Bağlantının süresi dolmuş; panelden düğmeye yeniden bas');
             if (response.status < 200 || response.status >= 300) throw new Error('Panel kaydetmedi (' + response.status + ')');
             job.sent.push(print);
+            rememberPrint(print);
             tries.set(src, 99);
             saveJob();
             say('✓ Resim panele kaydedildi' + (job.t ? ': ' + job.t : '') + '. Sohbet siliniyor, sekme kapanacak…', 'ok');
@@ -273,6 +323,7 @@
     let missing = 0;
     setInterval(() => {
         if (Date.now() - job.at > 6 * 3600 * 1000 || uploading || failing) return;
+        if (!seenBusy) candidates().forEach((img) => before.add(img.currentSrc || img.src)); // tarif çizilmeye başlamadan önce duranlar
         if (!location.pathname.startsWith('/c/')) return;
         if (busy()) {
             busySince = busySince || Date.now();
