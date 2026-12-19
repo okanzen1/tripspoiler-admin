@@ -20,7 +20,7 @@
                     <th class="px-3 py-2.5 font-medium">{{ __('Süre') }}</th>
                     <th class="px-3 py-2.5 font-medium">{{ __('İlk geliş') }}</th>
                     <th class="px-3 py-2.5 font-medium">{{ __('Cihaz') }}</th>
-                    <th class="px-6 py-2.5 text-right font-medium">{{ __('Partner') }}</th>
+                    <th class="px-6 py-2.5 font-medium">{{ __('Partner') }}</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -85,10 +85,10 @@
                             <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ring-1 {{ $deviceTone[$last->device] ?? 'bg-slate-50 text-slate-500 ring-slate-200' }}">{{ $deviceName[$last->device] ?? '—' }}</span>
                             <span class="block text-[11px] text-slate-400">{{ collect([$last->browser, $last->os])->filter()->implode(' · ') }}</span>
                         </td>
-                        <td class="px-6 py-2.5 text-right">
+                        <td class="px-6 py-2.5 text-left">
                             @if ($visitor->clicks)
                                 {{-- hangi partnere tıkladı + gittiği link (tıklayınca yeni sekmede açılır) --}}
-                                <span class="inline-flex flex-col items-end gap-1">
+                                <span class="inline-flex flex-col items-start gap-1">
                                     @foreach ($visitor->clickList->take(3) as $click)
                                         @php $target = parse_url($click->target_url); @endphp
                                         <a href="{{ $click->target_url }}" target="_blank" rel="noopener noreferrer" title="{{ $click->target_url }}"
