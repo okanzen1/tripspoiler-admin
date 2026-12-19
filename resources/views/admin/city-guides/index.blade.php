@@ -36,6 +36,19 @@
     @endphp
     <x-admin.badge-note :count="$missingSections->count()" :text="__('Menüdeki kırmızı sayı: yazılmış :n rehber konusunun resmi yok (:cities). Şehre girip “Resim eksik” yazan konulara resim ekle.', ['n' => $missingSections->count(), 'cities' => \App\Models\City::whereIn('id', $missingSections->pluck('city_id')->unique())->pluck('name')->join(', ')])"
         :href="($c = $missingSections->first()?->city_id) ? route('city-guides.show', $c) : null" :link="__('İlk şehre git')" />
+    @php
+        // bütün şehirlerdeki resimsiz (yazılmış) konular: tek düğmeyle sırayla ChatGPT'de (resources/js/ai-image.js)
+        $sectionCities = \App\Models\City::whereIn('id', $missingSections->pluck('city_id')->unique())->pluck('name', 'id');
+        $sectionJobs = $missingSections->map(fn ($section) => [
+            'key' => route('chatgpt-image.status', ['section', $section->id]),
+            'title' => $section->getTranslation('title', 'en', false),
+            'context' => 'City: ' . ($sectionCities[$section->city_id] ?? ''),
+            'auto' => \App\Support\QuickCover::autoUrl('section', $section->id),
+        ])->values();
+    @endphp
+    <div class="mb-5 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
+        <div data-ai-all="tile" data-ai-jobs="{{ $sectionJobs->toJson() }}" data-ai-size="1600x900" data-ai-scope="{{ __('Bütün şehirlerdeki resimsiz konular, sırayla tek tek') }}"></div>
+    </div>
     @if ($cities->isEmpty())
         <x-admin.card class="px-6 py-16 text-center">
             <p class="text-sm font-semibold text-slate-900">{{ __('Henüz yayında şehir yok') }}</p>
