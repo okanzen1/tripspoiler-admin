@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      4.4
+// @version      4.5
 // @match        https://chatgpt.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
@@ -40,6 +40,18 @@
         const started = Date.now();
         let lastClick = 0;
         let done = false;
+        // Panelin gönderdiği tarif (adresteki q=). ChatGPT kutuya bunun yerine eski bir taslağı (ör. önceki resmin tarifi)
+        // koyabiliyor: göndermeden önce kutudaki yazı bununla aynı mı bakılır, değilse silinip doğrusu yazılır.
+        const wanted = params.get('q') || '';
+        const flat = (text) => (text || '').replace(/\s+/g, '');
+        let fixes = 0;
+        const putWanted = (box) => {
+            box.focus();
+            document.execCommand('selectAll', false);
+            document.execCommand('delete', false);
+            document.execCommand('insertText', false, wanted);
+            fixes++;
+        };
         const trySend = () => {
             if (done) return;
             if (Date.now() - started > 5 * 60 * 1000) return stop(); // 5 dk içinde olmazsa vazgeç
@@ -47,7 +59,14 @@
             const box = document.querySelector('#prompt-textarea, .ProseMirror[contenteditable="true"]');
             if (!box) return;
             if (!box.textContent.trim()) {
-                if (lastClick) stop(); // bastıktan sonra kutu boşaldı: gönderildi
+                if (lastClick) return stop(); // bastıktan sonra kutu boşaldı: gönderildi
+                if (wanted && Date.now() - started > 1500 && fixes < 10) putWanted(box); // ChatGPT tarifi koymadı: biz yazarız
+                return;
+            }
+            if (!lastClick && wanted && flat(box.innerText) !== flat(wanted)) {
+                // kutuda başka (eski) bir yazı var: asla onu gönderme
+                if (fixes < 10) putWanted(box);
+                else { stop(); say('ChatGPT kutusundaki yazı panelin tarifiyle aynı değil, gönderilmedi. Kutuyu temizleyip panelden yeniden bas.', 'error'); }
                 return;
             }
             const send = document.querySelector('button[data-testid="send-button"], #composer-submit-button')
