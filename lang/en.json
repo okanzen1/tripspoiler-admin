@@ -1325,5 +1325,12 @@
     "Yakın": "Close",
     "Resim dik. Tamamı-Yakın ile ne kadar sığsın, Sol-Sağ ve Üst-Alt ile nerede dursun seç; kaydedince çerçevede gördüğün kapak olur.": "The image is tall. Use Whole-Close to choose how much fits and Left-Right / Top-Bottom to place it; when you save, what you see in the frame becomes the cover.",
     "Blog sayfasının üstünde böyle görünür": "This is how it looks at the top of the blog page",
-    "Tamamı-Yakın: resmin ne kadarı görünsün. Sol-Sağ, Üst-Alt: nerede dursun. Alttaki kutu blog sayfasında nasıl görüneceğini gösterir.": "Whole-Close: how much of the image shows. Left-Right, Top-Bottom: where it sits. The box below shows how it will look on the blog page."
+    "Tamamı-Yakın: resmin ne kadarı görünsün. Sol-Sağ, Üst-Alt: nerede dursun. Alttaki kutu blog sayfasında nasıl görüneceğini gösterir.": "Whole-Close: how much of the image shows. Left-Right, Top-Bottom: where it sits. The box below shows how it will look on the blog page.",
+    "Ek resimler (slider)": "Extra images (slider)",
+    "Eklersen blogun üstünde kapakla birlikte kayan resimler olur. Kapak her zaman ilk resimdir. Birden fazla seçebilirsin.": "If you add them, they slide together with the cover at the top of the blog. The cover is always the first image. You can pick several.",
+    "Resim ekle": "Add images",
+    "Kaydedince silinecek": "Removed when you save",
+    "Henüz ek resim yok.": "No extra images yet.",
+    "ek resimler": "extra images",
+    "ek resim": "extra image"
 }

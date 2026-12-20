@@ -77,6 +77,12 @@ class Blog extends Model
         return $this->belongsToMany(City::class, 'blog_city');
     }
 
+    /** Kapak dışındaki resimler: sitede yazının üstünde kapakla birlikte slider */
+    public function images(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(BlogImage::class)->orderBy('sort_order')->orderBy('id');
+    }
+
     public function activities(): BelongsToMany
     {
         return $this->belongsToMany(Activity::class)->withPivot('sort_order')->orderByPivot('sort_order');

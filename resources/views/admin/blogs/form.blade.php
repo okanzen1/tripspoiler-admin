@@ -226,6 +226,54 @@
         <section data-step hidden class="space-y-5">
             <x-admin.step-heading :title="__('Kapak görseli')" :description="__('Blog listesinde ve yazının en üstünde görünür. Yatay (ör. 1600x900) bir görsel en iyisi.')" />
             <x-admin.image-upload name="cover" shape="wide" :label="__('Kapak')" :current="($orig = \App\Services\ImageUploader::originalOf($blog->cover_path)) ? \App\Services\ImageUploader::url($orig) : $blog->coverUrl()" :focus="$blog->cover_crop['x'] ?? $blog->cover_focus ?? 50" :crop="$blog->cover_crop" band :contain="(bool) $blog->cover_contain" placeholder="{{ __('Görsel yok') }}" :hint="__('JPG, PNG ya da WebP · en fazla 5 MB · 1600 px\'e küçültülür')" />
+
+            {{-- Ek resimler: sitede yazının üstünde kapakla birlikte slider (kapak ilk resim) --}}
+            <div class="rounded-2xl bg-white p-5 ring-1 ring-slate-200" data-blog-gallery>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-800">{{ __('Ek resimler (slider)') }}</p>
+                        <p class="mt-0.5 text-xs text-slate-500">{{ __('Eklersen blogun üstünde kapakla birlikte kayan resimler olur. Kapak her zaman ilk resimdir. Birden fazla seçebilirsin.') }}</p>
+                    </div>
+                    <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800">
+                        <x-admin.icon name="plus" class="size-4" /> {{ __('Resim ekle') }}
+                        <input type="file" name="gallery[]" multiple accept="image/jpeg,image/png,image/webp" class="sr-only" data-gallery-input />
+                    </label>
+                </div>
+                <div class="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6" data-gallery-grid>
+                    @foreach ($blog->images as $image)
+                        <label class="group relative block aspect-square cursor-pointer overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200 has-checked:ring-2 has-checked:ring-red-500">
+                            <img src="{{ $image->url('sm') }}" alt="" class="size-full object-cover transition group-has-checked:opacity-30" loading="lazy" />
+                            <input type="checkbox" name="remove_gallery[]" value="{{ $image->id }}" class="peer sr-only" />
+                            <span class="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-lg bg-white/95 text-red-600 shadow ring-1 ring-black/5 peer-checked:bg-red-600 peer-checked:text-white" title="{{ __('Kaldır') }}"><x-admin.icon name="trash" class="size-4" /></span>
+                            <span class="absolute inset-x-0 bottom-0 hidden bg-red-600 py-1 text-center text-[11px] font-semibold text-white peer-checked:block">{{ __('Kaydedince silinecek') }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                <p @class(['mt-1 text-xs text-slate-400', 'hidden' => $blog->images->isNotEmpty()]) data-gallery-empty>{{ __('Henüz ek resim yok.') }}</p>
+                @foreach (['gallery', 'gallery.*'] as $key)
+                    @error($key) <p class="mt-2 text-xs font-medium text-red-600">{{ $message }}</p> @enderror
+                @endforeach
+            </div>
+            @push('scripts')
+                <script>
+                    // Ek resimler: seçilenler kaydetmeden önce küçük resim olarak görünür (yeni eklenenler "Yeni" etiketli)
+                    document.querySelectorAll('[data-blog-gallery]').forEach((box) => {
+                        const input = box.querySelector('[data-gallery-input]');
+                        const grid = box.querySelector('[data-gallery-grid]');
+                        input.addEventListener('change', () => {
+                            grid.querySelectorAll('[data-new]').forEach((el) => el.remove());
+                            [...input.files].forEach((file) => {
+                                const tile = document.createElement('div');
+                                tile.dataset.new = '';
+                                tile.className = 'relative aspect-square overflow-hidden rounded-xl bg-slate-100 ring-2 ring-emerald-500';
+                                tile.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="" class="size-full object-cover"><span class="absolute inset-x-0 bottom-0 bg-emerald-600 py-1 text-center text-[11px] font-semibold text-white">{{ __('Yeni') }}</span>`;
+                                grid.append(tile);
+                            });
+                            box.querySelector('[data-gallery-empty]').classList.toggle('hidden', grid.children.length > 0);
+                        });
+                    });
+                </script>
+            @endpush
         </section>
 
         {{-- 4. Etiketler ve aktiviteler --}}

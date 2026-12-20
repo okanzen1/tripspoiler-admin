@@ -168,6 +168,16 @@ class ImageUploader
     }
 
     /**
+     * Blogun ek resmi (yazının üstündeki slider): en fazla 1600x1600 + küçük kopya.
+     *
+     * @return array{path: string, width: int, height: int}
+     */
+    public function blogImage(UploadedFile|string $file): array
+    {
+        return $this->save('blogs', $this->images->read($file)->scaleDown(1600, 1600), 82, small: true);
+    }
+
+    /**
      * Yazı içi görsel (editörden eklenen): en fazla 1200 genişlik.
      *
      * @return array{path: string, width: int, height: int}

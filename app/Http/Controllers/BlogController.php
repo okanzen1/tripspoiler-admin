@@ -98,6 +98,7 @@ class BlogController extends Controller
             $this->fill($blog, $request);
             $blog->save();
             $this->syncActivities($blog, $request);
+            $this->syncGallery($blog, $request);
             $blog->cities()->sync($request->validated('city_ids') ?? []);
             FaqSync::sync($blog->faqs(), $request->validated('faqs') ?? []);
 
@@ -178,7 +179,7 @@ class BlogController extends Controller
 
     public function edit(Blog $blog)
     {
-        return view('admin.blogs.form', $this->formData($blog->load(['activities', 'faqs', 'cities'])));
+        return view('admin.blogs.form', $this->formData($blog->load(['activities', 'faqs', 'cities', 'images'])));
     }
 
     public function update(BlogRequest $request, Blog $blog)
@@ -187,6 +188,7 @@ class BlogController extends Controller
             $this->fill($blog, $request);
             $blog->save();
             $this->syncActivities($blog, $request);
+            $this->syncGallery($blog, $request);
             $blog->cities()->sync($request->validated('city_ids') ?? []);
             FaqSync::sync($blog->faqs(), $request->validated('faqs') ?? []);
         });
@@ -197,6 +199,7 @@ class BlogController extends Controller
     public function destroy(Blog $blog)
     {
         $this->uploader->delete($blog->cover_path);
+        $blog->images->each->delete(); // ek resimler dosyalarıyla birlikte
         $blog->delete();
 
         return redirect()->route('blogs.index')->with('success', __('":name" silindi.', ['name' => $blog->title]));
@@ -354,6 +357,19 @@ class BlogController extends Controller
 
         if ($request->has('cover_focus')) {
             $blog->cover_focus = (int) $request->input('cover_focus');
+        }
+    }
+
+    /** Ek resimler (slider): işaretlenenler silinir, yeni seçilenler sona eklenir */
+    private function syncGallery(Blog $blog, BlogRequest $request): void
+    {
+        $remove = array_map('intval', $request->validated('remove_gallery') ?? []);
+        if ($remove) {
+            $blog->images()->whereIn('id', $remove)->get()->each->delete(); // dosyalarıyla birlikte
+        }
+        $next = ((int) $blog->images()->max('sort_order')) + 1;
+        foreach (array_values($request->file('gallery', [])) as $i => $file) {
+            $blog->images()->create([...$this->uploader->blogImage($file), 'sort_order' => $next + $i]);
         }
     }
 

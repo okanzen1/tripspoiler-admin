@@ -162,4 +162,57 @@ class BlogTest extends TestCase
             ->assertOk()->assertJsonStructure(['message', 'url']);
         $this->assertNotNull($blog->fresh()->cover_path);
     }
+
+    public function test_tall_cover_keeps_original_and_settings_and_shows_whole(): void
+    {
+        $blog = Blog::create(['title' => ['en' => 'Dress'], 'slug' => 'dress']);
+        $send = fn (array $data) => $this->actingAs($this->editor)->put(route('blogs.update', $blog), ['title' => 'Dress', 'slug' => 'dress', 'active' => '0', ...$data]);
+
+        // dik resim, "Tamamı": orijinal saklanır, sitede tamamı gösterilir
+        $send(['cover' => UploadedFile::fake()->image('d.jpg', 900, 1600), 'cover_focus' => 50, 'cover_focus_y' => 50, 'cover_zoom' => 0, 'cover_crop_changed' => 1]);
+        $blog->refresh();
+        $this->assertTrue($blog->cover_contain);
+        $this->assertSame(['x' => 50, 'y' => 50, 'zoom' => 0], $blog->cover_crop);
+        $this->assertNotNull(\App\Services\ImageUploader::originalOf($blog->cover_path));
+        [$w, $h] = getimagesize(Storage::disk('media')->path($blog->cover_path));
+        $this->assertSame([1600, 900], [$w, $h]);
+
+        // ayara dokunmadan kaydet: hiçbir şey değişmez
+        $path = $blog->cover_path;
+        $send(['cover_focus' => 50, 'cover_focus_y' => 50, 'cover_zoom' => 0]);
+        $this->assertSame($path, $blog->fresh()->cover_path);
+        $this->assertTrue($blog->fresh()->cover_contain);
+
+        // "Yakın"a çekip kaydet: orijinalden yeniden yapılır, alanı doldurur
+        $send(['cover_focus' => 50, 'cover_focus_y' => 20, 'cover_zoom' => 100, 'cover_crop_changed' => 1]);
+        $blog->refresh();
+        $this->assertNotSame($path, $blog->cover_path);
+        $this->assertFalse($blog->cover_contain);
+        $this->assertSame(['x' => 50, 'y' => 20, 'zoom' => 100], $blog->cover_crop);
+        $this->assertNotNull(\App\Services\ImageUploader::originalOf($blog->cover_path));
+        Storage::disk('media')->assertMissing($path);
+
+        // düzenleme sayfası orijinali ve ayarları gösterir
+        $this->get(route('blogs.edit', $blog))->assertOk()->assertSee('-orig.webp', false)->assertSee('name="cover_focus_y" min="0" max="100" step="5" value="20"', false);
+    }
+
+    public function test_gallery_images_can_be_added_and_removed(): void
+    {
+        $blog = Blog::create(['title' => ['en' => 'Gallery'], 'slug' => 'gallery']);
+        $send = fn (array $data) => $this->actingAs($this->editor)->put(route('blogs.update', $blog), ['title' => 'Gallery', 'slug' => 'gallery', 'active' => '0', ...$data]);
+
+        $send(['gallery' => [UploadedFile::fake()->image('a.jpg', 1200, 800), UploadedFile::fake()->image('b.jpg', 800, 1200)]])->assertSessionHasNoErrors();
+        $images = $blog->images()->get();
+        $this->assertCount(2, $images);
+        Storage::disk('media')->assertExists($images[0]->path);
+
+        $send(['remove_gallery' => [$images[0]->id], 'gallery' => [UploadedFile::fake()->image('c.jpg', 1000, 1000)]]);
+        $left = $blog->images()->get();
+        $this->assertCount(2, $left);
+        $this->assertSame($images[1]->id, $left[0]->id); // sıra korunur, yeni sona
+        Storage::disk('media')->assertMissing($images[0]->path);
+
+        $this->delete(route('blogs.destroy', $blog));
+        Storage::disk('media')->assertMissing($left[0]->path);
+    }
 }

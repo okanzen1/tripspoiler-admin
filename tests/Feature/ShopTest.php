@@ -108,12 +108,20 @@ class ShopTest extends TestCase
         $this->assertStringNotContainsString('furs.test', ActivityLog::all()->toJson());
     }
 
-    public function test_editor_cannot_manage_sellers(): void
+    public function test_editor_manages_sellers_but_never_sees_saved_email(): void
     {
-        $this->actingAs($this->editor)->get(route('shop-sellers.index'))->assertRedirect(route('analytics.index'));
-        $this->actingAs($this->editor)->post(route('shop-sellers.store'), ['name' => 'X', 'contact_email' => 'x@y.test'])->assertForbidden();
-        // editörün Mağaza sekmelerinde Satıcılar görünmez
-        $this->actingAs($this->editor)->get(route('shop-products.index'))->assertOk()->assertDontSee(route('shop-sellers.index'));
+        $email = $this->seller->contact_email;
+        $this->actingAs($this->editor)->get(route('shop-products.index'))->assertOk()->assertSee(route('shop-sellers.index'));
+        $this->actingAs($this->editor)->get(route('shop-sellers.index'))->assertOk()->assertDontSee($email);
+        $this->actingAs($this->editor)->get(route('shop-sellers.edit', $this->seller))->assertOk()->assertDontSee($email);
+
+        // e-postayı boş bırakırsa eskisi kalır
+        $this->actingAs($this->editor)->put(route('shop-sellers.update', $this->seller), ['name' => 'Renamed', 'contact_email' => '', 'active' => '1'])->assertSessionHasNoErrors();
+        $this->assertSame('Renamed', $this->seller->fresh()->name);
+        $this->assertSame($email, $this->seller->fresh()->contact_email);
+
+        $this->actingAs($this->editor)->post(route('shop-sellers.store'), ['name' => 'New', 'contact_email' => 'new@seller.test', 'active' => '1'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('shop_sellers', ['name' => 'New']);
     }
 
     public function test_seller_with_products_cannot_be_deleted(): void
