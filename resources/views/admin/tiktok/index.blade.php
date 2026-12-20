@@ -6,7 +6,7 @@
     $btn = 'inline-flex items-center justify-center gap-2 rounded-xl bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800';
     $tt = 'inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-sm ring-2 ring-[#25F4EE]/60 transition hover:bg-slate-800';
     $public = $privacy !== null && in_array('PUBLIC_TO_EVERYONE', $privacy, true) && !\App\Services\TikTok::privateOnly();
-    $steps = [[__('Uygulama'), $hasApp], [__('Alan adı'), (bool) $verifyFile], [__('Hesap'), $connected], [__('Herkese açık'), $public]];
+    $steps = [[__('Uygulama'), $hasApp], [__('Alan adı'), (bool) $verifyFiles], [__('Hesap'), $connected], [__('Herkese açık'), $public]];
     $copy = fn (string $text) => '<div class="mt-2 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200"><code class="min-w-0 flex-1 truncate text-xs text-slate-700">' . e($text) . '</code><button type="button" class="shrink-0 text-xs font-semibold text-brand-900 hover:underline" onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent); this.textContent = ' . e(json_encode(__('Kopyalandı ✓'))) . '">' . e(__('Kopyala')) . '</button></div>';
 @endphp
 
@@ -87,16 +87,16 @@
                 <li>{{ __('"URL prefix" doğrulamasında TikTok\'un verdiği "tiktok….txt" dosyasını indir ve buraya yükle.') }}</li>
                 <li>{{ __('TikTok\'ta "Verify"a bas.') }}</li>
             </ol>
-            @if ($verifyFile)
-                <p class="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-                    <span class="size-2 rounded-full bg-emerald-500"></span>{{ __('Yüklendi:') }}
-                    <a href="{{ url($verifyFile['name']) }}" target="_blank" rel="noopener" class="underline">{{ $verifyFile['name'] }}</a>
+            @foreach (array_keys($verifyFiles) as $name)
+                <p class="mt-2 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                    <span class="size-2 shrink-0 rounded-full bg-emerald-500"></span>{{ __('Yüklendi:') }}
+                    <a href="{{ url($name) }}" target="_blank" rel="noopener" class="truncate underline">{{ $name }}</a>
                 </p>
-            @endif
+            @endforeach
             <form method="POST" action="{{ route('tiktok.verify') }}" enctype="multipart/form-data" class="mt-3 space-y-3">
                 @csrf
                 <input type="file" name="file" accept=".txt,text/plain" required class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-200" />
-                <button type="submit" class="{{ $btn }}">{{ $verifyFile ? __('Yeni dosya yükle') : __('Yükle') }}</button>
+                <button type="submit" class="{{ $btn }}">{{ $verifyFiles ? __('Bir dosya daha yükle') : __('Yükle') }}</button>
             </form>
         </x-admin.card>
 

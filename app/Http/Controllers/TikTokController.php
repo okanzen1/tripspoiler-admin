@@ -35,7 +35,7 @@ class TikTokController extends Controller
             'account' => TikTok::account(),
             'redirectUri' => TikTok::redirectUri(),
             'mediaPrefix' => TikTok::mediaPrefix(),
-            'verifyFile' => TikTok::verifyFile(),
+            'verifyFiles' => TikTok::verifyFiles(),
             'privacy' => $privacy,
             'infoError' => $infoError,
         ]);
@@ -66,7 +66,7 @@ class TikTokController extends Controller
         if (!preg_match('/^tiktok[A-Za-z0-9]{4,80}\.txt$/', $name) || !str_starts_with($content, 'tiktok-developers-site-verification=') || strlen($content) > 200) {
             return back()->with('error', __('Bu TikTok\'un doğrulama dosyası değil. TikTok\'tan indirdiğin "tiktok….txt" dosyasını seç.'));
         }
-        Setting::put('tiktok_verify_file', json_encode(['name' => $name, 'content' => $content]));
+        TikTok::addVerifyFile($name, $content);
 
         return back()->with('success', __('Dosya yüklendi. Şimdi TikTok\'ta "Verify" düğmesine bas.'));
     }
@@ -108,9 +108,9 @@ class TikTokController extends Controller
     /** Herkese açık: https://admin…/tiktokXXXX.txt (TikTok alan adı doğrulaması) */
     public function verifyFile(string $name)
     {
-        $file = TikTok::verifyFile();
-        abort_unless($file && hash_equals($file['name'], $name . '.txt'), 404);
+        $content = TikTok::verifyFiles()[$name . '.txt'] ?? null;
+        abort_unless($content !== null, 404);
 
-        return response($file['content'], 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+        return response($content, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 }

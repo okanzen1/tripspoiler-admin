@@ -229,6 +229,12 @@ class SocialPublishTest extends TestCase
         auth()->logout();
         $this->get('/tiktokAbC123xyz.txt')->assertOk()->assertSeeText('tiktok-developers-site-verification=AbC123xyz');
         $this->get('/tiktokOther999.txt')->assertNotFound();
+        // ikinci dosya (Production) eklenir, ilki silinmez
+        $second = UploadedFile::fake()->createWithContent('tiktokSecond123.txt', 'tiktok-developers-site-verification=Second123');
+        $this->actingAs($admin)->post(route('tiktok.verify'), ['file' => $second])->assertSessionHas('success');
+        auth()->logout();
+        $this->get('/tiktokSecond123.txt')->assertOk()->assertSeeText('verification=Second123');
+        $this->get('/tiktokAbC123xyz.txt')->assertOk();
 
         $this->actingAs($admin)->get(route('tiktok.connect'))->assertRedirectContains('https://www.tiktok.com/v2/auth/authorize/?client_key=awkey123');
         $state = session('tiktok_state');

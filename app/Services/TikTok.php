@@ -63,12 +63,27 @@ class TikTok
         return preg_replace('~^(https?://[^/]+).*$~', '$1', $url) . '/';
     }
 
-    /** Panelden yüklenen doğrulama dosyası: ['name' => 'tiktokXXXX.txt', 'content' => '…'] */
-    public static function verifyFile(): ?array
+    /**
+     * Panelden yüklenen doğrulama dosyaları (Sandbox ve Production ayrı dosya verir; hepsi saklanır, son 10):
+     * ['tiktokXXXX.txt' => 'tiktok-developers-site-verification=…', …]. Eski tek dosya ayarı da okunur.
+     */
+    public static function verifyFiles(): array
     {
-        $file = json_decode((string) Setting::get('tiktok_verify_file'), true);
+        $files = json_decode((string) Setting::get('tiktok_verify_files'), true);
+        $files = is_array($files) ? $files : [];
+        $old = json_decode((string) Setting::get('tiktok_verify_file'), true);
+        if (is_array($old) && !empty($old['name']) && !isset($files[$old['name']])) {
+            $files = [$old['name'] => $old['content']] + $files;
+        }
 
-        return is_array($file) && !empty($file['name']) ? $file : null;
+        return $files;
+    }
+
+    public static function addVerifyFile(string $name, string $content): void
+    {
+        $files = array_slice([$name => $content] + array_diff_key(self::verifyFiles(), [$name => true]), 0, 10, true);
+        Setting::put('tiktok_verify_files', json_encode($files));
+        Setting::put('tiktok_verify_file', null);
     }
 
     public function authorizeUrl(string $state): string
