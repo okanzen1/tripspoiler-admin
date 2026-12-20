@@ -11,8 +11,18 @@ export const ENGINES = ['chatgpt', 'gemini'];
 const SLOT_MS = 6 * 60 * 1000;
 const LIMIT = /sınır|limit|too many|çok fazla/i; // günlük sınır yazısını tanımak için
 const DAILY = /günlük|daily|saat sonra|hours?\b|yenilenecek|resets?\b|bugün|today|yarın|tomorrow/i; // günlük sınır: saatlerce açılmaz, sıra durur
-const STORE = 'ts-chatgpt-queue';
-const LEADER = 'ts-chatgpt-leader';
+// 2026-12-20: sıra yeni anahtara taşındı (adresler kısaltılmış saklanır); eski anahtar bir kez taşınıp silinir.
+// Yeni lider anahtarı: yenilenmemiş eski panel sekmeleri yeni sırayı yürütmesin.
+const STORE = 'ts-image-queue';
+const OLD_STORE = 'ts-chatgpt-queue';
+const LEADER = 'ts-image-leader';
+
+// Tarifin her resimde aynı olan uzun kurallar kısmı sırada saklanmaz (tarayıcı hafızası ~5 MB; 1500 resimde doluyordu):
+// yerine ~R~ yazılır, ChatGPT / Gemini açılırken geri konur. Kurallar ai-image.js'den gelir (setPacker).
+let packed = '';
+export const setPacker = (encodedRules) => { packed = encodedRules; };
+const pack = (url) => (packed && url?.includes(packed) ? url.split(packed).join('~R~') : url);
+const unpack = (url) => (packed ? url.split('~R~').join(packed) : url);
 const me = Math.random().toString(36).slice(2);
 const rows = new Map(); // durum adresi → satırın düğme işlevleri { busy, queued(n), idle, failed(msg), saved(url) }
 
@@ -20,6 +30,17 @@ const engineOf = (entry) => (entry.engine === 'gemini' ? 'gemini' : 'chatgpt'); 
 
 const load = () => {
     try {
+        if (!localStorage.getItem(STORE) && localStorage.getItem(OLD_STORE)) {
+            const old = localStorage.getItem(OLD_STORE);
+            localStorage.removeItem(OLD_STORE); // önce sil: yer açılsın
+            try {
+                const queue = JSON.parse(old);
+                ['running', 'waiting'].forEach((list) => queue[list]?.forEach((entry) => { entry.url = pack(entry.url); }));
+                localStorage.setItem(STORE, JSON.stringify(queue));
+            } catch {
+                localStorage.setItem(OLD_STORE, old); // taşınamadı: eskisi kalsın
+            }
+        }
         const queue = JSON.parse(localStorage.getItem(STORE));
         if (queue?.running && queue?.waiting) {
             const out = { tried: {}, paused: {}, done: {}, ...queue, failed: {} }; // kırmızı (hata) durumu artık yok
@@ -48,7 +69,8 @@ const pausedFor = (queue, engine) => (queue.paused[engine] || 0) > Date.now();
 
 const paint = (queue = load()) => rows.forEach((row, key) => {
     const entry = queue.waiting.find((other) => other.key === key);
-    if (queue.running.some((other) => other.key === key)) row.busy();
+    const running = queue.running.find((other) => other.key === key);
+    if (running) row.busy(engineOf(running));
     else if (entry) {
         const engine = engineOf(entry);
         const n = queue.waiting.filter((other) => engineOf(other) === engine).findIndex((other) => other.key === key) + 1;
@@ -57,15 +79,23 @@ const paint = (queue = load()) => rows.forEach((row, key) => {
     else row.idle();
 });
 
+// Kaydedilemezse (hafıza doldu) false döner ve uyarı çıkar; sessizce kaybolmaz
 const save = (queue) => {
-    localStorage.setItem(STORE, JSON.stringify(queue));
+    ['running', 'waiting'].forEach((list) => queue[list].forEach((entry) => { entry.url = pack(entry.url); }));
+    try {
+        localStorage.setItem(STORE, JSON.stringify(queue));
+    } catch {
+        toast(t('Sıra tarayıcı hafızasına sığmadı, eklenemedi. Önce bir kısmının bitmesini bekle ya da daha azını ekle.'), true);
+        return false;
+    }
     paint(queue);
+    return true;
 };
 
 // ChatGPT'yi / Gemini'yi aç: Tampermonkey betiği kuruluysa arka sekmede (panel önde kalır), değilse yeni sekmede.
 // Gemini'yi arka sekmede açmayı betik 5.0'dan beri bilir.
 export function openChatGpt(url, engine = current()) {
-    url = urlFor(url, engine);
+    url = urlFor(unpack(url), engine);
     const helper = document.documentElement.dataset.tsHelper;
     if (helper && (engine !== 'gemini' || parseFloat(helper) >= 5)) {
         document.dispatchEvent(new CustomEvent('tripspoiler-open', { detail: url }));
@@ -178,7 +208,7 @@ export function generate(entry, engine = current()) {
     }
     delete queue.failed[entry.key]; // kırmızıydı: yeniden dene
     queue.waiting.push({ ...entry, engine });
-    save(queue);
+    if (!save(queue)) return;
     const name = engineName(engine);
     const ahead = queue.waiting.filter((other) => engineOf(other) === engine).length;
     if (pausedFor(queue, engine)) {
@@ -208,7 +238,7 @@ export function generateMany(entries, force = false, engine = current()) {
         return toast(t('Yeni alınacak resim yok: hepsi ya sırada ya da daha önce denendi. Tek tek denemek için satırdaki düğmeye bas.'));
     }
     queue.waiting.push(...fresh.map((entry) => ({ ...entry, engine })));
-    save(queue);
+    if (!save(queue)) return;
     const name = engineName(engine);
     const note = skipped ? ' ' + t('(:n tanesi daha önce denendiği için alınmadı.)', { n: skipped }) : '';
     toast((pausedFor(queue, engine)

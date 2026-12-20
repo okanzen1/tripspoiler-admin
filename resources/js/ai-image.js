@@ -4,8 +4,8 @@
 // ChatGPT'de resmi kopyalayıp panelde Ctrl+V yapınca resim, son kullanılan resim alanına yerleşir.
 import { t } from './i18n';
 import { toast } from './toast';
-import { cancelMany, countType, generate, generateMany, lane, moveType, openChatGpt, queueSize, register, stopAll, typeOf, untried } from './chatgpt-queue';
-import { current, engineName, engineSwitch, modeName, onModeChange } from './image-engine';
+import { cancelMany, countType, generate, generateMany, lane, moveType, openChatGpt, queueSize, register, setPacker, stopAll, typeOf, untried } from './chatgpt-queue';
+import { engineName } from './image-engine';
 
 const RULES = [
     'This is a brand-new, independent request: ignore all earlier conversations, saved memories and previously created images. Never reuse, copy or imitate an earlier image; start completely from scratch.',
@@ -22,6 +22,9 @@ const RULES = [
     'Photorealistic, like a professional travel photograph: natural colors, sharp details, no illustration or cartoon style.',
     'Do not ask me any questions; create the image directly.',
 ];
+
+// Sırada tarifin bu kısmı kısaltılarak saklanır (chatgpt-queue.js pack/unpack): adreste aynen geçtiği hâli
+setPacker(encodeURIComponent(RULES.map((rule) => '- ' + rule).join('\n')));
 
 const clean = (text) => (text || '').replace(/\s+/g, ' ').trim();
 
@@ -206,38 +209,53 @@ function quickRow(input) {
     const small = 'grid size-9 shrink-0 place-items-center rounded-lg shadow-sm transition';
     const svg = (paths) => `<svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
     const ICON_OPEN = svg('<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>');
+    const ICON_GEMINI = svg('<path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/>');
     const ICON_PASTE = svg('<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>');
     const ICON_BUSY = svg('<path d="M21 12a9 9 0 1 1-6.2-8.6"/>').replace('class="size-[18px]"', 'class="size-[18px] animate-spin"');
     const ICON_WAIT = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
     const ICON_FAIL = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 17h.01"/>');
     const pasteIdle = () => { paste.innerHTML = ICON_PASTE; paste.dataset.tip = t('Kopyaladığın resmi kaydet'); };
+    // İki üret düğmesi: yeşil = ChatGPT ile üret, mavi = Gemini ile üret (basılan aracın sırasına girer) + yapıştır.
+    // Resmi yoksa parlak, resmi varsa soluk: hangi satırın eksik olduğu bir bakışta görünsün.
+    // Sıraya girince o aracın düğmesi değişir: sırada = gri saat, üretiliyor = dönen; bitince eski hâline döner.
     const open = document.createElement('button');
     open.type = 'button';
-    // Resmi yoksa parlak (yeşil + turuncu), resmi varsa soluk: hangi satırın eksik olduğu bir bakışta görünsün
-    // Tıklanınca renk değişir: sırada = gri, üretiliyor = mavi; bitince eski rengine döner
+    const gem = document.createElement('button');
+    gem.type = 'button';
+    const buttons = { chatgpt: open, gemini: gem };
+    const IDLE_ICON = { chatgpt: ICON_OPEN, gemini: ICON_GEMINI };
+    const idleTip = (engine) => t(':engine ile resim üret', { engine: engineName(engine) });
     let state = 'idle';
+    let stateEngine = 'chatgpt'; // sırada / üretilen iş hangi araçta
+    let stateIcon = ICON_OPEN;
+    let stateTip = '';
     let hasImageNow = false;
     const paint = (hasImage = hasImageNow) => {
         hasImageNow = hasImage;
-        open.className = small + (state === 'failed' ? ' bg-red-600 text-white ring-2 ring-red-200 hover:bg-red-700'
-            : state === 'busy' ? ' bg-sky-600 text-white ring-2 ring-sky-200 hover:bg-sky-700'
-            : state === 'queued' ? ' bg-slate-500 text-white ring-2 ring-slate-200 hover:bg-slate-600'
-            : hasImage ? ' bg-white text-violet-500 ring-1 ring-slate-200 hover:bg-violet-50 hover:text-violet-700' : ' bg-violet-600 text-white hover:bg-violet-700');
+        Object.entries(buttons).forEach(([engine, button]) => {
+            const mine = state !== 'idle' && engine === stateEngine;
+            const green = engine === 'chatgpt';
+            button.className = small + (mine
+                ? (state === 'failed' ? ' bg-red-600 text-white ring-2 ring-red-200 hover:bg-red-700'
+                    : state === 'busy' ? (green ? ' bg-emerald-700 text-white ring-2 ring-emerald-200' : ' bg-blue-700 text-white ring-2 ring-blue-200')
+                    : ' bg-slate-500 text-white ring-2 ring-slate-200 hover:bg-slate-600')
+                : hasImage ? (green ? ' bg-white text-emerald-600 ring-1 ring-slate-200 hover:bg-emerald-50' : ' bg-white text-blue-600 ring-1 ring-slate-200 hover:bg-blue-50')
+                : (green ? ' bg-emerald-600 text-white hover:bg-emerald-700' : ' bg-blue-600 text-white hover:bg-blue-700'));
+            button.innerHTML = mine ? stateIcon : IDLE_ICON[engine];
+            button.dataset.tip = mine ? stateTip : (state !== 'idle' ? t('Önce öbür sıradakini bitir ya da iptal et') : (input.dataset.aiTip && engine === 'chatgpt' ? input.dataset.aiTip : idleTip(engine)));
+            button.setAttribute('aria-label', idleTip(engine));
+        });
         paste.className = small + (hasImage ? ' bg-white text-amber-500 ring-1 ring-slate-200 hover:bg-amber-50 hover:text-amber-700' : ' bg-amber-500 text-white hover:bg-amber-600') + ' disabled:opacity-70';
     };
-    const openTip = () => t(':engine ile resim üret', { engine: modeName() });
-    open.innerHTML = ICON_OPEN;
-    open.dataset.tip = openTip();
-    open.setAttribute('aria-label', t('Resim üret'));
     const paste = document.createElement('button');
     paste.type = 'button';
     paste.setAttribute('aria-label', t('Kopyaladığın resmi kaydet'));
     pasteIdle();
     paint(input.dataset.aiHasImage !== undefined);
-    slot.append(open, paste, engineSwitch('small')); // 3. düğme: bu satırın resim düğmesi ChatGPT mi Gemini mi sırasına eklesin
+    slot.append(open, gem, paste);
 
     ['pointerenter', 'click'].forEach((type) => row.addEventListener(type, () => (active = input)));
-    const setOpen = (icon, tip, next) => { open.innerHTML = icon; open.dataset.tip = tip; state = next; paint(); };
+    const setOpen = (icon, tip, next, engine = stateEngine) => { stateIcon = icon; stateTip = tip; state = next; stateEngine = engine === 'gemini' ? 'gemini' : 'chatgpt'; paint(); };
     // Aktivite: bir düğme birden çok resim (galeri) üretir; her resim sırada ayrı iş, düğme hepsinin ortak durumunu gösterir
     let rowJobs = null;
     try {
@@ -252,19 +270,20 @@ function quickRow(input) {
             const busy = list.filter((entry) => entry.state === 'busy').length;
             const queued = list.filter((entry) => entry.state === 'queued');
             const left = busy + queued.length;
-            if (busy) setOpen(ICON_BUSY, t('Üretiliyor · kalan :n resim · basınca iptal edilir', { n: left }), 'busy');
+            const engine = list.find((entry) => entry.state !== 'idle')?.engine;
+            if (busy) setOpen(ICON_BUSY, t(':engine üretiyor · kalan :n resim · basınca iptal edilir', { engine: engineName(engine), n: left }), 'busy', engine);
             else if (queued.length) {
                 const first = Math.min(...queued.map((entry) => entry.n));
                 const resumeAt = queued.find((entry) => entry.resumeAt)?.resumeAt;
                 setOpen(ICON_WAIT, resumeAt
                     ? t(':engine sırasında (:n resim) · günlük sınır dolu, saat :time\'de kendiliğinden başlar · basınca sıradan çıkar', { engine: engineName(queued[0].engine), n: left, time: resumeAt })
-                    : t(':engine sırasında (:n resim, ilki :first.) · basınca sıradan çıkar', { engine: engineName(queued[0].engine), n: left, first }), 'queued');
-            } else setOpen(ICON_OPEN, input.dataset.aiTip || openTip(), 'idle');
+                    : t(':engine sırasında (:n resim, ilki :first.) · basınca sıradan çıkar', { engine: engineName(queued[0].engine), n: left, first }), 'queued', engine);
+            } else setOpen(ICON_OPEN, '', 'idle');
         };
         rowJobs.forEach((entry) => {
             states.set(entry.key, { state: 'idle' });
             register(entry.key, {
-                busy() { states.set(entry.key, { state: 'busy' }); show(); },
+                busy(engine) { states.set(entry.key, { state: 'busy', engine }); show(); },
                 queued(n, resumeAt, engine) { states.set(entry.key, { state: 'queued', n, resumeAt, engine }); show(); },
                 idle() { states.set(entry.key, { state: 'idle' }); show(); },
                 failed() { states.set(entry.key, { state: 'idle' }); show(); },
@@ -281,11 +300,11 @@ function quickRow(input) {
             const fake = { dataset: { aiTitle: entry.title, aiContext: entry.context, aiSize: input.dataset.aiSize, autoUrl: entry.auto, aiVariant: entry.variant } };
             return { key: entry.key, statusUrl: entry.key, url: 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(fake)) + '&tsauto=1' + jobFor(fake) };
         };
-        open.addEventListener('click', () => {
+        Object.entries(buttons).forEach(([engine, button]) => button.addEventListener('click', () => {
             active = input;
             if (state === 'busy' || state === 'queued') return cancelMany(rowJobs.map((entry) => entry.key));
-            generateMany(rowJobs.map(asJob), true);
-        });
+            generateMany(rowJobs.map(asJob), true, engine);
+        }));
         paste.addEventListener('click', () => {
             active = input;
             readClipboard();
@@ -298,27 +317,26 @@ function quickRow(input) {
     const key = input.dataset.statusUrl;
     if (key) {
         register(key, {
-            busy() { setOpen(ICON_BUSY, t('Üretiliyor… · basınca iptal edilir'), 'busy'); },
+            busy(engine) { setOpen(ICON_BUSY, t(':engine üretiyor… · basınca iptal edilir', { engine: engineName(engine) }), 'busy', engine); },
             queued(n, resumeAt, engine) {
                 const name = engineName(engine);
                 setOpen(ICON_WAIT, resumeAt
                     ? t(':engine sırasında :n. · günlük sınır dolu, saat :time\'de kendiliğinden başlar · tekrar basınca sıradan çıkar', { engine: name, n, time: resumeAt })
-                    : t(':engine sırasında :n. · tekrar basınca sıradan çıkar', { engine: name, n }), 'queued');
+                    : t(':engine sırasında :n. · tekrar basınca sıradan çıkar', { engine: name, n }), 'queued', engine);
             },
-            idle() { setOpen(ICON_OPEN, openTip(), 'idle'); },
+            idle() { setOpen(ICON_OPEN, '', 'idle'); },
             failed(message) { setOpen(ICON_FAIL, t('Hata verdi: :m · tekrar basınca yeniden dener', { m: message }), 'failed'); },
             saved(url) { showSaved({ url }); },
         });
     }
-    onModeChange(() => { if (state === 'idle') open.dataset.tip = openTip(); });
     const job = () => ({ key, url: 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(input)) + '&tsauto=1' + jobFor(input), statusUrl: key });
     // "Tümünü yap" düğmesi resmi olmayan satırları buradan toplar
     if (key) quickRows.push({ key, missing: () => !hasImageNow, job });
-    open.addEventListener('click', () => {
+    Object.entries(buttons).forEach(([engine, button]) => button.addEventListener('click', () => {
         active = input;
-        if (!key) return openChatGpt(job().url);
-        generate(job());
-    });
+        if (!key) return openChatGpt(job().url, engine);
+        generate(job(), engine);
+    }));
     paste.addEventListener('click', () => {
         active = input;
         readClipboard();
@@ -330,7 +348,7 @@ function quickRow(input) {
     async function upload() {
         const file = input.files?.[0];
         if (!file) return;
-        paste.disabled = open.disabled = true;
+        paste.disabled = open.disabled = gem.disabled = true;
         paste.innerHTML = ICON_BUSY;
         paste.dataset.tip = t('Kaydediliyor…');
         const body = new FormData();
@@ -346,7 +364,7 @@ function quickRow(input) {
             showSaved(data);
             toast(data.message || t('Kapak resmi kaydedildi.'));
         } catch (error) {
-            paste.disabled = open.disabled = false;
+            paste.disabled = open.disabled = gem.disabled = false;
             pasteIdle();
             toast(error.message || t('Resim kaydedilemedi, tekrar dene.'), true);
         }
@@ -374,7 +392,7 @@ function quickRow(input) {
                 badge.textContent = t('Kapak resmi var');
             }
             // düğmeler yerinde kalır: istersen yeniden üretip tekrar kaydedebilirsin
-            paste.disabled = open.disabled = false;
+            paste.disabled = open.disabled = gem.disabled = false;
             pasteIdle();
             input.value = '';
             paint(true);
@@ -524,13 +542,17 @@ inputs.forEach((input) => {
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" /></svg>
             <span></span>
         </button>
+        <button type="button" data-ai-gemini class="${size} inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
+            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z" /></svg>
+            <span></span>
+        </button>
         <button type="button" data-ai-paste class="${size} inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1" /><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /></svg>
             <span></span>
         </button>`;
     const open = buttons.content.querySelector('[data-ai-open]');
     const paste = buttons.content.querySelector('[data-ai-paste]');
-    const openLabel = () => (tiles ? t(':engine ile üret', { engine: engineName(current()) }) : t(':engine ile resim üret', { engine: engineName(current()) }));
+    const gem = buttons.content.querySelector('[data-ai-gemini]');
     paste.querySelector('span').textContent = t('Kopyaladığın resmi yapıştır');
     paste.title = t('ChatGPT\'de / Gemini\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
 
@@ -540,10 +562,11 @@ inputs.forEach((input) => {
 
     // Kart düğmeler (data-ai-tiles satırı, ör. şehir banner penceresi): üçü aynı boyda, ikon üstte, kısa yazı
     const tiles = row?.dataset.aiTiles !== undefined;
-    if (!tiles) open.querySelector('span').textContent = openLabel();
-    // Tek alan: "İkisi birden" anlamsız, ilk açık araçla açılır; yazı seçime göre değişir
-    onModeChange(() => { (open.querySelector('span:last-child') ?? open.querySelector('span')).textContent = openLabel(); });
-    const choose = engineSwitch(tiles ? 'button' : 'button');
+    const label2 = (engine) => (tiles ? t(':engine ile üret', { engine: engineName(engine) }) : t(':engine ile resim üret', { engine: engineName(engine) }));
+    if (!tiles) {
+        open.querySelector('span').textContent = label2('chatgpt');
+        gem.querySelector('span').textContent = label2('gemini');
+    }
     if (tiles) {
         const tile = (button, tone, label) => {
             const icon = button.querySelector('svg');
@@ -553,26 +576,25 @@ inputs.forEach((input) => {
             button.querySelector('i').append(icon);
             button.querySelector('span').textContent = label;
         };
-        tile(open, 'bg-gradient-to-br from-emerald-500 to-emerald-700', openLabel());
+        tile(open, 'bg-gradient-to-br from-emerald-500 to-emerald-700', label2('chatgpt'));
+        tile(gem, 'bg-gradient-to-br from-blue-500 to-indigo-600', label2('gemini'));
         tile(paste, 'bg-gradient-to-br from-amber-400 to-orange-500', t('Yapıştır'));
         hint.className = 'mt-2 text-[11px] text-slate-400';
     }
 
-    if (tiles) choose.className = TILE;
     if (slot) {
         slot.className = 'grid gap-2';
-        choose.classList.add('w-full', 'justify-center');
-        slot.append(open, choose, paste, hint);
+        slot.append(open, gem, paste, hint);
     } else if (tiles) {
-        label.after(open, choose, paste);
+        label.after(open, gem, paste);
         row.after(hint);
     } else if (row && row.classList.contains('flex')) {
-        label.after(open, choose, paste); // Resim seç · ChatGPT ile üret · Araç · Yapıştır (Kaldır en sonda kalır)
+        label.after(open, gem, paste); // Resim seç · ChatGPT ile üret · Gemini ile üret · Yapıştır (Kaldır en sonda kalır)
         row.after(hint);
     } else {
         const wrap = document.createElement('div');
         wrap.className = 'flex flex-wrap items-center gap-2';
-        wrap.append(open, choose, paste);
+        wrap.append(open, gem, paste);
         (label ?? input).after(wrap);
         wrap.after(hint);
     }
@@ -582,13 +604,13 @@ inputs.forEach((input) => {
     const area = input.closest('[data-image-upload], [data-cover]') ?? block.parentElement?.parentElement;
     ['pointerenter', 'click'].forEach((type) => area?.addEventListener(type, () => (active = input)));
 
-    open.addEventListener('click', () => {
+    [['chatgpt', open], ['gemini', gem]].forEach(([engine, button]) => button.addEventListener('click', () => {
         active = input;
         const prompt = promptFor(input);
         navigator.clipboard?.writeText(prompt).catch(() => {}); // açılmazsa elle yapıştırılabilsin
-        openChatGpt('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1', current());
-        toast(t(':engine açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Ctrl+V yap.', { engine: engineName(current()) }));
-    });
+        openChatGpt('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1', engine);
+        toast(t(':engine açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Ctrl+V yap.', { engine: engineName(engine) }));
+    }));
 
     paste.addEventListener('click', () => {
         active = input;
