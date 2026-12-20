@@ -9,6 +9,8 @@
     @if ($note)<span class="mt-1 block text-xs text-slate-500">{{ $note }}</span>@endif
     <div class="mt-2 grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <label data-drop class="group relative block aspect-[16/9] cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 transition hover:border-brand-400 hover:bg-brand-50/40 data-[over]:border-brand-600 data-[over]:bg-brand-50">
+            {{-- dik resim uzaklaştırılınca yanlardaki boşluğu dolduran bulanık kopya --}}
+            <img data-preview-bg src="{{ $current }}" alt="" aria-hidden="true" class="absolute inset-0 hidden size-full scale-110 object-cover blur-xl brightness-95" />
             <img data-preview src="{{ $current }}" alt="" @class(['absolute inset-0 size-full object-cover', 'hidden' => !$current]) style="object-position: {{ $focus }}% center" />
             <span data-placeholder @class(['absolute inset-0 grid place-items-center p-6 text-center', 'hidden' => $current])>
                 <span>
@@ -44,7 +46,12 @@
                         <input type="range" name="{{ $name }}_focus_y" min="0" max="100" step="5" value="50" class="w-full accent-brand-900" disabled data-image-focus-y>
                         <span class="text-[11px] font-semibold text-slate-500">{{ __('Alt') }}</span>
                     </div>
-                    <p class="mt-2 text-[11px] leading-relaxed text-amber-700">{{ __('Resim dik. Kaydedince bu çerçevede görünen kısım kapak olur.') }}</p>
+                    <div class="mt-3 flex items-center gap-3">
+                        <span class="text-[11px] font-semibold text-slate-500">{{ __('Tamamı') }}</span>
+                        <input type="range" name="{{ $name }}_zoom" min="0" max="100" step="5" value="100" class="w-full accent-brand-900" disabled data-image-zoom>
+                        <span class="text-[11px] font-semibold text-slate-500">{{ __('Yakın') }}</span>
+                    </div>
+                    <p class="mt-2 text-[11px] leading-relaxed text-amber-700">{{ __('Resim dik. Tamamı-Yakın ile ne kadar sığsın, Sol-Sağ ve Üst-Alt ile nerede dursun seç; kaydedince çerçevede gördüğün kapak olur.') }}</p>
                 </div>
             </div>
             <button type="button" data-remove @class([

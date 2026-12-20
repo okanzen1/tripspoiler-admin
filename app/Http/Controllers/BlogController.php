@@ -328,10 +328,12 @@ class BlogController extends Controller
         }
 
         $focusY = $request->filled('cover_focus_y') ? (int) $request->input('cover_focus_y') : null;
+        $zoom = $request->filled('cover_zoom') ? (int) $request->input('cover_zoom') : null;
+        $focusX = $request->filled('cover_focus') ? (int) $request->input('cover_focus') : null;
         if ($request->hasFile('cover')) {
-            $blog->cover_path = $this->uploader->cover($request->file('cover'), replace: $blog->cover_path, focusY: $focusY);
+            $blog->cover_path = $this->uploader->cover($request->file('cover'), replace: $blog->cover_path, focusY: $focusY, zoom: $zoom, focusX: $focusX);
         } elseif ($focusY !== null && $blog->cover_path && !$request->boolean('remove_cover')) {
-            $blog->cover_path = $this->uploader->recropCover($blog->cover_path, $focusY);
+            $blog->cover_path = $this->uploader->recropCover($blog->cover_path, $focusY, $zoom, $focusX);
         } elseif ($request->boolean('remove_cover')) {
             $this->uploader->delete($blog->cover_path);
             $blog->cover_path = null;

@@ -81,39 +81,53 @@ class ImageUploader
     /**
      * Blog kapak görseli: en fazla 1600x1200 + küçük kopya.
      */
-    public function cover(UploadedFile|string $file, ?string $replace = null, ?int $focusY = null): string
+    public function cover(UploadedFile|string $file, ?string $replace = null, ?int $focusY = null, ?int $zoom = null, ?int $focusX = null): string
     {
-        return $this->save('blogs', self::cropWide($this->images->read($file), $focusY)->scaleDown(1600, 1200), 82, $replace, small: true)['path'];
+        return $this->save('blogs', self::cropWide($this->images->read($file), $focusY, $zoom, $focusX)->scaleDown(1600, 1200), 82, $replace, small: true)['path'];
     }
 
     /**
-     * Kayıtlı kapak resmini yeniden keser (dik resimde "Üst/Alt" odağı değişince). Yeni yol döner.
+     * Kayıtlı kapak resmini yeniden keser (dik resimde odak/uzaklık değişince). Yeni yol döner.
      */
-    public function recropCover(string $path, int $focusY): string
+    public function recropCover(string $path, int $focusY, ?int $zoom = null, ?int $focusX = null): string
     {
         $disk = Storage::disk('media');
         if (!$disk->exists($path)) {
             return $path;
         }
 
-        return $this->cover($disk->get($path), $path, $focusY);
+        return $this->cover($disk->get($path), $path, $focusY, $zoom, $focusX);
     }
 
     /**
-     * Dik (16:9'dan uzun) resmi, seçilen yükseklikten (0 = üst, 100 = alt) 16:9 yatay keser.
-     * Kapak alanları yatay; kesilmezse sitede resmin ortası görünür, üstü/altı kaybolur.
+     * Dik (16:9'dan uzun) resmi 16:9 yatay kapağa çevirir.
+     * $zoom: 100 = alanı doldurur (üstü/altı kesilir), 0 = resmin tamamı görünür (yanlarda aynı resmin bulanık hali).
+     * $focusY: kesilen kısımda hangi yükseklik görünsün (0 = üst, 100 = alt).
+     * $focusX: uzaklaştırılınca resim yatayda nerede dursun (0 = sol, 100 = sağ).
+     * Önizleme aynı hesabı yapar (resources/js/image-upload.js).
      */
-    public static function cropWide(ImageInterface $image, ?int $focusY): ImageInterface
+    public static function cropWide(ImageInterface $image, ?int $focusY, ?int $zoom = null, ?int $focusX = null): ImageInterface
     {
         $w = $image->width();
         $h = $image->height();
-        $target = (int) round($w * 9 / 16);
-        if ($focusY === null || $h <= $target * 1.02) {
+        if ($focusY === null || $h <= $w * 9 / 16 * 1.02) {
             return $image;
         }
-        $offset = (int) round(($h - $target) * max(0, min(100, $focusY)) / 100);
+        $focusY = max(0, min(100, $focusY));
+        $zoom = max(0, min(100, $zoom ?? 100));
+        $focusX = max(0, min(100, $focusX ?? 50));
 
-        return $image->crop($w, $target, 0, $offset);
+        // Hedef 1600x900. Resmin genişliği: tamamı (yüksekliğe sığar) ile doldur (genişliğe sığar) arası
+        [$cw, $ch] = [1600, 900];
+        $fitW = $ch * $w / $h;
+        $dispW = (int) round($fitW + ($cw - $fitW) * $zoom / 100);
+        $dispH = (int) round($dispW * $h / $w);
+
+        $front = (clone $image)->resize($dispW, $dispH);
+        // bulanık arka plan: küçültüp bulanıklaştırıp büyütmek hem hızlı hem yumuşak
+        $canvas = (clone $image)->cover(320, 180)->blur(40)->resize($cw, $ch)->blur(15)->brightness(-8);
+
+        return $canvas->place($front, 'top-left', (int) round(($cw - $dispW) * $focusX / 100), (int) round(($ch - $dispH) * $focusY / 100));
     }
 
     /**

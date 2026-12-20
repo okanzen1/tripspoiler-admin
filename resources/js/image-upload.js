@@ -15,16 +15,33 @@ document.querySelectorAll('[data-image-upload]').forEach((box) => {
     const isTall = () => !!focusY && !preview.classList.contains('hidden') && preview.naturalWidth > 0
         && preview.naturalHeight / preview.naturalWidth > (9 / 16) * 1.02;
 
+    const zoom = box.querySelector('[data-image-zoom]');
+    const previewBg = box.querySelector('[data-preview-bg]');
+    const tallStyle = ['left', 'top', 'width', 'height', 'transform', 'inset'];
+
     const applyFocus = () => {
         const tall = isTall();
         if (focusY) {
             box.querySelector('[data-focus-y]').classList.toggle('hidden', !tall);
-            box.querySelector('[data-focus-x]')?.classList.toggle('hidden', tall);
             focusY.disabled = !tall;
+            if (zoom) zoom.disabled = !tall;
         }
-        if (tall) preview.style.objectPosition = 'center ' + focusY.value + '%';
-        else if (focusInput) preview.style.objectPosition = focusInput.value + '% center';
+        previewBg?.classList.toggle('hidden', !tall);
+        tallStyle.forEach((p) => preview.style.removeProperty(p));
+        if (tall) {
+            // ImageUploader::cropWide ile aynı hesap: genişlik "tamamı" ile "doldur" arası, konum Sol-Sağ ve Üst-Alt odağına göre
+            const ratio = preview.naturalHeight / preview.naturalWidth;
+            const fitW = 100 * (9 / 16) / ratio;
+            const w = fitW + (100 - fitW) * (zoom ? zoom.value / 100 : 1);
+            const h = w * (16 / 9) * ratio;
+            Object.assign(preview.style, {
+                inset: 'auto', left: ((100 - w) * (focusInput ? focusInput.value : 50) / 100) + '%', top: ((100 - h) * focusY.value / 100) + '%',
+                width: w + '%', height: h + '%', objectPosition: 'center',
+            });
+            if (previewBg && previewBg.src !== preview.src) previewBg.src = preview.src;
+        } else if (focusInput) preview.style.objectPosition = focusInput.value + '% center';
     };
+    if (zoom) zoom.addEventListener('input', applyFocus);
     if (focusInput) focusInput.addEventListener('input', applyFocus);
     if (focusY) focusY.addEventListener('input', applyFocus);
     preview.addEventListener('load', applyFocus);
