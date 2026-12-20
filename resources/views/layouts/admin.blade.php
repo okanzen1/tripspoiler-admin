@@ -70,10 +70,11 @@
 
         <nav data-side-nav class="flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-4 pb-6 text-sm lg:collapsed:space-y-1.5 lg:collapsed:px-3 lg:collapsed:[scrollbar-width:none]">
             {{-- ANALİTİK grubu: Genel bakış, İçerik performansı, Search Console. Bu sayfalardayken açık; seçim tarayıcıda hatırlanır.
+                 Grup dışındaki bir sayfada başlığa tıklamak Genel bakış'a gider; grup sayfalarında aç/kapa yapar.
                  Dar menüde başlık gizlenir, alt menüler ikon olarak görünür --}}
             @php($analyticsOpen = request()->routeIs('analytics.*', 'content-stats.*', 'search-console.*'))
             <div data-nav-group="analytics" @if ($analyticsOpen) data-open @endif class="group/nav">
-                <button type="button" data-nav-group-toggle aria-expanded="{{ $analyticsOpen ? 'true' : 'false' }}"
+                <button type="button" data-nav-group-toggle data-href="{{ $analyticsOpen ? '' : route('analytics.index') }}" aria-expanded="{{ $analyticsOpen ? 'true' : 'false' }}"
                     class="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 font-medium text-white/80 transition hover:bg-white/10 hover:text-white lg:collapsed:hidden">
                     <span class="grid size-8 shrink-0 place-items-center rounded-lg {{ \App\Support\SectionColor::classes('sky', 'nav') }}">
                         <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
@@ -111,6 +112,8 @@
                     const set = (open) => { group.toggleAttribute('data-open', open); button.setAttribute('aria-expanded', String(open)); };
                     try { if (!group.hasAttribute('data-open') && localStorage.getItem('nav-group:analytics') === '1') set(true); } catch (e) {}
                     button.addEventListener('click', () => {
+                        // Başka sayfadayken başlığa tıklamak doğrudan Genel bakış'ı açar
+                        if (button.dataset.href) { try { localStorage.setItem('nav-group:analytics', '1'); } catch (e) {} location.href = button.dataset.href; return; }
                         const open = !group.hasAttribute('data-open');
                         set(open);
                         try { localStorage.setItem('nav-group:analytics', open ? '1' : '0'); } catch (e) {}
