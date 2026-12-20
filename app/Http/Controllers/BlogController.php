@@ -295,6 +295,7 @@ class BlogController extends Controller
         ], [], ['image' => __('kapak görseli')]);
 
         $blog->cover_path = $this->uploader->cover($request->file('image'), replace: $blog->cover_path);
+        $blog->cover_contain = false;
         $blog->save();
 
         return response()->json(['message' => __('Kapak kaydedildi.'), 'url' => $blog->coverUrl('sm')]);
@@ -331,12 +332,17 @@ class BlogController extends Controller
         $zoom = $request->filled('cover_zoom') ? (int) $request->input('cover_zoom') : null;
         $focusX = $request->filled('cover_focus') ? (int) $request->input('cover_focus') : null;
         if ($request->hasFile('cover')) {
+            // dik resim mi (önizleme sadece o zaman Üst-Alt ayarını gönderir): sitede kapağın tamamı gösterilir
+            $size = $focusY !== null ? @getimagesize($request->file('cover')->getRealPath()) : false;
             $blog->cover_path = $this->uploader->cover($request->file('cover'), replace: $blog->cover_path, focusY: $focusY, zoom: $zoom, focusX: $focusX);
+            $blog->cover_contain = $size && $size[1] > $size[0] * 9 / 16 * 1.02;
         } elseif ($focusY !== null && $blog->cover_path && !$request->boolean('remove_cover')) {
             $blog->cover_path = $this->uploader->recropCover($blog->cover_path, $focusY, $zoom, $focusX);
+            $blog->cover_contain = true;
         } elseif ($request->boolean('remove_cover')) {
             $this->uploader->delete($blog->cover_path);
             $blog->cover_path = null;
+            $blog->cover_contain = false;
         }
 
         if ($request->has('cover_focus')) {
