@@ -205,17 +205,22 @@
                     'icon' => '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />',
                 ];
         }
-        // Kutular: anahtar → içindeki bölümler (listede olmayanlar Genel'e düşer)
+        // Kutular: anahtar → içindeki bölümler. Hiçbir kutuda olmayan yeni bölüm "Diğer"e düşer.
         $boxes = [
             'management_site_order' => ['title' => __('Site düzeni'), 'keys' => ['pages', 'site-settings']],
+            'management_places_order' => ['title' => __('Şehirler ve partnerler'), 'keys' => ['locations', 'partners']],
+            'management_seo_order' => ['title' => __('SEO ve diller'), 'keys' => ['translations', 'redirects', 'indexnow']],
             'management_social_order' => ['title' => __('Sosyal medya'), 'keys' => ['pinterest', 'instagram', 'tiktok', 'social-media']],
             'management_image_order' => ['title' => __('Resim işlemleri'), 'keys' => ['chatgpt-script', 'media-trash']],
+            'management_users_order' => ['title' => __('Kullanıcılar ve güvenlik'), 'keys' => ['users', 'roles', 'activity-logs']],
+            'management_system_order' => ['title' => __('Sistem'), 'keys' => ['analytics-settings', 'queue']],
         ];
         $boxed = array_merge(...array_column($boxes, 'keys'));
-        $groups = [['key' => 'management_order', 'title' => __('Genel'), 'cards' => \App\Http\Controllers\ManagementController::sorted(array_values(array_filter($cards, fn ($c) => !in_array($c['key'], $boxed))), 'management_order')]];
+        $groups = [];
         foreach ($boxes as $boxKey => $box) {
             $groups[] = ['key' => $boxKey, 'title' => $box['title'], 'cards' => \App\Http\Controllers\ManagementController::sorted(array_values(array_filter($cards, fn ($c) => in_array($c['key'], $box['keys']))), $boxKey)];
         }
+        $groups[] = ['key' => 'management_order', 'title' => __('Diğer'), 'cards' => \App\Http\Controllers\ManagementController::sorted(array_values(array_filter($cards, fn ($c) => !in_array($c['key'], $boxed))), 'management_order')];
         $groups = array_values(array_filter($groups, fn ($g) => $g['cards']));
     @endphp
 
@@ -241,7 +246,7 @@
     <x-admin.card class="overflow-hidden">
     <div class="divide-y divide-slate-200/70" data-sortable-grid data-sortable-list data-order-key="{{ $group['key'] }}" data-order-url="{{ route('cards.order') }}">
         @foreach ($group['cards'] as $card)
-            <a href="{{ $card['url'] }}" @if ($card['external'] ?? false) target="_blank" rel="noopener" @endif
+            <a href="{{ $card['url'] }}" target="_blank" rel="noopener"
                 class="group flex items-center gap-3 px-3 py-3.5 transition hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none sm:gap-4 sm:px-4" data-card="{{ $card['key'] }}"
                 data-search="{{ mb_strtolower(__($card['title']) . ' ' . __($card['description'])) }}">
                 {{-- sürükleme tutamacı --}}
@@ -276,5 +281,5 @@
     </x-admin.card>
     </section>
     @endforeach
-    <p class="hidden py-12 text-center text-sm text-slate-500" data-card-empty="management_order">{{ __('Aramana uyan bölüm yok.') }}</p>
+    <p class="hidden py-12 text-center text-sm text-slate-500" data-card-empty="{{ $groups[0]['key'] }}">{{ __('Aramana uyan bölüm yok.') }}</p>
 @endsection
