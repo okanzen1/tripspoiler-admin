@@ -51,7 +51,9 @@
             <x-admin.step-heading :title="__('Talep e-postası')" :description="__('Misafirin talepleri bu adrese gider. Sitede, misafire giden maillerde ve işlem kaydında hiç görünmez; şifreli saklanır.')" />
             <label class="block">
                 <span class="text-sm font-medium text-slate-700">{{ __('Satıcının e-postası') }}</span>
-                <input type="email" name="contact_email" required maxlength="190" autocomplete="off" value="{{ old('contact_email', $seller->contact_email) }}" placeholder="orders@atelier.com" class="{{ $field }}">
+                @php $hideEmail = $seller->exists && !auth()->user()->isAdmin(); @endphp
+                <input type="email" name="contact_email" @required(!$hideEmail) maxlength="190" autocomplete="off" value="{{ old('contact_email', $hideEmail ? '' : $seller->contact_email) }}" placeholder="{{ $hideEmail ? $seller->maskedEmail() : 'orders@atelier.com' }}" class="{{ $field }}">
+                @if ($hideEmail)<span class="mt-1 block text-xs text-slate-500">{{ __('Kayıtlı adres gizli. Değiştirmek için yenisini yaz; boş bırakırsan aynı kalır.') }}</span>@endif
                 @error('contact_email') <span class="mt-1 block text-xs font-medium text-red-600">{{ $message }}</span> @enderror
             </label>
             <div class="flex items-start gap-3 rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-900 ring-1 ring-sky-200">

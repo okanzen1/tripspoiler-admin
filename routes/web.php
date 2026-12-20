@@ -112,7 +112,7 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::patch('/aktiviteler-siralama', [ActivityController::class, 'reorder'])->name('activities.reorder');
     Route::patch('/aktiviteler/{activity}/durum', [ActivityController::class, 'toggle'])->name('activities.toggle');
     Route::patch('/aktiviteler/{activity}/populer', [ActivityController::class, 'togglePopular'])->name('activities.popular');
-    // Mağaza (sitede /shop): ürünler ve kategoriler; satıcılar (gerçek e-postaları) sadece admin'de
+    // Mağaza (sitede /shop): ürünler, kategoriler ve satıcılar
     Route::resource('magaza/urunler', \App\Http\Controllers\ShopProductController::class)
         ->except('show')->names('shop-products')->parameters(['urunler' => 'product']);
     Route::patch('/magaza/urunler-siralama', [\App\Http\Controllers\ShopProductController::class, 'reorder'])->name('shop-products.reorder');
@@ -122,6 +122,10 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
         ->except('show')->names('shop-categories')->parameters(['kategoriler' => 'category']);
     Route::patch('/magaza/kategoriler-siralama', [\App\Http\Controllers\ShopCategoryController::class, 'reorder'])->name('shop-categories.reorder');
     Route::patch('/magaza/kategoriler/{category}/durum', [\App\Http\Controllers\ShopCategoryController::class, 'toggle'])->name('shop-categories.toggle');
+    // Satıcılar: editör de ekler/düzenler; kayıtlı e-postayı sadece admin görür (editöre boş alan, boş bırakırsa eskisi kalır)
+    Route::resource('magaza/saticilar', \App\Http\Controllers\ShopSellerController::class)
+        ->except('show')->names('shop-sellers')->parameters(['saticilar' => 'seller']);
+    Route::patch('/magaza/saticilar/{seller}/durum', [\App\Http\Controllers\ShopSellerController::class, 'toggle'])->name('shop-sellers.toggle');
 
     // Partner bağlantıları: aktivite listesinin sonundaki "Aradığını bulamadın mı?" kartları
     Route::resource('partner-baglantilari', \App\Http\Controllers\PartnerLinkController::class)
@@ -288,9 +292,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     // Instagram: sitedeki sosyal medya bölümünde hesabın son paylaşımları (App\Services\Instagram)
     Route::controller(\App\Http\Controllers\InstagramController::class)->prefix('instagram')->name('instagram.')->group(function () {
         Route::get('/', 'index')->name('index');
-        Route::put('/uygulama', 'saveApp')->name('app');
-        Route::get('/connect', 'connect')->name('connect');
-        Route::get('/callback', 'callback')->name('callback');
+        Route::put('/anahtar', 'saveToken')->middleware('throttle:10,1')->name('token');
         Route::delete('/baglanti', 'disconnect')->name('disconnect');
         Route::post('/yenile', 'sync')->middleware('throttle:10,1')->name('sync');
         Route::put('/sitede', 'toggle')->name('toggle');
@@ -348,11 +350,6 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::put('/sayfalar/{page}/hero', [\App\Http\Controllers\PageHeroTextController::class, 'update'])->name('pages.hero-text.update');
     Route::get('/sayfalar/{page}/banner', [\App\Http\Controllers\PageHeroController::class, 'edit'])->name('pages.hero');
     Route::put('/sayfalar/{page}/banner', [\App\Http\Controllers\PageHeroController::class, 'update'])->name('pages.hero.update');
-
-    // Mağaza satıcıları: gerçek e-posta adresleri burada (sadece admin)
-    Route::resource('magaza/saticilar', \App\Http\Controllers\ShopSellerController::class)
-        ->except('show')->names('shop-sellers')->parameters(['saticilar' => 'seller']);
-    Route::patch('/magaza/saticilar/{seller}/durum', [\App\Http\Controllers\ShopSellerController::class, 'toggle'])->name('shop-sellers.toggle');
 
     Route::resource('partnerler', PartnerController::class)
         ->except('show')

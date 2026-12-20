@@ -27,11 +27,9 @@
                 <p class="font-semibold text-fuchsia-900">{{ __('Önce bir satıcı ekle') }}</p>
                 <p class="text-fuchsia-800">{{ __('Her ürünün bir satıcısı olur. Satıcının adı sitede görünür, e-postası gizli kalır; talepler ona bizim üzerimizden gider.') }}</p>
             </div>
-            @can('admin')
                 <a href="{{ route('shop-sellers.create') }}" class="inline-flex items-center gap-2 rounded-xl bg-fuchsia-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-fuchsia-700">
                     <x-admin.icon name="plus" /> {{ __('Satıcı ekle') }}
                 </a>
-            @endcan
         </div>
     @endunless
 

@@ -1,10 +1,10 @@
-{{-- Mağaza bölümünün sekmeleri: Ürünler · Kategoriler · Talepler · Satıcılar (satıcıların gerçek e-postası olduğu için sadece admin) --}}
+{{-- Mağaza bölümünün sekmeleri: Ürünler · Kategoriler · Talepler · Satıcılar (editör de görür; kayıtlı e-postayı sadece admin görür) --}}
 @php
     $shopTabs = array_filter([
         ['shop-products', __('Ürünler'), \App\Models\ShopProduct::count(), '<path d="M6 7h12l1 13H5z" /><path d="M9 7a3 3 0 0 1 6 0" />'],
         ['shop-categories', __('Kategoriler'), \App\Models\ShopCategory::count(), '<path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4zM13 14h7v6h-7z" />'],
         ['shop-requests', __('Talepler'), \Illuminate\Support\Facades\Schema::hasTable('shop_requests') ? \App\Models\ShopRequest::count() : 0, '<path d="M4 6h16v12H4z" /><path d="m4 7 8 6 8-6" />'],
-        auth()->user()?->isAdmin() ? ['shop-sellers', __('Satıcılar'), \App\Models\ShopSeller::count(), '<path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6" />'] : null,
+        ['shop-sellers', __('Satıcılar'), \App\Models\ShopSeller::count(), '<path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6" />'],
     ]);
 @endphp
 <nav class="mb-6 flex flex-wrap gap-2" aria-label="{{ __('Mağaza') }}">

@@ -6,8 +6,8 @@ use App\Models\ShopSeller;
 use Illuminate\Http\Request;
 
 /**
- * Mağaza satıcıları (sadece admin): adı sitede görünür, gerçek e-postası şifreli saklanır ve hiçbir yerde
- * gösterilmez (listede maskeli). Talepler bu adrese TripSpoiler'ın aracı adresinden iletilir.
+ * Mağaza satıcıları (admin + editör): adı sitede görünür, gerçek e-postası şifreli saklanır ve hiçbir yerde
+ * gösterilmez (listede maskeli; düzenleme formunda sadece admin görür). Talepler bu adrese TripSpoiler'ın aracı adresinden iletilir.
  */
 class ShopSellerController extends Controller
 {
@@ -69,12 +69,15 @@ class ShopSellerController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'contact_email' => ['required', 'email:rfc', 'max:190'],
+            // editör kayıtlı adresi görmez: boş bırakırsa eskisi kalır
+            'contact_email' => [$seller->exists && !$request->user()->isAdmin() ? 'nullable' : 'required', 'email:rfc', 'max:190'],
             'about' => ['nullable', 'string', 'max:1000'],
         ], [], ['name' => __('satıcı adı'), 'contact_email' => __('talep e-postası'), 'about' => __('kısa tanıtım')]);
 
         $seller->name = trim($data['name']);
-        $seller->contact_email = mb_strtolower(trim($data['contact_email']));
+        if (filled($data['contact_email'] ?? null)) {
+            $seller->contact_email = mb_strtolower(trim($data['contact_email']));
+        }
         $seller->active = $request->boolean('active');
         filled($data['about'] ?? null)
             ? $seller->setTranslation('about', 'en', trim($data['about']))

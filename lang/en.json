@@ -1319,5 +1319,6 @@
     "Taslakta olup resmi olan :n yazı yayına alınsın mı? Resimsizler taslakta kalır.": "Publish the :n draft posts that have an image? Posts without an image stay as drafts.",
     "Üst": "Top",
     "Alt": "Bottom",
-    "Resim dik. Kaydedince bu çerçevede görünen kısım kapak olur.": "The image is tall. When you save, the part shown in this frame becomes the cover."
+    "Resim dik. Kaydedince bu çerçevede görünen kısım kapak olur.": "The image is tall. When you save, the part shown in this frame becomes the cover.",
+    "Kayıtlı adres gizli. Değiştirmek için yenisini yaz; boş bırakırsan aynı kalır.": "The saved address is hidden. Type a new one to change it; leave it empty to keep it."
 }
