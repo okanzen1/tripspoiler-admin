@@ -66,6 +66,7 @@ class QuickCover
         } elseif ($model instanceof Blog) {
             $model->cover_path = $uploader->cover($file, replace: $model->cover_path);
             $model->cover_contain = false;
+            $model->cover_crop = null;
         } elseif ($model instanceof Attraction) {
             $model->image_path = $uploader->cover($file, replace: $model->image_path);
         } else {

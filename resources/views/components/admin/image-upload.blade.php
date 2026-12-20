@@ -1,4 +1,4 @@
-@props(['name', 'label', 'current' => null, 'focus' => 50, 'placeholder' => '', 'shape' => 'square', 'accept' => 'image/jpeg,image/png,image/webp', 'hint' => 'JPG, PNG ya da WebP · büyükse otomatik küçültülür', 'note' => null])
+@props(['name', 'label', 'current' => null, 'focus' => 50, 'crop' => null, 'placeholder' => '', 'shape' => 'square', 'accept' => 'image/jpeg,image/png,image/webp', 'hint' => 'JPG, PNG ya da WebP · büyükse otomatik küçültülür', 'note' => null])
 
 {{-- Resim yükleme: seçilen dosya anında önizlenir (resources/js/image-upload.js). "Kaldır" → remove_{name}=1
      shape="wide": büyük yatay önizleme (kapak görselleri); resim üstüne sürüklenip bırakılabilir --}}
@@ -43,12 +43,12 @@
                 <div class="mt-3 hidden" data-focus-y>
                     <div class="flex items-center gap-3">
                         <span class="text-[11px] font-semibold text-slate-500">{{ __('Üst') }}</span>
-                        <input type="range" name="{{ $name }}_focus_y" min="0" max="100" step="5" value="50" class="w-full accent-brand-900" disabled data-image-focus-y>
+                        <input type="range" name="{{ $name }}_focus_y" min="0" max="100" step="5" value="{{ $crop['y'] ?? 50 }}" class="w-full accent-brand-900" disabled data-image-focus-y>
                         <span class="text-[11px] font-semibold text-slate-500">{{ __('Alt') }}</span>
                     </div>
                     <div class="mt-3 flex items-center gap-3">
                         <span class="text-[11px] font-semibold text-slate-500">{{ __('Tamamı') }}</span>
-                        <input type="range" name="{{ $name }}_zoom" min="0" max="100" step="5" value="100" class="w-full accent-brand-900" disabled data-image-zoom>
+                        <input type="range" name="{{ $name }}_zoom" min="0" max="100" step="5" value="{{ $crop['zoom'] ?? 0 }}" class="w-full accent-brand-900" disabled data-image-zoom>
                         <span class="text-[11px] font-semibold text-slate-500">{{ __('Yakın') }}</span>
                     </div>
                     <p class="mt-2 text-[11px] leading-relaxed text-amber-700">{{ __('Resim dik. Tamamı-Yakın ile ne kadar sığsın, Sol-Sağ ve Üst-Alt ile nerede dursun seç; kaydedince çerçevede gördüğün kapak olur.') }}</p>

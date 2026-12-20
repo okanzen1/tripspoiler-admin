@@ -26,7 +26,7 @@ class Blog extends Model
     public const KINDS = ['guide' => 'Rehber', 'news' => 'Haber'];
 
     protected $fillable = [
-        'city_id', 'kind', 'title', 'slug', 'excerpt', 'content', 'tags', 'cover_path', 'cover_focus', 'cover_contain',
+        'city_id', 'kind', 'title', 'slug', 'excerpt', 'content', 'tags', 'cover_path', 'cover_focus', 'cover_contain', 'cover_crop',
         'meta_title', 'meta_description', 'active', 'published_at',
     ];
 
@@ -43,6 +43,7 @@ class Blog extends Model
         return [
             'active' => 'boolean',
             'cover_contain' => 'boolean',
+            'cover_crop' => 'array',
             'published_at' => 'datetime',
         ];
     }

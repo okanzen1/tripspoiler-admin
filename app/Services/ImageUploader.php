@@ -83,20 +83,40 @@ class ImageUploader
      */
     public function cover(UploadedFile|string $file, ?string $replace = null, ?int $focusY = null, ?int $zoom = null, ?int $focusX = null): string
     {
-        return $this->save('blogs', self::cropWide($this->images->read($file), $focusY, $zoom, $focusX)->scaleDown(1600, 1200), 82, $replace, small: true)['path'];
+        $original = $this->images->read($file);
+        $tall = $focusY !== null && self::isTall($original);
+        $path = $this->save('blogs', self::cropWide(clone $original, $focusY, $zoom, $focusX)->scaleDown(1600, 1200), 82, $replace, small: true)['path'];
+        if ($tall) {
+            // dik orijinal saklanır: panelde tekrar açınca ayarlar (Tamamı-Yakın, Üst-Alt) yine çalışsın, kesim ondan yapılsın
+            Storage::disk('media')->put(self::variant($path, 'orig'), (string) $original->scaleDown(1600, 2400)->toWebp(85));
+        }
+
+        return $path;
+    }
+
+    /** Kapağın saklanan dik orijinali (yoksa null) */
+    public static function originalOf(?string $path): ?string
+    {
+        return $path && Storage::disk('media')->exists($orig = self::variant($path, 'orig')) ? $orig : null;
     }
 
     /**
-     * Kayıtlı kapak resmini yeniden keser (dik resimde odak/uzaklık değişince). Yeni yol döner.
+     * Kapağı yeniden keser (dik resimde odak/uzaklık değişince): kaynak saklanan dik orijinal. Yeni yol döner.
      */
     public function recropCover(string $path, int $focusY, ?int $zoom = null, ?int $focusX = null): string
     {
         $disk = Storage::disk('media');
-        if (!$disk->exists($path)) {
+        $source = self::originalOf($path) ?? $path;
+        if (!$disk->exists($source)) {
             return $path;
         }
 
-        return $this->cover($disk->get($path), $path, $focusY, $zoom, $focusX);
+        return $this->cover($disk->get($source), $path, $focusY, $zoom, $focusX);
+    }
+
+    public static function isTall(ImageInterface $image): bool
+    {
+        return $image->height() > $image->width() * 9 / 16 * 1.02;
     }
 
     /**
@@ -110,11 +130,11 @@ class ImageUploader
     {
         $w = $image->width();
         $h = $image->height();
-        if ($focusY === null || $h <= $w * 9 / 16 * 1.02) {
+        if ($focusY === null || !self::isTall($image)) {
             return $image;
         }
         $focusY = max(0, min(100, $focusY));
-        $zoom = max(0, min(100, $zoom ?? 100));
+        $zoom = max(0, min(100, $zoom ?? 0));
         $focusX = max(0, min(100, $focusX ?? 50));
 
         // Hedef 1600x900. Resmin genişliği: tamamı (yüksekliğe sığar) ile doldur (genişliğe sığar) arası
@@ -239,7 +259,7 @@ class ImageUploader
      */
     public static function files(string $path): array
     {
-        return [$path, self::variant($path, 'sm'), self::variant($path, 'md'), self::variant($path, 'xs')];
+        return [$path, self::variant($path, 'sm'), self::variant($path, 'md'), self::variant($path, 'xs'), self::variant($path, 'orig')];
     }
 
     private static function variant(string $path, string $size): string

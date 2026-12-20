@@ -296,6 +296,7 @@ class BlogController extends Controller
 
         $blog->cover_path = $this->uploader->cover($request->file('image'), replace: $blog->cover_path);
         $blog->cover_contain = false;
+        $blog->cover_crop = null;
         $blog->save();
 
         return response()->json(['message' => __('Kapak kaydedildi.'), 'url' => $blog->coverUrl('sm')]);
@@ -331,19 +332,20 @@ class BlogController extends Controller
         $focusY = $request->filled('cover_focus_y') ? (int) $request->input('cover_focus_y') : null;
         $zoom = $request->filled('cover_zoom') ? (int) $request->input('cover_zoom') : null;
         $focusX = $request->filled('cover_focus') ? (int) $request->input('cover_focus') : null;
+        $crop = $focusY !== null ? ['x' => $focusX ?? 50, 'y' => $focusY, 'zoom' => $zoom ?? 0] : null;
         if ($request->hasFile('cover')) {
-            // dik resim mi (önizleme sadece o zaman Üst-Alt ayarını gönderir): sitede kapağın tamamı gösterilir
-            $size = $focusY !== null ? @getimagesize($request->file('cover')->getRealPath()) : false;
             $blog->cover_path = $this->uploader->cover($request->file('cover'), replace: $blog->cover_path, focusY: $focusY, zoom: $zoom, focusX: $focusX);
-            $blog->cover_contain = $size && $size[1] > $size[0] * 9 / 16 * 1.02;
-        } elseif ($focusY !== null && $blog->cover_path && !$request->boolean('remove_cover')) {
+        } elseif ($crop && $blog->cover_path && !$request->boolean('remove_cover') && $crop != $blog->cover_crop) {
+            // sadece ayar değiştiyse yeniden kesilir (her kayıtta resim yeniden yazılmasın)
             $blog->cover_path = $this->uploader->recropCover($blog->cover_path, $focusY, $zoom, $focusX);
-            $blog->cover_contain = true;
         } elseif ($request->boolean('remove_cover')) {
             $this->uploader->delete($blog->cover_path);
             $blog->cover_path = null;
-            $blog->cover_contain = false;
         }
+        // dik orijinali olan kapak: sitede tamamı gösterilir, panelde ayarlar geri gelir
+        $tall = (bool) ImageUploader::originalOf($blog->cover_path);
+        $blog->cover_contain = $tall;
+        $blog->cover_crop = $tall ? $crop ?? $blog->cover_crop : null;
 
         if ($request->has('cover_focus')) {
             $blog->cover_focus = (int) $request->input('cover_focus');
