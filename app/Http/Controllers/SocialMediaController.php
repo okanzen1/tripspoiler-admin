@@ -115,7 +115,9 @@ class SocialMediaController extends Controller
             'failed' => __('Gönderilemedi: :error', ['error' => $post->error]),
             default => $post->error
                 ? __('Gönderilemedi, :min dakika sonra tekrar denenecek: :error', ['min' => \App\Services\Social\SocialPublisher::RETRY_MINUTES, 'error' => $post->error])
-                : __('TikTok gönderiyi işliyor; birkaç dakika içinde yayına girer.'),
+                : ($post->platform === 'tiktok' && str_starts_with((string) $post->external_id, 'publish:')
+                    ? __('TikTok gönderiyi işliyor; birkaç dakika içinde yayına girer.')
+                    : __('Bu paylaşım şu an zaten gönderiliyor; birkaç dakika sonra sayfayı yenile.')),
         };
 
         return back()->with($result === 'published' || ($result === 'waiting' && !$post->error) ? 'success' : 'error', $message)->with('social_open', $open);
