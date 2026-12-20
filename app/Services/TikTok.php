@@ -101,7 +101,7 @@ class TikTok
 
     public function disconnect(): void
     {
-        foreach (['tiktok_access_token', 'tiktok_refresh_token', 'tiktok_token_expires_at', 'tiktok_open_id', 'tiktok_account', 'tiktok_scope', 'tiktok_error'] as $key) {
+        foreach (['tiktok_access_token', 'tiktok_refresh_token', 'tiktok_token_expires_at', 'tiktok_open_id', 'tiktok_account', 'tiktok_scope', 'tiktok_error', 'tiktok_private_until'] as $key) {
             Setting::put($key, null);
         }
     }
@@ -120,8 +120,32 @@ class TikTok
     {
         $info = $this->creatorInfo();
         $options = $info['privacy_level_options'] ?? [];
-        $privacy = in_array('PUBLIC_TO_EVERYONE', $options, true) ? 'PUBLIC_TO_EVERYONE' : ($options[0] ?? 'SELF_ONLY');
+        $privacy = in_array('PUBLIC_TO_EVERYONE', $options, true) && !self::privateOnly() ? 'PUBLIC_TO_EVERYONE' : (in_array('SELF_ONLY', $options, true) ? 'SELF_ONLY' : ($options[0] ?? 'SELF_ONLY'));
 
+        try {
+            return $this->init($imageUrl, $title, $caption, $privacy, $info);
+        } catch (\RuntimeException $e) {
+            // incelemeden geçmemiş uygulama herkese açık paylaşamaz: yalnızca hesap sahibine görünür olarak tekrar
+            if ($privacy === 'SELF_ONLY' || !str_contains($e->getMessage(), 'unaudited_client')) {
+                throw $e;
+            }
+            Setting::put('tiktok_private_until', (string) now()->addDay()->timestamp);
+
+            return $this->init($imageUrl, $title, $caption, 'SELF_ONLY', $info);
+        }
+    }
+
+    /**
+     * Uygulama henüz onaylanmadı (TikTok herkese açık gönderiyi reddetti): bir gün boyunca gönderiler yalnızca hesap
+     * sahibine görünür gider, sonra herkese açık yeniden denenir (onay geldiyse kendiliğinden herkese açığa döner).
+     */
+    public static function privateOnly(): bool
+    {
+        return (int) Setting::get('tiktok_private_until') > now()->timestamp;
+    }
+
+    private function init(string $imageUrl, string $title, string $caption, string $privacy, array $info): array
+    {
         $result = $this->request('post', '/post/publish/content/init/', [
             'post_info' => [
                 'title' => Str::limit(trim($title), 85, ''),

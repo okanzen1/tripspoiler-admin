@@ -5,7 +5,7 @@
 @php
     $btn = 'inline-flex items-center justify-center gap-2 rounded-xl bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800';
     $tt = 'inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-sm ring-2 ring-[#25F4EE]/60 transition hover:bg-slate-800';
-    $public = $privacy !== null && in_array('PUBLIC_TO_EVERYONE', $privacy, true);
+    $public = $privacy !== null && in_array('PUBLIC_TO_EVERYONE', $privacy, true) && !\App\Services\TikTok::privateOnly();
     $steps = [[__('Uygulama'), $hasApp], [__('Alan adı'), (bool) $verifyFile], [__('Hesap'), $connected], [__('Herkese açık'), $public]];
     $copy = fn (string $text) => '<div class="mt-2 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200"><code class="min-w-0 flex-1 truncate text-xs text-slate-700">' . e($text) . '</code><button type="button" class="shrink-0 text-xs font-semibold text-brand-900 hover:underline" onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent); this.textContent = ' . e(json_encode(__('Kopyalandı ✓'))) . '">' . e(__('Kopyala')) . '</button></div>';
 @endphp

@@ -288,4 +288,29 @@ class SocialPublishTest extends TestCase
         $this->assertSame('cancelled', $cancelled->fresh()->status);
         $this->assertSame('mc-5', $cancelled->fresh()->metricool_post_id);
     }
+
+    public function test_unaudited_tiktok_app_falls_back_to_private(): void
+    {
+        $this->tiktok();
+        $post = $this->makePost('tiktok');
+        Http::fake([
+            'open.tiktokapis.com/v2/post/publish/creator_info/query/' => Http::response(['data' => ['privacy_level_options' => ['PUBLIC_TO_EVERYONE', 'SELF_ONLY']], 'error' => ['code' => 'ok']]),
+            'open.tiktokapis.com/v2/post/publish/content/init/' => function ($request) {
+                return $request['post_info']['privacy_level'] === 'PUBLIC_TO_EVERYONE'
+                    ? Http::response(['error' => ['code' => 'unaudited_client_can_only_post_to_private_accounts', 'message' => 'x']], 403)
+                    : Http::response(['data' => ['publish_id' => 'p_9'], 'error' => ['code' => 'ok']]);
+            },
+            'open.tiktokapis.com/v2/post/publish/status/fetch/' => Http::response(['data' => ['status' => 'PUBLISH_COMPLETE'], 'error' => ['code' => 'ok']]),
+        ]);
+
+        $this->artisan('social:publish')->assertSuccessful();
+
+        $this->assertSame('published', $post->fresh()->status);
+        $this->assertTrue(TikTok::privateOnly());
+        // sonraki gönderi doğrudan gizli gider (herkese açık tekrar denenmez)
+        $next = $this->makePost('tiktok');
+        $this->artisan('social:publish');
+        $this->assertSame('published', $next->fresh()->status);
+        Http::assertSentCount(7);
+    }
 }
