@@ -128,13 +128,14 @@ class Instagram
             ])['data'] ?? [];
 
             $old = self::feed() ?? [];
-            $oldImages = collect($old['items'] ?? [])->pluck('image', 'id');
+            // eski (kare kırpılmış) kopyalar yeniden indirilir; yeni kopyalar kırpılmaz (sitede 4:5 gösterilir)
+            $oldImages = ($old['images'] ?? null) === 'full' ? collect($old['items'] ?? [])->pluck('image', 'id') : collect();
 
             $items = [];
             foreach ($media as $post) {
                 $source = ($post['media_type'] ?? '') === 'VIDEO' ? ($post['thumbnail_url'] ?? null) : ($post['media_url'] ?? null);
                 // daha önce kopyalandıysa tekrar indirilmez
-                $image = $oldImages[$post['id']] ?? ($source ? $this->copyImage($source, 640) : null);
+                $image = $oldImages[$post['id']] ?? ($source ? $this->copyImage($source, 640, crop: false) : null);
                 if (!$image || empty($post['permalink'])) {
                     continue;
                 }
@@ -166,6 +167,7 @@ class Instagram
                 'followers' => (int) ($profile['followers_count'] ?? 0),
                 'following' => (int) ($profile['follows_count'] ?? 0),
                 'items' => $items,
+                'images' => 'full',
             ];
             // sitedeki hazır sayfalar yalnızca bir şey değiştiyse (yeni paylaşım, sayılar) yenilenir
             $json = json_encode($feed, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -203,14 +205,16 @@ class Instagram
     }
 
     /** Resmi indirip kare kırpar, WebP olarak media diskine kaydeder; yol döner */
-    private function copyImage(string $url, int $size): ?string
+    /** $crop: kare kırp (profil resmi); değilse oranı korunur, genişlik en fazla $size */
+    private function copyImage(string $url, int $size, bool $crop = true): ?string
     {
         $response = Http::timeout(30)->get($url);
         if ($response->failed() || $response->body() === '') {
             return null;
         }
         try {
-            $image = (new ImageManager(new Driver()))->read($response->body())->cover($size, $size);
+            $image = (new ImageManager(new Driver()))->read($response->body());
+            $image = $crop ? $image->cover($size, $size) : $image->scaleDown(width: $size);
         } catch (\Throwable) {
             return null;
         }

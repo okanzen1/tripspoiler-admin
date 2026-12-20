@@ -141,7 +141,7 @@
         <x-admin.card class="p-6">
             <p class="text-xs font-bold text-slate-400">2</p>
             <h3 class="text-sm font-semibold text-slate-900">{{ __('Sitede göster') }}</h3>
-            <p class="mt-1 text-xs leading-relaxed text-slate-500">{{ __('Açıkken sitedeki sosyal medya bölümünde (anasayfa ve diğer sayfalar) profil, sayılar ve son paylaşımlar görünür. Kapalıyken eski Instagram / TikTok kartları görünür.') }}</p>
+            <p class="mt-1 text-xs leading-relaxed text-slate-500">{{ __('Açıkken sitedeki sosyal medya bölümünde, Instagram / TikTok kartlarının üstünde profil, sayılar ve son paylaşımlar görünür. Kartlar her zaman görünür.') }}</p>
             @if ($connected)
                 <form method="POST" action="{{ route('instagram.toggle') }}" class="mt-4 space-y-3">
                     @csrf @method('PUT')
