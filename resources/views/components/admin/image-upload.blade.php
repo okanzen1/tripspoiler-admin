@@ -1,9 +1,9 @@
-@props(['name', 'label', 'current' => null, 'focus' => 50, 'crop' => null, 'placeholder' => '', 'shape' => 'square', 'accept' => 'image/jpeg,image/png,image/webp', 'hint' => 'JPG, PNG ya da WebP · büyükse otomatik küçültülür', 'note' => null])
+@props(['name', 'label', 'current' => null, 'focus' => 50, 'crop' => null, 'band' => false, 'contain' => false, 'placeholder' => '', 'shape' => 'square', 'accept' => 'image/jpeg,image/png,image/webp', 'hint' => 'JPG, PNG ya da WebP · büyükse otomatik küçültülür', 'note' => null])
 
 {{-- Resim yükleme: seçilen dosya anında önizlenir (resources/js/image-upload.js). "Kaldır" → remove_{name}=1
      shape="wide": büyük yatay önizleme (kapak görselleri); resim üstüne sürüklenip bırakılabilir --}}
 @if ($shape === 'wide')
-<div data-image-upload>
+<div data-image-upload @if ($contain) data-contain @endif>
     <span class="block text-sm font-medium text-slate-700">{{ __($label) }}</span>
     {{-- önerilen boyut gibi kalıcı not (resim seçiliyken de görünür) --}}
     @if ($note)<span class="mt-1 block text-xs text-slate-500">{{ $note }}</span>@endif
@@ -28,8 +28,23 @@
             </span>
             <input type="file" name="{{ $name }}" accept="{{ $accept ?? 'image/jpeg,image/png,image/webp' }}" class="sr-only" />
         </label>
+        @if ($band)
+            {{-- sitedeki blog üst alanının küçük kopyası (basık şerit, altına beyaz künye biner): ayarlarken sonucu gör --}}
+            <div data-band @class(['lg:col-start-1', 'hidden' => !$current])>
+                <span class="mb-1.5 block text-xs font-semibold text-slate-600">{{ __('Blog sayfasının üstünde böyle görünür') }}</span>
+                <div class="relative aspect-[9/2] overflow-hidden rounded-xl bg-[#0F1420] ring-1 ring-slate-200">
+                    <img data-band-bg alt="" class="absolute inset-0 size-full scale-110 object-cover blur-lg brightness-90" />
+                    <img data-band-full alt="" class="absolute inset-0 size-full object-cover" />
+                    <div data-band-frame class="absolute inset-x-0 top-0 mx-auto aspect-video h-[80%] overflow-hidden">
+                        <img data-band-frame-bg alt="" class="absolute inset-0 hidden size-full scale-110 object-cover blur-md brightness-95" />
+                        <img data-band-img alt="" class="absolute inset-0 size-full object-cover" />
+                    </div>
+                    <div class="absolute inset-x-[12%] bottom-0 h-[20%] rounded-t-lg bg-white shadow-lg"></div>
+                </div>
+            </div>
+        @endif
 
-        <div class="space-y-4">
+        <div @class(['space-y-4', 'lg:col-start-2 lg:row-span-2 lg:row-start-1' => $band])>
             <div data-ai-slot></div>{{-- "ChatGPT ile üret" düğmesi buraya (resources/js/ai-image.js) --}}
             <div class="rounded-2xl bg-white p-4 ring-1 ring-slate-200" data-focus-box>
                 <p class="text-sm font-semibold text-slate-800">{{ __('Görselin odağı') }}</p>

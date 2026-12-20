@@ -40,7 +40,27 @@ document.querySelectorAll('[data-image-upload]').forEach((box) => {
             });
             if (previewBg && previewBg.src !== preview.src) previewBg.src = preview.src;
         } else if (focusInput) preview.style.objectPosition = focusInput.value + '% center';
+        drawBand(tall);
     };
+
+    // Sitedeki blog üst alanı önizlemesi (x-admin.image-upload band): dik ya da "tamamı" kapak ortada 16:9 kutuda, yanlar bulanık;
+    // sıradan yatay kapak şeridi doldurur (üstü/altı kesilir)
+    const band = box.querySelector('[data-band]');
+    function drawBand(tall) {
+        if (!band) return;
+        const src = preview.classList.contains('hidden') ? '' : preview.src;
+        band.classList.toggle('hidden', !src);
+        if (!src) return;
+        const contain = tall || box.dataset.contain !== undefined;
+        const [bg, full, frame, frameBg, img] = ['bg', 'full', 'frame', 'frame-bg', 'img'].map((k) => band.querySelector('[data-band-' + k + ']'));
+        [bg, full, frameBg, img].forEach((el) => { if (el.src !== src) el.src = src; });
+        bg.classList.toggle('hidden', !contain);
+        frame.classList.toggle('hidden', !contain);
+        full.classList.toggle('hidden', contain);
+        frameBg.classList.toggle('hidden', !tall);
+        img.style.cssText = tall ? preview.style.cssText : '';
+        if (!contain && focusInput) full.style.objectPosition = focusInput.value + '% center';
+    }
     if (zoom) zoom.addEventListener('input', applyFocus);
     if (focusInput) focusInput.addEventListener('input', applyFocus);
     if (focusY) focusY.addEventListener('input', applyFocus);
@@ -61,6 +81,7 @@ document.querySelectorAll('[data-image-upload]').forEach((box) => {
         const file = input.files[0];
         if (!file) return;
         flag.value = '0';
+        delete box.dataset.contain; // yeni resim: dikse yine "tamamı", değilse şeridi doldurur
         show(URL.createObjectURL(file));
     });
 

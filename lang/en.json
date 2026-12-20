@@ -1323,5 +1323,6 @@
     "Kayıtlı adres gizli. Değiştirmek için yenisini yaz; boş bırakırsan aynı kalır.": "The saved address is hidden. Type a new one to change it; leave it empty to keep it.",
     "Tamamı": "Whole",
     "Yakın": "Close",
-    "Resim dik. Tamamı-Yakın ile ne kadar sığsın, Sol-Sağ ve Üst-Alt ile nerede dursun seç; kaydedince çerçevede gördüğün kapak olur.": "The image is tall. Use Whole-Close to choose how much fits and Left-Right / Top-Bottom to place it; when you save, what you see in the frame becomes the cover."
+    "Resim dik. Tamamı-Yakın ile ne kadar sığsın, Sol-Sağ ve Üst-Alt ile nerede dursun seç; kaydedince çerçevede gördüğün kapak olur.": "The image is tall. Use Whole-Close to choose how much fits and Left-Right / Top-Bottom to place it; when you save, what you see in the frame becomes the cover.",
+    "Blog sayfasının üstünde böyle görünür": "This is how it looks at the top of the blog page"
 }
