@@ -22,6 +22,7 @@ class PageSeeder extends Seeder
             ['about', 'Hakkımızda', '/about'],
             ['contact', 'İletişim', '/contact'],
             ['privacy', 'Gizlilik politikası', '/privacy'],
+            ['collaborate', 'İş birliği', '/collaborate'],
         ];
 
         foreach ($pages as $order => [$key, $name, $path]) {
