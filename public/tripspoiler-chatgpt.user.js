@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      4.5
+// @version      4.6
 // @match        https://chatgpt.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
@@ -247,6 +247,14 @@
     }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
     const lastAnswer = () => [...document.querySelectorAll('[data-message-author-role="assistant"]')].pop();
+    // Sayfadaki ChatGPT yazısı (bizim tarif ve yazı kutusu hariç): ret mesajı bazen "assistant" kutusunun dışında çıkıyor
+    const pageReply = () => {
+        const main = document.querySelector('main');
+        if (!main) return '';
+        const copy = main.cloneNode(true);
+        copy.querySelectorAll('[data-message-author-role="user"], form, #prompt-textarea, .ProseMirror, textarea').forEach((el) => el.remove());
+        return (copy.innerText || copy.textContent || '').trim();
+    };
 
     let uploading = false;
     const tries = new Map(); // resim adresi → deneme sayısı (henüz hazır değilse)
@@ -320,9 +328,16 @@
         if (!seenBusy) return;
         if (!newest) {
             // ChatGPT reddetti (ör. "içerik politikalarımızı ihlal edebilir"): cevapta küçük bir resim kalıntısı olsa da hata say
-            const refusal = (answer?.innerText || '').trim();
+            let refusal = (answer?.innerText || '').trim();
+            if (!ERROR_TEXT.test(refusal)) {
+                const whole = pageReply();
+                const line = whole.split('\n').map((l) => l.trim()).find((l) => ERROR_TEXT.test(l));
+                if (line) refusal = line;
+            }
             if (refusal && ERROR_TEXT.test(refusal) && missing >= 1) return fail(refusal.replace(/\s+/g, ' ').slice(0, 300));
-            if (++missing === 10) say('Resim bulunamadı. Resmi kopyalayıp panelde "Kopyaladığın resmi kaydet"e bas.', 'error');
+            // Çizim bitti ama ≈30 sn'dir resim yok: hata say, sohbeti sil, sekmeyi kapat (açık kalmasın)
+            if (++missing >= 20) return fail('Resim üretmedi' + (refusal ? ': ' + refusal.split('\n')[0].slice(0, 120) : ''));
+            if (missing === 10) say('Resim bulunamadı, biraz daha bekleniyor; gelmezse sohbet silinip sekme kapanacak.', 'error');
             return;
         }
         const src = newest.currentSrc || newest.src;
