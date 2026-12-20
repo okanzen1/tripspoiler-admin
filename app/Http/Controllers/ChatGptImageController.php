@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Support\QuickCover;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * ChatGPT'de üretilen resim panele kendiliğinden gelir: Tampermonkey betiği resmi imzalı adrese gönderir (store),
@@ -23,15 +24,39 @@ class ChatGptImageController extends Controller
         }
         // Betik ChatGPT'nin hata verdiğini bildirir (ör. "rate limit"): panel düğmesi kırmızı olur
         if (!$request->hasFile('image') && $request->filled('error')) {
-            Cache::put(self::errorKey($type, $id), ['at' => now()->getTimestampMs(), 'message' => mb_substr((string) $request->input('error'), 0, 400)], now()->addHours(6));
+            $message = mb_substr((string) $request->input('error'), 0, 400);
+            Cache::put(self::errorKey($type, $id), ['at' => now()->getTimestampMs(), 'message' => $message], now()->addHours(6));
+            $status = preg_match('/takıldı|stuck/iu', $message) ? 'stuck'
+                : (preg_match('/sınır|limit|too many|çok fazla/iu', $message) ? 'limit' : 'error');
+            self::log($request, $type, $model, $status, $message);
 
             return response()->json(['message' => 'ok']);
         }
         $request->validate(['image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:' . QuickCover::maxKb($type)]]);
         QuickCover::save($model, $request->file('image'), $request->integer('slot') ?: null);
         Cache::forget(self::errorKey($type, $id));
+        self::log($request, $type, $model, 'saved');
 
         return response()->json(['message' => __('Kapak kaydedildi.'), 'url' => QuickCover::url($model)]);
+    }
+
+    /** Resim üretim merkezi için kayıt (betik 5.0+ hangi araçla yapıldığını ve başlığı gönderir; eskisi hep ChatGPT) */
+    private static function log(Request $request, string $type, $model, string $status, ?string $message = null): void
+    {
+        try {
+            $title = (string) ($request->input('title') ?: ($model->title ?? $model->name ?? $model->heading ?? ''));
+            DB::table('image_generation_logs')->insert([
+                'engine' => $request->input('engine') === 'gemini' ? 'gemini' : 'chatgpt',
+                'type' => $type,
+                'model_id' => $model->getKey(),
+                'title' => mb_substr(is_string($title) ? $title : '', 0, 250) ?: null,
+                'status' => $status,
+                'message' => $message,
+                'created_at' => now(),
+            ]);
+        } catch (\Throwable) {
+            // kayıt tutulamadı (ör. tablo henüz yok): resim kaydı yine de geçerli
+        }
     }
 
     /** Panelde "Kopyaladığın resmi kaydet" (giriş gerekir): blog ve alan kendi adresini kullanır, yerler bunu */

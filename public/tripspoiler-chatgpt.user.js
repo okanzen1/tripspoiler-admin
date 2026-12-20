@@ -1,8 +1,9 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
-// @description  Paneldeki "ChatGPT ile resim üret" düğmesinin açtığı tarifi ChatGPT'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      4.6
+// @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
+// @version      5.0
 // @match        https://chatgpt.com/*
+// @match        https://gemini.google.com/*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
 // @match        http://localhost:8003/*
@@ -15,34 +16,76 @@
 // @connect      localhost
 // @connect      chatgpt.com
 // @connect      oaiusercontent.com
+// @connect      googleusercontent.com
+// @connect      gemini.google.com
 // @updateURL    https://admin.tripspoiler.com/tripspoiler-chatgpt.user.js
 // @downloadURL  https://admin.tripspoiler.com/tripspoiler-chatgpt.user.js
 // ==/UserScript==
 
 (function () {
-    // ---------- 0) Panelde: "ChatGPT ile resim üret" ChatGPT'yi arka sekmede açsın (panel önde kalır) ----------
-    if (location.hostname !== 'chatgpt.com') {
+    const SITE = location.hostname === 'chatgpt.com' ? 'chatgpt' : location.hostname === 'gemini.google.com' ? 'gemini' : null;
+
+    // ---------- 0) Panelde: "resim üret" ChatGPT'yi / Gemini'yi arka sekmede açsın (panel önde kalır) ----------
+    if (!SITE) {
         document.documentElement.dataset.tsHelper = GM_info.script.version; // panel betiğin kurulu olduğunu görsün
         document.addEventListener('tripspoiler-open', (event) => {
-            if (typeof event.detail === 'string' && event.detail.startsWith('https://chatgpt.com/')) GM_openInTab(event.detail, { active: false, insert: true });
+            if (typeof event.detail === 'string' && /^https:\/\/(chatgpt\.com|gemini\.google\.com)\//.test(event.detail)) GM_openInTab(event.detail, { active: false, insert: true });
         });
         return;
     }
 
+    // ---------- Site farkları: ChatGPT ile Gemini'nin düğmeleri, adresleri, cevap kutuları ----------
+    const gemini = SITE === 'gemini';
+    const S = gemini ? {
+        box: 'rich-textarea .ql-editor[contenteditable="true"], .ql-editor[contenteditable="true"], div[contenteditable="true"][role="textbox"]',
+        send: 'button.send-button:not(.stop), button[aria-label="Send message"], button[aria-label="Mesaj gönder"], button[aria-label*="Gönder" i]:not([aria-label*="Durdur" i])',
+        stop: 'button.send-button.stop, button[aria-label*="Stop" i], button[aria-label*="Durdur" i]',
+        user: 'user-query, .user-query-container',
+        answer: 'model-response',
+        input: 'rich-textarea, .ql-editor',
+        chatId: () => location.pathname.match(/\/app\/([\w-]{6,})/)?.[1] || null,
+        busyText: /Creating your image|Generating your image|resminiz oluşturuluyor|görseliniz oluşturuluyor|Görsel oluşturuluyor|Görüntü oluşturuluyor|Resim oluşturuluyor/i,
+    } : {
+        box: '#prompt-textarea, .ProseMirror[contenteditable="true"]',
+        send: 'button[data-testid="send-button"], #composer-submit-button',
+        stop: 'button[data-testid="stop-button"], button[aria-label*="Stop" i], button[aria-label*="Durdur" i]',
+        user: '[data-message-author-role="user"]',
+        answer: '[data-message-author-role="assistant"]',
+        input: '#prompt-textarea, .ProseMirror',
+        chatId: () => location.pathname.match(/^\/c\/([\w-]+)/)?.[1] || null,
+        busyText: /Görsel oluşturuluyor|Görüntü oluşturuluyor|Creating image|Generating image/i,
+    };
+    const inChat = () => !!S.chatId();
+
     const params = new URLSearchParams(location.search);
+    // Gemini adresten tarif almaz: panel tarifi tsq ile yollar. Gemini adresi değiştirebildiği için hemen saklanır.
+    if (gemini && params.has('tsauto')) {
+        sessionStorage.setItem('tripspoiler-send', JSON.stringify({ q: params.get('tsq') || '', at: Date.now() }));
+    }
+    let send = null;
+    if (gemini) {
+        try {
+            send = JSON.parse(sessionStorage.getItem('tripspoiler-send') || 'null');
+        } catch {
+            send = null;
+        }
+        if (send && Date.now() - send.at > 5 * 60 * 1000) send = null;
+    } else if (params.has('tsauto')) {
+        send = { q: params.get('q') || '' };
+    }
 
     // ---------- 1) Tarifi gönder (tsauto=1) ----------
     // ChatGPT adresten ?q= kısmını sonradan siler, o yüzden sayfa açılır açılmaz bakılır.
     // Sayfa tam hazır olmadan basılan "Gönder" yok sayılıyor: tarif gidene kadar tekrar bas.
     // Arka sekmede ChatGPT geç yüklenebiliyor (tarayıcı arka sekmeyi yavaşlatıyor): 5 dk boyunca dener,
     // sekmeye geçince de hemen bakar.
-    if (params.has('tsauto')) {
+    if (send) {
         const started = Date.now();
         let lastClick = 0;
         let done = false;
         // Panelin gönderdiği tarif (adresteki q=). ChatGPT kutuya bunun yerine eski bir taslağı (ör. önceki resmin tarifi)
         // koyabiliyor: göndermeden önce kutudaki yazı bununla aynı mı bakılır, değilse silinip doğrusu yazılır.
-        const wanted = params.get('q') || '';
+        const wanted = send.q;
         const flat = (text) => (text || '').replace(/\s+/g, '');
         let fixes = 0;
         const putWanted = (box) => {
@@ -55,8 +98,8 @@
         const trySend = () => {
             if (done) return;
             if (Date.now() - started > 5 * 60 * 1000) return stop(); // 5 dk içinde olmazsa vazgeç
-            if (location.pathname.startsWith('/c/')) return stop(); // gönderildi
-            const box = document.querySelector('#prompt-textarea, .ProseMirror[contenteditable="true"]');
+            if (inChat()) return stop(); // gönderildi
+            const box = document.querySelector(S.box);
             if (!box) return;
             if (!box.textContent.trim()) {
                 if (lastClick) return stop(); // bastıktan sonra kutu boşaldı: gönderildi
@@ -66,21 +109,22 @@
             if (!lastClick && wanted && flat(box.innerText) !== flat(wanted)) {
                 // kutuda başka (eski) bir yazı var: asla onu gönderme
                 if (fixes < 10) putWanted(box);
-                else { stop(); say('ChatGPT kutusundaki yazı panelin tarifiyle aynı değil, gönderilmedi. Kutuyu temizleyip panelden yeniden bas.', 'error'); }
+                else { stop(); say((gemini ? 'Gemini' : 'ChatGPT') + ' kutusundaki yazı panelin tarifiyle aynı değil, gönderilmedi. Kutuyu temizleyip panelden yeniden bas.', 'error'); }
                 return;
             }
-            const send = document.querySelector('button[data-testid="send-button"], #composer-submit-button')
+            const button = document.querySelector(S.send)
                 || box.closest('form')?.querySelector('button[type="submit"]');
-            if (!send || send.disabled || Date.now() - lastClick < 1500) return;
+            if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true' || Date.now() - lastClick < 1500) return;
             if (Date.now() - started < 1500) return; // ilk 1,5 sn sayfanın oturmasını bekle
             lastClick = Date.now();
-            send.click();
+            button.click();
         };
         const timer = setInterval(trySend, 300);
         const onShow = () => { if (!document.hidden) setTimeout(trySend, 300); };
         document.addEventListener('visibilitychange', onShow);
         function stop() {
             done = true;
+            sessionStorage.removeItem('tripspoiler-send');
             clearInterval(timer);
             document.removeEventListener('visibilitychange', onShow);
         }
@@ -91,8 +135,10 @@
     const KEY = 'tripspoiler-job';
     if (params.has('tsup')) {
         try {
-            const json = new TextDecoder().decode(Uint8Array.from(atob(params.get('tsup')), (c) => c.charCodeAt(0)));
-            sessionStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(json), at: Date.now(), chat: null, sent: [] }));
+            const json = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(params.get('tsup')), (c) => c.charCodeAt(0))));
+            const old = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+            // Gemini adresteki tsup'u silmez: sayfa yenilenince aynı iş baştan başlamasın (resim iki kez gitmesin)
+            if (!old || old.u !== json.u) sessionStorage.setItem(KEY, JSON.stringify({ ...json, at: Date.now(), chat: null, sent: [] }));
         } catch {
             // bozuk iş: yok say
         }
@@ -113,6 +159,7 @@
         if (!sessionStorage.getItem(KEY)) return; // iş bitti
         const body = new FormData();
         body.append('alive', state);
+        body.append('engine', SITE);
         GM_xmlhttpRequest({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } });
     };
     ping('1');
@@ -132,21 +179,34 @@
         note.textContent = text + ' (betik ' + (typeof GM_info !== 'undefined' ? GM_info.script.version : '?') + ')';
     };
 
-    const busy = () => document.querySelector('button[data-testid="stop-button"], button[aria-label*="Stop" i], button[aria-label*="Durdur" i]')
-        || /Görsel oluşturuluyor|Görüntü oluşturuluyor|Creating image|Generating image/i.test(document.querySelector('main')?.innerText || '');
+    const busy = () => document.querySelector(S.stop)
+        || S.busyText.test(document.querySelector('main')?.innerText || '');
 
-    // Üretilen resim: alt "Oluşturulan görsel 1" / "Generated image 1", adresi sayfaya gömülü (blob:)
-    const images = () => [...document.querySelectorAll('main img')].filter((img) => img.complete && img.naturalWidth >= 700
-        && (/oluşturulan görsel|generated image|görsel|image/i.test(img.alt) || /^blob:|estuary|oaiusercontent/i.test(img.currentSrc || img.src)));
+    // Üretilen resim. ChatGPT: alt "Oluşturulan görsel 1" / "Generated image 1", adresi sayfaya gömülü (blob:).
+    // Gemini: cevabın içindeki büyük resim (googleusercontent ya da blob:)
+    const images = () => (gemini
+        ? [...document.querySelectorAll('model-response img, generated-image img, single-image img')].filter((img) => img.complete && img.naturalWidth >= 500 && !img.closest(S.user))
+        : [...document.querySelectorAll('main img')].filter((img) => img.complete && img.naturalWidth >= 700
+            && (/oluşturulan görsel|generated image|görsel|image/i.test(img.alt) || /^blob:|estuary|oaiusercontent/i.test(img.currentSrc || img.src))));
 
     const request = (options) => new Promise((resolve, reject) => GM_xmlhttpRequest({ ...options, onload: resolve, onerror: reject, ontimeout: reject }));
 
     // Resmin kendisi (ekrandaki çizim değil): arkadaki sekmede Chrome resmi çizmediği için ekrandan alınca siyah çıkıyordu
     async function bitmapOf(img) {
+        const src = img.currentSrc || img.src;
         try {
-            const blob = await (await fetch(img.currentSrc || img.src)).blob();
+            const blob = await (await fetch(src)).blob();
             return await createImageBitmap(blob);
         } catch {
+            // Gemini resmi başka adreste (googleusercontent): sayfa okuyamaz, betik kendisi indirir
+            if (/^https?:/.test(src)) {
+                try {
+                    const response = await request({ method: 'GET', url: src, responseType: 'blob' });
+                    if (response.status >= 200 && response.status < 300 && response.response) return await createImageBitmap(response.response);
+                } catch {
+                    // aşağıdaki yola düş
+                }
+            }
             await img.decode().catch(() => {});
             return await createImageBitmap(img);
         }
@@ -164,15 +224,19 @@
         return { print: data.map((v) => v >> 4).join(''), light: light / 64 };
     }
 
-    // Resmi panelin istediği boyuta getir: oranı tutmayan kenarlar ortadan kırpılır
+    // Resmi panelin istediği boyuta getir: oranı tutmayan kenarlar ortadan kırpılır.
+    // Gemini sağ alt köşeye küçük yıldız işareti koyabiliyor: resmin sağından ve altından %4 kesilir, işaret görünmez.
     async function fit(image) {
-        const scale = Math.max(job.w / image.width, job.h / image.height);
+        const trim = gemini ? 0.04 : 0;
+        const sw = image.width * (1 - trim);
+        const sh = image.height * (1 - trim);
+        const scale = Math.max(job.w / sw, job.h / sh);
         const canvas = document.createElement('canvas');
         canvas.width = job.w;
         canvas.height = job.h;
         const context = canvas.getContext('2d');
         context.imageSmoothingQuality = 'high';
-        context.drawImage(image, (job.w - image.width * scale) / 2, (job.h - image.height * scale) / 2, image.width * scale, image.height * scale);
+        context.drawImage(image, 0, 0, sw, sh, (job.w - sw * scale) / 2, (job.h - sh * scale) / 2, sw * scale, sh * scale);
         return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
     }
 
@@ -180,7 +244,29 @@
     // ChatGPT'nin kendi "Sil" düğmesinin yaptığı gibi sohbet gizlenir (is_visible: false).
     // Hata durumunda sohbet henüz kaydedilmemiş olabiliyor ("Bu konuşmaya erişimin yok"): birkaç kez dener,
     // olmazsa da sekmeyi kapatır (hata sekmesi açık kalmasın).
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    // Gemini'de sohbet silmenin açık bir adresi yok: Gemini'nin kendi menüsüyle silinir (⋮ › Sil › Sil)
+    const byText = (selector, pattern) => [...document.querySelectorAll(selector)].find((el) => pattern.test((el.innerText || el.textContent || '').trim()) && el.offsetParent !== null);
+    async function hideGemini(id) {
+        const link = document.querySelector(`a[href*="/app/${id}"]`);
+        const item = link?.closest('gem-nav-list-item, [data-test-id="conversation"], li') || link?.parentElement;
+        let menu = item?.querySelector('[data-test-id="actions-menu-button"] button, button[data-test-id="actions-menu-button"], button[aria-label*="diğer seçenekler" i], button[aria-label*="more options" i]');
+        // kenar çubuğu kapalıysa: sağ üstteki sohbet menüsü (⋮)
+        if (!menu) menu = document.querySelector('[data-test-id="conversation-actions-menu-icon-button"] button, button[data-test-id="conversation-actions-menu-icon-button"], [data-test-id="conversation-actions-button"] button, button[aria-label*="conversation actions" i], button[aria-label*="sohbet işlemleri" i]');
+        if (!menu) throw new Error('Gemini menüsü bulunamadı');
+        menu.click();
+        await wait(700);
+        const remove = document.querySelector('[data-test-id="delete-button"]') || byText('[role="menuitem"], .mat-mdc-menu-item, button', /^(Delete|Sil)$/i);
+        if (!remove) throw new Error('Gemini "Sil" bulunamadı');
+        remove.click();
+        await wait(700);
+        const confirm = document.querySelector('[data-test-id="confirm-button"]') || byText('mat-dialog-container button, [role="dialog"] button, [role="alertdialog"] button', /^(Delete|Sil)$/i);
+        if (!confirm) throw new Error('Gemini onay düğmesi bulunamadı');
+        confirm.click();
+        await wait(1500);
+    }
     async function hide(id) {
+        if (gemini) return hideGemini(id);
         const session = await (await fetch('https://chatgpt.com/api/auth/session', { credentials: 'include' })).json();
         const response = await fetch('https://chatgpt.com/backend-api/conversation/' + id, {
             method: 'PATCH',
@@ -193,7 +279,7 @@
     async function cleanUp(failText = '✓ Resim panele kaydedildi, ama sohbet silinemedi', closeAnyway = false) {
         let lastError = null;
         for (let attempt = 0; attempt < 5; attempt++) {
-            const id = location.pathname.match(/^\/c\/([\w-]+)/)?.[1];
+            const id = S.chatId();
             try {
                 if (!id) throw new Error('sohbet bulunamadı');
                 await hide(id);
@@ -214,15 +300,17 @@
 
     // ChatGPT resim yerine hata yazdı (ör. "rate limit", "couldn't generate"): panele bildir, sohbeti sil, sekmeyi kapat.
     // Panel düğmesi kırmızı olur; tekrar basınca yeniden dener.
-    const ERROR_TEXT = /rate limit|limit has been reached|couldn.t generate|could not generate|can.t generate|cannot generate|unable to generate|wasn.t able to generate|was not able to generate|try again later|please wait|something went wrong|content polic|polic(y|ies)|violate|içerik politika|politikalarımız|ihlal edebilir|ihlal ediyor|oluşturamadım|üretemedim|sınır(ına)? (ulaş|doldu)|daha sonra tekrar dene|bir hata oluştu/i;
+    const ERROR_TEXT = /can.t help with|i can.t create|i cannot create|unable to create|i.m not able to|yardımcı olamam|oluşturamıyorum|oluşturamam|üretemiyorum|rate limit|limit has been reached|couldn.t generate|could not generate|can.t generate|cannot generate|unable to generate|wasn.t able to generate|was not able to generate|try again later|please wait|something went wrong|content polic|polic(y|ies)|violate|içerik politika|politikalarımız|ihlal edebilir|ihlal ediyor|oluşturamadım|üretemedim|sınır(ına)? (ulaş|doldu)|daha sonra tekrar dene|bir hata oluştu/i;
     let failing = false;
     async function fail(reason) {
         if (failing) return;
         failing = true;
-        say('ChatGPT hata verdi: ' + reason + '. Panele bildiriliyor, sohbet siliniyor…', 'error');
+        say((gemini ? 'Gemini' : 'ChatGPT') + ' hata verdi: ' + reason + '. Panele bildiriliyor, sohbet siliniyor…', 'error');
         try {
             const body = new FormData();
             body.append('error', reason);
+            body.append('engine', SITE);
+            if (job.t) body.append('title', job.t);
             await request({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } });
         } catch {
             // panel 6 dk sonra kendisi vazgeçer
@@ -230,29 +318,29 @@
         setTimeout(() => cleanUp('ChatGPT hata verdi, panele bildirildi ama sohbet silinemedi', true), 1500);
     }
     // Açılışta birkaç saniye görünüp kaybolan kırmızı uyarı ("limitine ulaştın" vb.): görünür görünmez yakala
-    const LIMIT_TEXT = /limit(ine|e)? ulaşt|sınır(ına|a) ulaşt|reached (your|the|our)?.{0,40}limit|rate limit|too many requests|çok fazla istek/i;
+    const LIMIT_TEXT = /limit(ine|e)? ulaşt|sınır(ına|a|ınıza|ınız)? ulaşt|limit for today|reached (your|the|our)?.{0,40}limit|rate limit|too many requests|çok fazla istek/i;
     new MutationObserver((records) => {
         if (failing) return;
         for (const record of records) {
             for (const node of record.addedNodes) {
                 const element = node.nodeType === 1 ? node : node.parentElement;
-                if (!element || element.closest('[data-message-author-role="user"], #prompt-textarea, .ProseMirror')) continue;
+                if (!element || element.closest(S.user + ', ' + S.input)) continue;
                 const text = (element.textContent || '').trim();
                 if (text && text.length < 400 && LIMIT_TEXT.test(text)) {
-                    document.querySelector('button[data-testid="stop-button"]')?.click();
-                    return fail('ChatGPT sınırı: ' + text.slice(0, 140));
+                    document.querySelector(S.stop)?.click();
+                    return fail((gemini ? 'Gemini' : 'ChatGPT') + ' sınırı: ' + text.slice(0, 140));
                 }
             }
         }
     }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-    const lastAnswer = () => [...document.querySelectorAll('[data-message-author-role="assistant"]')].pop();
+    const lastAnswer = () => [...document.querySelectorAll(S.answer)].pop();
     // Sayfadaki ChatGPT yazısı (bizim tarif ve yazı kutusu hariç): ret mesajı bazen "assistant" kutusunun dışında çıkıyor
     const pageReply = () => {
         const main = document.querySelector('main');
         if (!main) return '';
         const copy = main.cloneNode(true);
-        copy.querySelectorAll('[data-message-author-role="user"], form, #prompt-textarea, .ProseMirror, textarea').forEach((el) => el.remove());
+        copy.querySelectorAll(S.user + ', form, ' + S.input + ', textarea').forEach((el) => el.remove());
         return (copy.innerText || copy.textContent || '').trim();
     };
 
@@ -274,7 +362,9 @@
             const file = await fit(bitmap);
             if (!file) throw new Error('Resim okunamadı');
             const body = new FormData();
-            body.append('image', new File([file], 'chatgpt.jpg', { type: 'image/jpeg' }));
+            body.append('image', new File([file], SITE + '.jpg', { type: 'image/jpeg' }));
+            body.append('engine', SITE);
+            if (job.t) body.append('title', job.t);
             const response = await request({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } });
             if (response.status === 403) throw new Error('Bağlantının süresi dolmuş; panelden düğmeye yeniden bas');
             if (response.status < 200 || response.status >= 300) throw new Error('Panel kaydetmedi (' + response.status + ')');
@@ -300,13 +390,13 @@
     let missing = 0;
     setInterval(() => {
         if (Date.now() - job.at > 6 * 3600 * 1000 || uploading || failing) return;
-        if (!location.pathname.startsWith('/c/')) return;
+        if (!inChat()) return;
         if (busy()) {
             busySince = busySince || Date.now();
             // ChatGPT takıldı (4 dk'dır düşünüyor, resim yok): hata say, sohbeti sil, sekmeyi kapat
             if (Date.now() - busySince > 4 * 60 * 1000 && !images().length) {
-                document.querySelector('button[data-testid="stop-button"]')?.click();
-                return fail('ChatGPT takıldı, 4 dakikada resim üretmedi');
+                document.querySelector(S.stop)?.click();
+                return fail((gemini ? 'Gemini' : 'ChatGPT') + ' takıldı, 4 dakikada resim üretmedi');
             }
             seenBusy = true;
             stable = 0;

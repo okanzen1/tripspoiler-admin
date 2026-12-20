@@ -47,6 +47,7 @@ class SectionColor
         'activity-logs' => 'teal',
         'media-trash' => 'rose',
         'queue' => 'blue',
+        'image-center' => 'emerald',
     ];
 
     private const CLASSES = [

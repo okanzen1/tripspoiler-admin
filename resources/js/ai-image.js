@@ -4,7 +4,8 @@
 // ChatGPT'de resmi kopyalayıp panelde Ctrl+V yapınca resim, son kullanılan resim alanına yerleşir.
 import { t } from './i18n';
 import { toast } from './toast';
-import { cancelMany, generate, generateMany, openChatGpt, queueSize, register, stopAll, untried } from './chatgpt-queue';
+import { cancelMany, generate, generateMany, lane, openChatGpt, queueSize, register, stopAll, unpause, untried } from './chatgpt-queue';
+import { engineName, engineSwitch, engines, modeName, onModeChange, setMode } from './image-engine';
 
 const RULES = [
     'This is a brand-new, independent request: ignore all earlier conversations, saved memories and previously created images. Never reuse, copy or imitate an earlier image; start completely from scratch.',
@@ -224,15 +225,16 @@ function quickRow(input) {
             : hasImage ? ' bg-white text-violet-500 ring-1 ring-slate-200 hover:bg-violet-50 hover:text-violet-700' : ' bg-violet-600 text-white hover:bg-violet-700');
         paste.className = small + (hasImage ? ' bg-white text-amber-500 ring-1 ring-slate-200 hover:bg-amber-50 hover:text-amber-700' : ' bg-amber-500 text-white hover:bg-amber-600') + ' disabled:opacity-70';
     };
+    const openTip = () => t(':engine ile resim üret', { engine: modeName() });
     open.innerHTML = ICON_OPEN;
-    open.dataset.tip = t('ChatGPT ile resim üret');
-    open.setAttribute('aria-label', t('ChatGPT ile resim üret'));
+    open.dataset.tip = openTip();
+    open.setAttribute('aria-label', t('Resim üret'));
     const paste = document.createElement('button');
     paste.type = 'button';
     paste.setAttribute('aria-label', t('Kopyaladığın resmi kaydet'));
     pasteIdle();
     paint(input.dataset.aiHasImage !== undefined);
-    slot.append(open, paste);
+    slot.append(open, paste, engineSwitch('small')); // 3. düğme: ChatGPT / Gemini / ikisi birden
 
     ['pointerenter', 'click'].forEach((type) => row.addEventListener(type, () => (active = input)));
     const setOpen = (icon, tip, next) => { open.innerHTML = icon; open.dataset.tip = tip; state = next; paint(); };
@@ -250,14 +252,14 @@ function quickRow(input) {
             const busy = list.filter((entry) => entry.state === 'busy').length;
             const queued = list.filter((entry) => entry.state === 'queued');
             const left = busy + queued.length;
-            if (busy) setOpen(ICON_BUSY, t('ChatGPT\'de üretiliyor · kalan :n resim · basınca iptal edilir', { n: left }), 'busy');
+            if (busy) setOpen(ICON_BUSY, t('Üretiliyor · kalan :n resim · basınca iptal edilir', { n: left }), 'busy');
             else if (queued.length) {
                 const first = Math.min(...queued.map((entry) => entry.n));
                 const resumeAt = queued.find((entry) => entry.resumeAt)?.resumeAt;
                 setOpen(ICON_WAIT, resumeAt
-                    ? t('Sırada (:n resim) · ChatGPT günlük sınırı dolu, saat :time\'de kendiliğinden başlar · basınca sıradan çıkar', { n: left, time: resumeAt })
+                    ? t('Sırada (:n resim) · günlük sınır dolu, saat :time\'de kendiliğinden başlar · basınca sıradan çıkar', { n: left, time: resumeAt })
                     : t('Sırada (:n resim, ilki :first.) · basınca sıradan çıkar', { n: left, first }), 'queued');
-            } else setOpen(ICON_OPEN, input.dataset.aiTip || t('ChatGPT ile resim üret'), 'idle');
+            } else setOpen(ICON_OPEN, input.dataset.aiTip || openTip(), 'idle');
         };
         rowJobs.forEach((entry) => {
             states.set(entry.key, { state: 'idle' });
@@ -296,17 +298,18 @@ function quickRow(input) {
     const key = input.dataset.statusUrl;
     if (key) {
         register(key, {
-            busy() { setOpen(ICON_BUSY, t('ChatGPT\'de üretiliyor… · basınca iptal edilir'), 'busy'); },
+            busy() { setOpen(ICON_BUSY, t('Üretiliyor… · basınca iptal edilir'), 'busy'); },
             queued(n, resumeAt) {
                 setOpen(ICON_WAIT, resumeAt
-                    ? t('Sırada (:n.) · ChatGPT günlük sınırı dolu, saat :time\'de kendiliğinden başlar · tekrar basınca sıradan çıkar', { n, time: resumeAt })
+                    ? t('Sırada (:n.) · günlük sınır dolu, saat :time\'de kendiliğinden başlar · tekrar basınca sıradan çıkar', { n, time: resumeAt })
                     : t('Sırada (:n.) · tekrar basınca sıradan çıkar', { n }), 'queued');
             },
-            idle() { setOpen(ICON_OPEN, t('ChatGPT ile resim üret'), 'idle'); },
+            idle() { setOpen(ICON_OPEN, openTip(), 'idle'); },
             failed(message) { setOpen(ICON_FAIL, t('Hata verdi: :m · tekrar basınca yeniden dener', { m: message }), 'failed'); },
             saved(url) { showSaved({ url }); },
         });
     }
+    onModeChange(() => { if (state === 'idle') open.dataset.tip = openTip(); });
     const job = () => ({ key, url: 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(input)) + '&tsauto=1' + jobFor(input), statusUrl: key });
     // "Tümünü yap" düğmesi resmi olmayan satırları buradan toplar
     if (key) quickRows.push({ key, missing: () => !hasImageNow, job });
@@ -425,6 +428,20 @@ function allButton(holder) {
     };
     const add = make();
     const stop = make();
+    // Araç kartları: kart görünümünde "ChatGPT sırası" + "Gemini sırası" (basınca açılır/kapanır); başlıkta tek seçme düğmesi
+    const lanes = tile ? ['chatgpt', 'gemini'].map((engine) => ({ engine, button: make() })) : [];
+    if (!tile) holder.append(engineSwitch('header'));
+    const toggle = (engine) => {
+        const on = new Set(engines());
+        if (on.has(engine) && on.size === 1) return toast(t('En az bir araç açık kalmalı. Önce diğerini aç.'), true);
+        on.has(engine) ? on.delete(engine) : on.add(engine);
+        setMode(on.size === 2 ? 'both' : [...on][0]);
+    };
+    lanes.forEach(({ engine, button }) => button.addEventListener('click', () => {
+        const info = lane(engine);
+        if (info.on && info.pausedUntil && !info.running) return unpause(engine) || toast(t(':engine sınır beklemesi kaldırıldı, hemen dener.', { engine: engineName(engine) }));
+        toggle(engine);
+    }));
 
     const scope = holder.dataset.aiScope || (serverJobs ? t('Bütün sayfalardakiler, sırayla tek tek') : t('Bu sayfadakiler, sırayla tek tek'));
 
@@ -457,7 +474,35 @@ function allButton(holder) {
         badge.hidden = !count;
     };
 
+    const drawLane = ({ engine, button }) => {
+        const info = lane(engine);
+        const name = engineName(engine);
+        const green = engine === 'chatgpt';
+        const sub = !info.on ? t('Kapalı · açmak için bas')
+            : info.running ? t('Üretiyor: :title', { title: info.running })
+            : info.pausedUntil ? t('Günlük sınır dolu · saat :time\'de devam eder', { time: info.pausedUntil })
+            : info.waiting ? t('Sıradakini alıyor…') : t('Açık · sıra boş');
+        const key = [info.on, sub, info.done].join('|');
+        if (button.dataset.key === key) return;
+        button.dataset.key = key;
+        button.dataset.tip = info.on ? t(':engine açık: sıradaki resimleri tek tek yapar. Kapatmak için bas (üretmekte olduğu resim biter).', { engine: name }) : t(':engine kapalı. Açınca sıradaki resimleri o da yapar (ikisi aynı anda çalışır).', { engine: name });
+        const tone = !info.on ? 'bg-slate-300' : info.pausedUntil && !info.running ? 'bg-gradient-to-br from-amber-400 to-orange-500' : green ? 'bg-gradient-to-br from-emerald-500 to-emerald-700' : 'bg-gradient-to-br from-blue-500 to-indigo-600';
+        button.className = 'group flex h-full min-h-[4.5rem] w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-md '
+            + (info.on ? (green ? 'ring-emerald-200 hover:ring-emerald-300' : 'ring-blue-200 hover:ring-blue-300') : 'ring-slate-200/70 opacity-70 hover:opacity-100');
+        const logo = green ? '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/>' : '<path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/>';
+        const icon = info.running ? '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>' : logo;
+        button.innerHTML = `<span class="grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-sm ${tone}">${svg(icon, 'size-5' + (info.running ? ' animate-spin' : ''))}</span>`
+            + '<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-slate-900"></span><span class="block truncate text-xs text-slate-500"></span></span>'
+            + `<span class="text-right"><b class="block text-2xl font-bold tabular-nums ${info.on ? (green ? 'text-emerald-600' : 'text-blue-600') : 'text-slate-400'}"></b><span class="block text-[10px] text-slate-400"></span></span>`;
+        const [titleEl, subEl] = button.querySelectorAll('.flex-1 > span');
+        titleEl.textContent = t(':engine sırası', { engine: name }) + (info.on ? '' : ' · ' + t('kapalı'));
+        subEl.textContent = sub;
+        button.querySelector('b').textContent = info.done;
+        button.querySelector('b + span').textContent = t('bugün');
+    };
+
     const render = () => {
+        lanes.forEach(drawLane);
         const left = queueSize(); // sırada + üretilen (bütün panel)
         const more = addable().length;
         if (left) {
@@ -467,7 +512,7 @@ function allButton(holder) {
         } else {
             stop.hidden = true;
             draw(add, more
-                ? { tone: 'violet', icon: SPARK, title: t('Eksik resimleri ChatGPT\'de üret'), sub: scope, count: more, disabled: false, tip: t('Resmi olmayanların hepsi tek tek ChatGPT\'de üretilir, bitince kendiliğinden kaydedilir') }
+                ? { tone: 'violet', icon: SPARK, title: t('Eksik resimleri :engine ile üret', { engine: modeName() }), sub: scope, count: more, disabled: false, tip: t('Resmi olmayanların hepsi tek tek üretilir, bitince kendiliğinden kaydedilir') }
                 : { tone: 'violet', icon: SPARK, title: t('Eksik resim yok'), sub: allMissing().length ? t('Kalanlar az önce denendi; tek tek satırdan deneyebilirsin') : t('Hepsinin resmi var'), count: 0, disabled: true, tip: '' });
         }
     };
@@ -504,16 +549,20 @@ inputs.forEach((input) => {
         </button>`;
     const open = buttons.content.querySelector('[data-ai-open]');
     const paste = buttons.content.querySelector('[data-ai-paste]');
-    open.querySelector('span').textContent = t('ChatGPT ile resim üret');
+    const openLabel = () => (tiles ? t(':engine ile üret', { engine: engineName(engines()[0]) }) : t(':engine ile resim üret', { engine: engineName(engines()[0]) }));
     paste.querySelector('span').textContent = t('Kopyaladığın resmi yapıştır');
-    paste.title = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
+    paste.title = t('ChatGPT\'de / Gemini\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
 
     const hint = document.createElement('p');
     hint.className = 'text-xs text-slate-500';
-    hint.textContent = t('ChatGPT\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
+    hint.textContent = t('ChatGPT\'de / Gemini\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
 
     // Kart düğmeler (data-ai-tiles satırı, ör. şehir banner penceresi): üçü aynı boyda, ikon üstte, kısa yazı
     const tiles = row?.dataset.aiTiles !== undefined;
+    if (!tiles) open.querySelector('span').textContent = openLabel();
+    // Tek alan: "İkisi birden" anlamsız, ilk açık araçla açılır; yazı seçime göre değişir
+    onModeChange(() => { (open.querySelector('span:last-child') ?? open.querySelector('span')).textContent = openLabel(); });
+    const choose = engineSwitch(tiles ? 'button' : 'button');
     if (tiles) {
         const tile = (button, tone, label) => {
             const icon = button.querySelector('svg');
@@ -523,24 +572,26 @@ inputs.forEach((input) => {
             button.querySelector('i').append(icon);
             button.querySelector('span').textContent = label;
         };
-        tile(open, 'bg-gradient-to-br from-emerald-500 to-emerald-700', t('ChatGPT ile üret'));
+        tile(open, 'bg-gradient-to-br from-emerald-500 to-emerald-700', openLabel());
         tile(paste, 'bg-gradient-to-br from-amber-400 to-orange-500', t('Yapıştır'));
         hint.className = 'mt-2 text-[11px] text-slate-400';
     }
 
+    if (tiles) choose.className = TILE;
     if (slot) {
         slot.className = 'grid gap-2';
-        slot.append(open, paste, hint);
+        choose.classList.add('w-full', 'justify-center');
+        slot.append(open, choose, paste, hint);
     } else if (tiles) {
-        label.after(open, paste);
+        label.after(open, choose, paste);
         row.after(hint);
     } else if (row && row.classList.contains('flex')) {
-        label.after(open, paste); // Resim seç · ChatGPT ile üret · Yapıştır (Kaldır en sonda kalır)
+        label.after(open, choose, paste); // Resim seç · ChatGPT ile üret · Araç · Yapıştır (Kaldır en sonda kalır)
         row.after(hint);
     } else {
         const wrap = document.createElement('div');
         wrap.className = 'flex flex-wrap items-center gap-2';
-        wrap.append(open, paste);
+        wrap.append(open, choose, paste);
         (label ?? input).after(wrap);
         wrap.after(hint);
     }
@@ -554,8 +605,8 @@ inputs.forEach((input) => {
         active = input;
         const prompt = promptFor(input);
         navigator.clipboard?.writeText(prompt).catch(() => {}); // açılmazsa elle yapıştırılabilsin
-        openChatGpt('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1');
-        toast(t('ChatGPT açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Ctrl+V yap.'));
+        openChatGpt('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1', engines()[0]);
+        toast(t(':engine açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Ctrl+V yap.', { engine: engineName(engines()[0]) }));
     });
 
     paste.addEventListener('click', () => {

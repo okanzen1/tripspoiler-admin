@@ -8,6 +8,7 @@ import './slug';
 import './inline-slug';
 import './image-upload';
 import './ai-image';
+import './image-center';
 import './image-zoom';
 import './mailbox';
 import './activity-form';

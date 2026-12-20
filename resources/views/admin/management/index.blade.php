@@ -184,13 +184,12 @@
             ],
             [
                 'key' => 'chatgpt-script',
-                'title' => 'ChatGPT betiği',
-                'description' => 'Resimleri ChatGPT ile üreten Tampermonkey betiğini kur ya da güncelle. Açılan sayfada "Kur" ya da "Güncelle"ye bas.',
-                'url' => url('/tripspoiler-chatgpt.user.js'),
-                'external' => true,
-                'stat' => (preg_match('/@version\s+([\d.]+)/', (string) @file_get_contents(public_path('tripspoiler-chatgpt.user.js')), $m) ? __('Güncel sürüm :v', ['v' => $m[1]]) : __('Betik')),
+                'title' => 'Resim üretim merkezi',
+                'description' => 'ChatGPT ve Gemini ile resim üretimi: sıra, ne kadar üretti, takılan ve hata verenler, betiği kur / güncelle.',
+                'url' => route('image-center.index'),
+                'stat' => \App\Http\Controllers\ImageCenterController::stat(),
                 'color' => 'emerald',
-                'icon' => '<path d="M12 3v12M7 10l5 5 5-5M5 21h14" />',
+                'icon' => '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />',
             ],
         ];
         $cards = \App\Http\Controllers\ManagementController::sorted($cards, 'management_order');

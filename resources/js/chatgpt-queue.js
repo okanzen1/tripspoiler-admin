@@ -4,11 +4,13 @@
 // Birden çok panel sekmesi açıksa yalnızca biri (lider) ChatGPT açar, diğerleri sadece düğmeleri gösterir.
 import { t } from './i18n';
 import { toast } from './toast';
+import { engineName, engines, onModeChange, urlFor } from './image-engine';
 
-const MAX_RUNNING = 1; // sırayla: biri bitmeden diğeri açılmaz (yoksa ChatGPT hata veriyor)
+// Her araç (ChatGPT, Gemini) kendi içinde sırayla: biri bitmeden o araçta diğeri açılmaz (yoksa hata veriyor).
+// İkisi birden seçiliyse aynı anda 2 resim yapılır: biri ChatGPT'de, biri Gemini'de.
 const SLOT_MS = 6 * 60 * 1000;
 const LIMIT = /sınır|limit|too many|çok fazla/i; // günlük sınır yazısını tanımak için
-const DAILY = /günlük|daily|saat sonra|hours?\b|yenilenecek|resets?\b/i; // günlük sınır: saatlerce açılmaz, sıra durur
+const DAILY = /günlük|daily|saat sonra|hours?\b|yenilenecek|resets?\b|bugün|today|yarın|tomorrow/i; // günlük sınır: saatlerce açılmaz, sıra durur
 const STORE = 'ts-chatgpt-queue';
 const LEADER = 'ts-chatgpt-leader';
 const me = Math.random().toString(36).slice(2);
@@ -17,11 +19,19 @@ const rows = new Map(); // durum adresi → satırın düğme işlevleri { busy,
 const load = () => {
     try {
         const queue = JSON.parse(localStorage.getItem(STORE));
-        if (queue?.running && queue?.waiting) return { pausedUntil: 0, tried: {}, ...queue, failed: {} }; // kırmızı (hata) durumu artık yok
+        if (queue?.running && queue?.waiting) {
+            const out = { tried: {}, paused: {}, done: {}, ...queue, failed: {} }; // kırmızı (hata) durumu artık yok
+            if (out.pausedUntil) out.paused.chatgpt = Math.max(out.paused.chatgpt || 0, out.pausedUntil); // eski tek sınır: ChatGPT'nindi
+            delete out.pausedUntil;
+            out.running.forEach((entry) => { entry.engine = entry.engine || 'chatgpt'; });
+            const today = new Date().toDateString();
+            if (out.done.day !== today) out.done = { day: today }; // "bugün kaydedilen" sayıları her gün sıfırlanır
+            return out;
+        }
     } catch {
         // bozuksa sıfırla
     }
-    return { running: [], waiting: [], failed: {}, pausedUntil: 0, tried: {} };
+    return { running: [], waiting: [], failed: {}, paused: {}, done: { day: new Date().toDateString() }, tried: {} };
 };
 
 // "6 saat 35 dakika sonra" → bekleme süresi (+2 dk pay); okunamazsa 1 saat
@@ -33,12 +43,18 @@ function waitFrom(text) {
 }
 
 const clock = (ms) => new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-const paused = (queue) => queue.pausedUntil > Date.now();
+const pausedFor = (queue, engine) => (queue.paused[engine] || 0) > Date.now();
+// Sıra tamamen durdu mu (seçili araçların hepsi günlük sınırda): saat kaçta devam eder, değilse 0
+const resumeAt = (queue) => {
+    const list = engines();
+    return list.every((engine) => pausedFor(queue, engine)) ? Math.min(...list.map((engine) => queue.paused[engine])) : 0;
+};
+const paused = (queue) => resumeAt(queue) > 0;
 
 const paint = (queue = load()) => rows.forEach((row, key) => {
     const index = queue.waiting.findIndex((entry) => entry.key === key);
     if (queue.running.some((entry) => entry.key === key)) row.busy();
-    else if (index !== -1) row.queued(index + 1, paused(queue) ? clock(queue.pausedUntil) : null);
+    else if (index !== -1) row.queued(index + 1, paused(queue) ? clock(resumeAt(queue)) : null);
     else if (queue.failed[key]) row.failed(queue.failed[key]);
     else row.idle();
 });
@@ -48,9 +64,12 @@ const save = (queue) => {
     paint(queue);
 };
 
-// ChatGPT'yi aç: Tampermonkey betiği (3.5+) kuruluysa arka sekmede (panel önde kalır), değilse yeni sekmede
-export function openChatGpt(url) {
-    if (document.documentElement.dataset.tsHelper) {
+// ChatGPT'yi / Gemini'yi aç: Tampermonkey betiği kuruluysa arka sekmede (panel önde kalır), değilse yeni sekmede.
+// Gemini'yi arka sekmede açmayı betik 5.0'dan beri bilir.
+export function openChatGpt(url, engine = engines()[0]) {
+    url = urlFor(url, engine);
+    const helper = document.documentElement.dataset.tsHelper;
+    if (helper && (engine !== 'gemini' || parseFloat(helper) >= 5)) {
         document.dispatchEvent(new CustomEvent('tripspoiler-open', { detail: url }));
         return;
     }
@@ -105,35 +124,39 @@ async function pump() {
             if (done || failed || late || gone) {
                 queue.running = queue.running.filter((other) => other.key !== entry.key);
                 if (done) {
+                    queue.done[entry.engine] = (queue.done[entry.engine] || 0) + 1;
                     delete queue.failed[entry.key];
                     delete queue.tried[entry.key]; // başarılı: resim sonradan silinirse toplu üretim yeniden alabilsin
                     rows.get(entry.key)?.saved(status.url);
                     window.dispatchEvent(new CustomEvent('ts-cover-saved', { detail: entry.key }));
-                    toast(t('ChatGPT\'deki resim kaydedildi.'));
+                    toast(t(':engine\'deki resim kaydedildi.', { engine: engineName(entry.engine) }));
                 } else {
                     // Olmadı: kırmızı yok, yeniden deneme yok; satır "üretilmemiş" hâline döner (istersen yeniden basarsın)
+                    const engine = engineName(entry.engine);
                     if (failed && LIMIT.test(status.error || '') && DAILY.test(status.error || '')) {
-                        // ChatGPT günlük sınırı: sıradakiler boşuna açılmasın, ChatGPT'nin söylediği saate kadar beklesin
-                        const wasPaused = paused(queue);
-                        queue.pausedUntil = Math.max(queue.pausedUntil || 0, Date.now() + waitFrom(status.error));
-                        if (!wasPaused) toast(t('ChatGPT\'nin günlük resim sınırı doldu. Bu resim yapılamadı; sıradakiler saat :time\'de kendiliğinden başlar.', { time: clock(queue.pausedUntil) }), true);
+                        // Günlük sınır: bu araçta sıradakiler boşuna açılmasın, söylenen saate kadar beklesin (diğer araç devam eder)
+                        const wasPaused = pausedFor(queue, entry.engine);
+                        queue.paused[entry.engine] = Math.max(queue.paused[entry.engine] || 0, Date.now() + waitFrom(status.error));
+                        if (!wasPaused) toast(t(':engine\'nin günlük resim sınırı doldu. Bu resim yapılamadı; :engine saat :time\'de kendiliğinden devam eder.', { engine, time: clock(queue.paused[entry.engine]) }), true);
                     } else if (gone) {
-                        toast(t('ChatGPT sekmesi kapandı, sıradakine geçiliyor.'));
+                        toast(t(':engine sekmesi kapandı, sıradakine geçiliyor.', { engine }));
                     } else {
-                        toast(t('ChatGPT bu resmi yapamadı, sıradakine geçiliyor.'));
+                        toast(t(':engine bu resmi yapamadı, sıradakine geçiliyor.', { engine }));
                     }
                 }
             }
         }
-        // boş yer kadar sıradakini aç (bekleme süresi dolmamış olanlar atlanır)
-        let next;
-        while (!paused(queue) && queue.running.length < MAX_RUNNING && (next = queue.waiting.findIndex((entry) => !entry.notBefore || entry.notBefore <= Date.now())) !== -1) {
+        // boş olan her araca sıradakini ver (sınırda olan araç atlanır; bekleme süresi dolmamış işler atlanır)
+        for (const engine of engines()) {
+            if (pausedFor(queue, engine) || queue.running.some((entry) => entry.engine === engine)) continue;
+            const next = queue.waiting.findIndex((entry) => !entry.notBefore || entry.notBefore <= Date.now());
+            if (next === -1) break;
             const [entry] = queue.waiting.splice(next, 1);
             const baseline = await statusOf(entry.statusUrl);
-            queue.running.push({ key: entry.key, url: entry.url, statusUrl: entry.statusUrl, retries: entry.retries || 0, baseline: baseline?.url ?? '', baselineError: baseline?.errorAt ?? null, startedAt: Date.now() });
+            queue.running.push({ key: entry.key, url: entry.url, statusUrl: entry.statusUrl, engine, retries: entry.retries || 0, baseline: baseline?.url ?? '', baselineError: baseline?.errorAt ?? null, startedAt: Date.now() });
             queue.tried[entry.key] = Date.now(); // "Eksik resimleri üret" bunu bir daha almasın
             save(queue); // önce kaydet: başka sekme aynısını açmasın
-            openChatGpt(entry.url);
+            openChatGpt(entry.url, engine);
         }
         save(queue);
     } finally {
@@ -149,7 +172,7 @@ export function generate(entry) {
         queue.running = queue.running.filter((other) => other.key !== entry.key);
         save(queue);
         pump(); // sıradaki açılsın
-        return toast(t('İptal edildi. (ChatGPT sekmesi açıksa kapatabilirsin.)'));
+        return toast(t('İptal edildi. (Açık kalan ChatGPT / Gemini sekmesini kapatabilirsin.)'));
     }
     const index = queue.waiting.findIndex((other) => other.key === entry.key);
     if (index !== -1) {
@@ -160,14 +183,15 @@ export function generate(entry) {
     delete queue.failed[entry.key]; // kırmızıydı: yeniden dene
     queue.waiting.push(entry);
     save(queue);
+    const free = engines().filter((engine) => !pausedFor(queue, engine) && !queue.running.some((other) => other.engine === engine));
     if (paused(queue)) {
-        toast(t('Sıraya alındı. ChatGPT\'nin günlük resim sınırı dolu; saat :time\'de kendiliğinden başlar.', { time: clock(queue.pausedUntil) }));
-    } else if (queue.running.length >= MAX_RUNNING) {
+        toast(t('Sıraya alındı. Günlük resim sınırı dolu; saat :time\'de kendiliğinden başlar.', { time: clock(resumeAt(queue)) }));
+    } else if (!free.length || queue.waiting.length > free.length) {
         toast(t('Sıraya alındı (:n. sırada). Resimler tek tek yapılır; öncekiler bitince bu kendiliğinden açılır.', { n: queue.waiting.length }));
     } else {
         toast(document.documentElement.dataset.tsHelper
-            ? t('ChatGPT arka sekmede açıldı. Resim bitince buraya kendiliğinden gelir.')
-            : t('ChatGPT açıldı. Resim bitince buraya kendiliğinden gelir (betik güncelse); gelmezse kopyalayıp "Kopyaladığın resmi kaydet"e bas.'));
+            ? t(':engine arka sekmede açıldı. Resim bitince buraya kendiliğinden gelir.', { engine: engineName(free[0]) })
+            : t(':engine açıldı. Resim bitince buraya kendiliğinden gelir (betik güncelse); gelmezse kopyalayıp "Kopyaladığın resmi kaydet"e bas.', { engine: engineName(free[0]) }));
     }
     pump();
 }
@@ -190,7 +214,7 @@ export function generateMany(entries, force = false) {
     save(queue);
     const note = skipped ? ' ' + t('(:n tanesi daha önce denendiği için alınmadı.)', { n: skipped }) : '';
     toast((paused(queue)
-        ? t(':n resim sıraya alındı. ChatGPT\'nin günlük sınırı dolu; saat :time\'de kendiliğinden başlar.', { n: fresh.length, time: clock(queue.pausedUntil) })
+        ? t(':n resim sıraya alındı. Günlük sınır dolu; saat :time\'de kendiliğinden başlar.', { n: fresh.length, time: clock(resumeAt(queue)) })
         : t(':n resim sıraya alındı, tek tek yapılacak. Panelin bir sekmesi açık kalsın.', { n: fresh.length })) + note);
     pump();
 }
@@ -217,7 +241,7 @@ export function cancelMany(keys) {
     queue.waiting = queue.waiting.filter((entry) => !set.has(entry.key));
     save(queue);
     pump();
-    toast(had ? t('İptal edildi. (ChatGPT sekmesi açıksa kapatabilirsin.)') : t('Sıradan çıkarıldı.'));
+    toast(had ? t('İptal edildi. (Açık kalan ChatGPT / Gemini sekmesini kapatabilirsin.)') : t('Sıradan çıkarıldı.'));
 }
 
 /** "Durdur": sıradakiler ve üretilenler bırakılır, yeni ChatGPT açılmaz */
@@ -226,7 +250,38 @@ export function stopAll() {
     queue.running = [];
     queue.waiting = [];
     save(queue);
-    toast(t('Durduruldu. Açık kalan ChatGPT sekmesini kapatabilirsin.'));
+    toast(t('Durduruldu. Açık kalan ChatGPT / Gemini sekmesini kapatabilirsin.'));
+}
+
+// İşin başlığı (betiğe giden tsup içinde)
+function titleOf(entry) {
+    try {
+        const tsup = new URL(entry.url).searchParams.get('tsup');
+        return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(tsup), (c) => c.charCodeAt(0)))).t || '';
+    } catch {
+        return '';
+    }
+}
+
+/** Bir aracın sırası (ChatGPT sırası / Gemini sırası kartı): şu an ne yapıyor, sınırda mı, bugün kaç resim kaydetti */
+export function lane(engine) {
+    const queue = load();
+    const running = queue.running.find((entry) => entry.engine === engine);
+    return {
+        on: engines().includes(engine),
+        running: running ? (titleOf(running) || t('bir resim')) : null,
+        pausedUntil: pausedFor(queue, engine) ? clock(queue.paused[engine]) : null,
+        done: queue.done[engine] || 0,
+        waiting: queue.waiting.length,
+    };
+}
+
+/** Bir aracın sınır beklemesini kaldır (kullanıcı "devam etsin" derse) */
+export function unpause(engine) {
+    const queue = load();
+    delete queue.paused[engine];
+    save(queue);
+    pump();
 }
 
 /** Satırı tanıt: düğmesi sıradaki durumuna göre boyansın */
@@ -236,6 +291,8 @@ export function register(key, row) {
 }
 
 window.addEventListener('storage', (event) => { if (event.key === STORE) paint(); });
+// araç değişince: kapatılan aracın üretmekte olduğu iş bitene kadar sürer, açılan araç hemen sıradakini alır
+onModeChange(() => { paint(); pump(); });
 window.addEventListener('focus', () => pump());
 window.addEventListener('pagehide', () => {
     try {
@@ -246,3 +303,23 @@ window.addEventListener('pagehide', () => {
 });
 setInterval(pump, 4000);
 if (load().running.length || load().waiting.length) pump();
+
+/** Resim üretim merkezi: üretilenler ve sıradakiler (başlıklarıyla) */
+export function snapshot() {
+    const queue = load();
+    return {
+        running: queue.running.map((entry) => ({ key: entry.key, engine: entry.engine || 'chatgpt', title: titleOf(entry), startedAt: entry.startedAt })),
+        waiting: queue.waiting.map((entry) => ({ key: entry.key, title: titleOf(entry) })),
+        resumeAt: paused(queue) ? clock(resumeAt(queue)) : null,
+    };
+}
+
+/** Sıradaki bir resmi en öne al */
+export function moveToFront(key) {
+    const queue = load();
+    const index = queue.waiting.findIndex((entry) => entry.key === key);
+    if (index <= 0) return;
+    const [entry] = queue.waiting.splice(index, 1);
+    queue.waiting.unshift(entry);
+    save(queue);
+}

@@ -263,6 +263,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::put('/analitik-ayarlari/istenmeyen-ip', [\App\Http\Controllers\AnalyticsSettingsController::class, 'saveBlocked'])->name('analytics-settings.blocked');
     Route::delete('/analitik-ayarlari/kayitlar', [\App\Http\Controllers\AnalyticsSettingsController::class, 'purge'])->name('analytics-settings.purge');
     Route::get('/roller', [ManagementController::class, 'roles'])->name('roles.index');
+    // Resim üretim merkezi: ChatGPT / Gemini sırası, ne kadar üretti, hatalar, betik
+    Route::get('/resim-uretim-merkezi', [\App\Http\Controllers\ImageCenterController::class, 'index'])->name('image-center.index');
     // Search Console: Google'daki görünürlük, fırsatlar (App\Services\SearchConsole)
     Route::get('/search-console', [\App\Http\Controllers\SearchConsoleController::class, 'index'])->name('search-console.index');
     Route::put('/search-console/anahtar', [\App\Http\Controllers\SearchConsoleController::class, 'saveCredentials'])->name('search-console.credentials');

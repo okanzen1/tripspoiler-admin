@@ -23,6 +23,10 @@
         <span data-notifications-running @class(['absolute -bottom-1 -right-1 size-3.5 place-items-center rounded-full bg-white ring-1 ring-purple-200', 'grid' => $lines->isNotEmpty(), 'hidden' => $lines->isEmpty()]) title="{{ __('Çeviri sürüyor') }}">
             <svg class="size-3 animate-spin text-purple-600" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-20"/><path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
         </span>
+        {{-- Resim üretimi sürüyor (ChatGPT / Gemini sırası tarayıcıda; image-center.js gösterir) --}}
+        <span data-image-running class="absolute -bottom-1 -left-1 hidden size-3.5 place-items-center rounded-full bg-white ring-1 ring-emerald-200" title="{{ __('Resim üretimi sürüyor') }}">
+            <svg class="size-3 animate-spin text-emerald-600" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-20"/><path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+        </span>
     </summary>
 
     <div class="z-50 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-slate-200 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 sm:absolute sm:right-0 sm:mt-2 sm:w-[24rem]">
@@ -35,6 +39,7 @@
                 <p class="flex items-center gap-2">{!! $spin !!}<span class="truncate">{{ $line }}</span></p>
             @endforeach
         </div>
+        <a href="{{ route('image-center.index') }}" data-image-status class="hidden space-y-1 border-b border-slate-100 bg-emerald-50/70 px-4 py-2.5 text-xs font-medium text-emerald-800 transition hover:bg-emerald-50"></a>
         <ul data-notifications-list class="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto">
             @forelse ($items as $item)
                 @include('admin.notifications._item', ['item' => $item, 'compact' => true])
