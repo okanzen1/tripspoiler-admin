@@ -68,7 +68,7 @@
 </x-admin.card>
 
 <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
-    @foreach (['bg-sky-500' => __('Planlandı'), 'bg-amber-500' => __('Saati geçti · doğrulanmadı'), 'bg-emerald-500' => __('Yayınlandı'), 'bg-rose-500' => __('Başarısız'), 'bg-slate-400' => __('İptal edildi')] as $dot => $label)
+    @foreach (['bg-sky-500' => __('Planlandı'), 'bg-amber-500' => __('Saati geçti · gönderilmedi'), 'bg-emerald-500' => __('Yayınlandı'), 'bg-rose-500' => __('Başarısız'), 'bg-slate-400' => __('İptal edildi')] as $dot => $label)
         <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full {{ $dot }}"></span>{{ $label }}</span>
     @endforeach
 </div>

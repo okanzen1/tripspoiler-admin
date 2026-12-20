@@ -11,39 +11,24 @@ use Intervention\Image\ImageManager;
 
 /**
  * Instagram API (Instagram ile giriş, ücretsiz): sitedeki "bizi Instagram'da takip et" kutusunun verisi.
- * Yönetim › Instagram'dan Meta uygulama bilgileri girilir, "Instagram'a bağlan" ile hesap bağlanır.
+ * Yönetim › Instagram'a Meta'dan alınan erişim anahtarı yapıştırılır (useToken).
  *
  * php artisan instagram:sync (saatte bir): profil (ad, resim, paylaşım / takipçi / takip sayısı) ve son paylaşımlar
  * (resim, yazı, beğeni, yorum) çekilir. Instagram'ın resim adresleri birkaç gün sonra geçersiz olduğu için resimler
  * media diskine kopyalanır; site her şeyi "instagram_feed" ayarından (JSON) okur. Akıştan çıkan resimler artık hiçbir
  * kayıtta geçmediği için gece media:prune ile kendiliğinden temizlenir.
- * Erişim anahtarı 60 gün geçerlidir; süresi 30 günden az kalınca kendiliğinden yenilenir.
+ * Birleşik giriş anahtarı süresizdir; eski tür Instagram anahtarı 60 gün geçerlidir, 30 günden az kalınca yenilenir.
  */
 class Instagram
 {
-    public const GRAPH = 'https://graph.instagram.com';
+    public const INSTAGRAM = 'https://graph.instagram.com';
+
+    public const FACEBOOK = 'https://graph.facebook.com';
 
     public const VERSION = 'v23.0';
 
-    public const SCOPES = 'instagram_business_basic';
-
     /** Sitede gösterilen son paylaşım sayısı */
     public const LIMIT = 12;
-
-    public static function appId(): ?string
-    {
-        return Setting::get('instagram_app_id') ?: null;
-    }
-
-    public static function appSecret(): ?string
-    {
-        return self::decrypt(Setting::get('instagram_app_secret'));
-    }
-
-    public static function hasApp(): bool
-    {
-        return self::appId() && self::appSecret();
-    }
 
     public static function connected(): bool
     {
@@ -56,11 +41,6 @@ class Instagram
         return Setting::get('instagram_feed_enabled') === '1';
     }
 
-    public static function redirectUri(): string
-    {
-        return route('instagram.callback');
-    }
-
     /** Sitenin okuduğu veri: profil + paylaşımlar (yoksa null) */
     public static function feed(): ?array
     {
@@ -69,52 +49,56 @@ class Instagram
         return is_array($feed) ? $feed : null;
     }
 
-    public function authorizeUrl(string $state): string
+    /**
+     * Meta'dan alınan erişim anahtarını kaydeder. İki tür anahtar olabilir:
+     * - Instagram ile giriş (eski uygulamalar, "IGAA…"): graph.instagram.com/me, 60 gün, kendiliğinden yenilenir.
+     * - Birleşik giriş (Ekim 2026'dan sonra açılan uygulamalar, sistem kullanıcısı): graph.facebook.com/{ig-id}, süresi dolmaz.
+     * Hangisi olduğu denenerek bulunur; ilk veri hemen çekilir.
+     */
+    public function useToken(string $token): void
     {
-        return 'https://www.instagram.com/oauth/authorize?' . http_build_query([
-            'client_id' => self::appId(),
-            'redirect_uri' => self::redirectUri(),
-            'response_type' => 'code',
-            'scope' => self::SCOPES,
-            'state' => $state,
-        ]);
-    }
-
-    /** "Instagram'a bağlan" dönüşü: kısa ömürlü anahtar alınır, 60 günlük anahtara çevrilir, ilk veri hemen çekilir */
-    public function connect(string $code): void
-    {
-        $response = Http::asForm()->acceptJson()->timeout(30)->post('https://api.instagram.com/oauth/access_token', [
-            'client_id' => self::appId(),
-            'client_secret' => self::appSecret(),
-            'grant_type' => 'authorization_code',
-            'redirect_uri' => self::redirectUri(),
-            // Instagram kodun sonuna "#_" ekleyebiliyor
-            'code' => Str::before($code, '#'),
-        ]);
-        // yeni sürümler { data: [ {...} ] } döndürebiliyor
-        $short = $response->json('access_token') ?? $response->json('data.0.access_token');
-        if ($response->failed() || !$short) {
-            throw new \RuntimeException(__('Instagram bağlantısı yapılamadı: :message', ['message' => self::errorMessage($response)]));
+        $token = trim($token);
+        $ig = Http::acceptJson()->timeout(30)->get(self::INSTAGRAM . '/' . self::VERSION . '/me', ['fields' => 'user_id,username', 'access_token' => $token]);
+        if ($ig->successful() && $ig->json('username')) {
+            $host = 'instagram';
+            $userId = (string) ($ig->json('user_id') ?? $ig->json('id'));
+        } else {
+            $host = 'facebook';
+            $userId = $this->facebookAccountId($token)
+                ?? throw new \RuntimeException(__('Bu anahtarla bir Instagram hesabı bulunamadı: :message', ['message' => self::errorMessage($ig)]));
         }
 
-        $long = Http::acceptJson()->timeout(30)->get(self::GRAPH . '/access_token', [
-            'grant_type' => 'ig_exchange_token',
-            'client_secret' => self::appSecret(),
-            'access_token' => $short,
-        ]);
-        if ($long->failed() || !$long->json('access_token')) {
-            throw new \RuntimeException(__('Instagram bağlantısı yapılamadı: :message', ['message' => self::errorMessage($long)]));
-        }
-
-        $this->storeToken($long->json());
+        Setting::put('instagram_token', Crypt::encryptString($token));
+        Setting::put('instagram_host', $host);
+        Setting::put('instagram_user_id', $userId);
+        // birleşik giriş anahtarı süresizdir (0); Instagram anahtarı 60 gün, 30 gün kalınca yenilenir
+        Setting::put('instagram_token_expires_at', $host === 'instagram' ? (string) now()->addDays(60)->timestamp : '0');
         Setting::put('instagram_feed_enabled', '1');
         $this->sync();
         \App\Support\SiteCache::touch();
     }
 
+    /** Birleşik giriş anahtarının erişebildiği Instagram hesabı (yoksa Facebook sayfasına bağlı hesap) */
+    private function facebookAccountId(string $token): ?string
+    {
+        $base = self::FACEBOOK . '/' . self::VERSION;
+        $assigned = Http::acceptJson()->timeout(30)->get($base . '/me/assigned_instagram_accounts', ['fields' => 'id,username', 'access_token' => $token]);
+        if ($id = $assigned->json('data.0.id')) {
+            return (string) $id;
+        }
+        $pages = Http::acceptJson()->timeout(30)->get($base . '/me/accounts', ['fields' => 'instagram_business_account', 'access_token' => $token]);
+        foreach ($pages->json('data') ?? [] as $page) {
+            if ($id = $page['instagram_business_account']['id'] ?? null) {
+                return (string) $id;
+            }
+        }
+
+        return null;
+    }
+
     public function disconnect(): void
     {
-        foreach (['instagram_token', 'instagram_token_expires_at', 'instagram_error'] as $key) {
+        foreach (['instagram_token', 'instagram_token_expires_at', 'instagram_error', 'instagram_host', 'instagram_user_id'] as $key) {
             Setting::put($key, null);
         }
         Setting::put('instagram_feed_enabled', '0');
@@ -137,8 +121,8 @@ class Instagram
         try {
             $this->refreshTokenIfNeeded();
 
-            $profile = $this->get('/me', ['fields' => 'user_id,username,name,profile_picture_url,followers_count,follows_count,media_count']);
-            $media = $this->get('/me/media', [
+            $profile = $this->get('', ['fields' => 'username,name,profile_picture_url,followers_count,follows_count,media_count']);
+            $media = $this->get('/media', [
                 'fields' => 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count',
                 'limit' => self::LIMIT,
             ])['data'] ?? [];
@@ -203,10 +187,11 @@ class Instagram
     private function refreshTokenIfNeeded(): void
     {
         $expires = (int) Setting::get('instagram_token_expires_at');
-        if ($expires > now()->addDays(30)->timestamp) {
+        // birleşik giriş (Facebook) anahtarının süresi dolmaz
+        if (self::host() !== 'instagram' || $expires > now()->addDays(30)->timestamp) {
             return;
         }
-        $response = Http::acceptJson()->timeout(30)->get(self::GRAPH . '/refresh_access_token', [
+        $response = Http::acceptJson()->timeout(30)->get(self::INSTAGRAM . '/refresh_access_token', [
             'grant_type' => 'ig_refresh_token',
             'access_token' => $this->token(),
         ]);
@@ -235,10 +220,66 @@ class Instagram
         return $path;
     }
 
+    /**
+     * Tek resimli gönderi paylaşır (Yönetim › Social Media'daki planlı paylaşımlar, App\Services\Social\SocialPublisher).
+     * Instagram resmi adresinden kendisi indirir (herkese açık HTTPS JPG olmalı). Önce kap (container) açılır,
+     * hazır olunca yayınlanır. Döner: ['id' => gönderi kimliği, 'url' => gönderinin adresi (alınamazsa null)].
+     */
+    public function publishPhoto(string $imageUrl, string $caption): array
+    {
+        $this->refreshTokenIfNeeded();
+        $container = $this->post('/media', ['image_url' => $imageUrl, 'caption' => Str::limit($caption, 2150, '')]);
+        $creationId = (string) ($container['id'] ?? throw new \RuntimeException(__('Instagram gönderiyi hazırlayamadı.')));
+
+        // resim çoğunlukla hemen hazır olur; olmazsa birkaç saniye beklenir
+        for ($i = 0; $i < 10; $i++) {
+            $status = $this->request('get', '/' . $creationId, ['fields' => 'status_code,status'], absolute: true)['status_code'] ?? 'FINISHED';
+            if ($status === 'FINISHED') {
+                break;
+            }
+            if (in_array($status, ['ERROR', 'EXPIRED'], true)) {
+                throw new \RuntimeException(__('Instagram resmi kabul etmedi (:status). Resim herkese açık bir JPG olmalı.', ['status' => $status]));
+            }
+            sleep(3);
+        }
+
+        $published = $this->post('/media_publish', ['creation_id' => $creationId]);
+        $mediaId = (string) ($published['id'] ?? throw new \RuntimeException(__('Instagram gönderiyi yayınlamadı.')));
+        try {
+            $url = $this->request('get', '/' . $mediaId, ['fields' => 'permalink'], absolute: true)['permalink'] ?? null;
+        } catch (\Throwable) {
+            $url = null;
+        }
+
+        return ['id' => $mediaId, 'url' => $url];
+    }
+
+    /** "instagram" (graph.instagram.com/me) ya da "facebook" (graph.facebook.com/{ig-id}) */
+    public static function host(): string
+    {
+        return Setting::get('instagram_host') ?: 'instagram';
+    }
+
+    /** Hesabın kendisi ('') ya da altındaki yol ('/media') */
     private function get(string $path, array $query = []): array
     {
-        $response = Http::acceptJson()->timeout(30)
-            ->get(self::GRAPH . '/' . self::VERSION . $path, $query + ['access_token' => $this->token()]);
+        return $this->request('get', $path, $query);
+    }
+
+    private function post(string $path, array $data = []): array
+    {
+        return $this->request('post', $path, $data);
+    }
+
+    /** $absolute: yol hesabın altı değil, doğrudan bir nesne ('/{media-id}') */
+    private function request(string $method, string $path, array $data = [], bool $absolute = false): array
+    {
+        $base = (self::host() === 'facebook' ? self::FACEBOOK : self::INSTAGRAM) . '/' . self::VERSION;
+        $account = $absolute ? $base : (self::host() === 'facebook' ? $base . '/' . Setting::get('instagram_user_id') : $base . '/me');
+        $http = Http::acceptJson()->timeout(60);
+        $response = $method === 'post'
+            ? $http->asForm()->post($account . $path, $data + ['access_token' => $this->token()])
+            : $http->get($account . $path, $data + ['access_token' => $this->token()]);
         if ($response->failed()) {
             throw new \RuntimeException(__('Instagram hatası (:code): :message', ['code' => $response->status(), 'message' => self::errorMessage($response)]));
         }

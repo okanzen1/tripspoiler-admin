@@ -8,9 +8,15 @@ use Illuminate\Support\Carbon;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use RuntimeException;
 
+/**
+ * Paylaşım planlar ya da planı değiştirir. Planlanan saat gelince panel kendisi Instagram / TikTok'a gönderir
+ * (App\Services\Social\SocialPublisher); "published" / "failed" durumunu panel yazar, ChatGPT yazamaz
+ * (eski Metricool kayıtları hariç: metricool_post_id ile).
+ */
 #[Name('log_social_post')]
-#[Description('Record that an article was scheduled/published on social media through Metricool: article, platform (instagram or tiktok), planned date, image URL, Metricool post id and status. Calling it again with the same platform + metricool_post_id updates that record (e.g. scheduled → published or failed); fields you leave out keep their value. Only mark a post published after Metricool confirms it (then give published_at and post_url if known): a passed planned time does not mean it was published.')]
+#[Description('Schedule an article post on Instagram or TikTok. TripSpoiler publishes it itself at shared_at through its own Instagram / TikTok connection (no Metricool) and records the result (published with the post link, or failed with the reason). New posts: status "scheduled" with shared_at, image_url (a prepare_social_image URL) and caption. Log each platform separately. To change a planned post (new time, caption or image) or cancel it, call again with its post_id (status "scheduled" or "cancelled"). Published posts cannot be changed. Never set published or failed yourself.')]
 class LogSocialPost extends SocialTool
 {
     public function schema(JsonSchema $schema): array
@@ -18,14 +24,15 @@ class LogSocialPost extends SocialTool
         return [
             'article' => $schema->string()->description('Article id or slug')->required(),
             'platform' => $schema->string()->enum(SocialPost::PLATFORMS)->required(),
-            'status' => $schema->string()->enum(SocialPost::STATUSES)->description('scheduled, published, failed or cancelled')->required(),
-            'shared_at' => $schema->string()->description('Planned publish date-time, ISO 8601 with timezone, e.g. 2026-12-08T18:00:00+03:00. Default for a new record: now. Left out on an update: unchanged.'),
-            'published_at' => $schema->string()->description('Actual publish date-time confirmed by Metricool (ISO 8601). Only when status is published.'),
-            'post_url' => $schema->string()->description('Public link of the live post on Instagram / TikTok, if Metricool gives it'),
-            'image_url' => $schema->string()->description('The image URL sent to Metricool'),
-            'metricool_post_id' => $schema->string()->description('Post id returned by Metricool'),
-            'caption' => $schema->string()->description('The caption text that was posted'),
-            'error' => $schema->string()->description('Error message when status is failed'),
+            'status' => $schema->string()->enum(['scheduled', 'cancelled'])->description('scheduled (publish at shared_at) or cancelled')->required(),
+            'post_id' => $schema->integer()->description('Change this existing planned post (from get_shared_articles) instead of creating a new one'),
+            'shared_at' => $schema->string()->description('Publish date-time, ISO 8601 with timezone, e.g. 2026-12-08T18:00:00+03:00. Default for a new post: now (published within a minute). Left out on a change: unchanged.'),
+            'image_url' => $schema->string()->description('Public https JPG URL from prepare_social_image or upload_social_image (required for a new post)'),
+            'caption' => $schema->string()->description('Caption with hashtags and the article link (required for a new post; Instagram max 2200 characters)'),
+            'metricool_post_id' => $schema->string()->description('Only for old posts that were made in Metricool'),
+            'published_at' => $schema->string()->description('Only for old Metricool posts'),
+            'post_url' => $schema->string()->description('Only for old Metricool posts'),
+            'error' => $schema->string()->description('Only for old Metricool posts'),
         ];
     }
 
@@ -35,23 +42,74 @@ class LogSocialPost extends SocialTool
             'article' => ['required', 'string', 'max:255'],
             'platform' => ['required', 'in:' . implode(',', SocialPost::PLATFORMS)],
             'status' => ['required', 'in:' . implode(',', SocialPost::STATUSES)],
+            'post_id' => ['nullable', 'integer'],
             'shared_at' => ['nullable', 'date'],
             'published_at' => ['nullable', 'date'],
             'post_url' => ['nullable', 'url:https', 'max:1000'],
             'image_url' => ['nullable', 'url:https', 'max:1000'],
             'metricool_post_id' => ['nullable', 'string', 'max:100'],
-            'caption' => ['nullable', 'string', 'max:5000'],
+            'caption' => ['nullable', 'string', 'max:2200'],
             'error' => ['nullable', 'string', 'max:2000'],
         ]);
         $blog = $this->article($data['article']);
 
-        $post = !empty($data['metricool_post_id'])
-            ? SocialPost::firstOrNew(['platform' => $data['platform'], 'metricool_post_id' => $data['metricool_post_id']])
-            : new SocialPost(['platform' => $data['platform']]);
+        // eski Metricool kayıtları: önceki gibi kimlikle güncellenir
+        if (!empty($data['metricool_post_id'])) {
+            return $this->legacy($data, $blog->id, $request);
+        }
+        if (!in_array($data['status'], ['scheduled', 'cancelled'], true)) {
+            throw new RuntimeException('Only "scheduled" or "cancelled". TripSpoiler publishes the post itself at shared_at and records published / failed.');
+        }
 
-        $post->fill(['blog_id' => $blog->id, 'status' => $data['status']]);
+        if (!empty($data['post_id'])) {
+            $post = SocialPost::find($data['post_id']) ?? throw new RuntimeException('Post not found. Use get_shared_articles for post ids.');
+            if ($post->platform !== $data['platform'] || $post->blog_id !== $blog->id) {
+                throw new RuntimeException('This post belongs to another article or platform.');
+            }
+            if ($post->status === 'published') {
+                throw new RuntimeException('This post is already published and cannot be changed.');
+            }
+            if ($post->status === 'scheduled' && $post->external_id && str_starts_with($post->external_id, 'publish:')) {
+                throw new RuntimeException('TikTok is processing this post right now; it cannot be changed.');
+            }
+        } else {
+            if ($data['status'] !== 'scheduled') {
+                throw new RuntimeException('Give post_id to cancel a planned post.');
+            }
+            if (empty($data['image_url']) || empty($data['caption'])) {
+                throw new RuntimeException('A new post needs image_url (from prepare_social_image) and caption.');
+            }
+            $post = new SocialPost(['platform' => $data['platform'], 'blog_id' => $blog->id, 'user_id' => $request->user()?->id]);
+        }
+
+        $post->status = $data['status'];
+        if (!empty($data['shared_at'])) {
+            $post->shared_at = Carbon::parse($data['shared_at'])->setTimezone(config('app.timezone'));
+        } elseif (!$post->exists) {
+            $post->shared_at = now();
+        }
+        foreach (['image_url', 'caption'] as $field) {
+            if (!empty($data[$field])) {
+                $post->{$field} = $data[$field];
+            }
+        }
+        // yeniden planlanan (ya da düzeltilen) gönderi baştan denenir
+        if ($post->exists && $post->status === 'scheduled' && $post->isDirty(['shared_at', 'image_url', 'caption', 'status'])) {
+            $post->forceFill(['attempts' => 0, 'attempted_at' => null, 'error' => null, 'external_id' => null]);
+        }
+        $created = !$post->exists;
+        $post->save();
+
+        return ['result' => $created ? 'created' : 'updated'] + $post->load('blog')->toSummary()
+            + ['note' => $post->status === 'scheduled' ? 'TripSpoiler will publish it at shared_at (checked every minute). Check get_shared_articles later for the result.' : 'Cancelled; it will not be published.'];
+    }
+
+    /** Metricool döneminden kalan kayıtlar (metricool_post_id ile) */
+    private function legacy(array $data, int $blogId, Request $request): array
+    {
+        $post = SocialPost::firstOrNew(['platform' => $data['platform'], 'metricool_post_id' => $data['metricool_post_id']]);
+        $post->fill(['blog_id' => $blogId, 'status' => $data['status']]);
         $post->user_id ??= $request->user()?->id;
-        // planlanan zaman: verilirse yazılır; güncellemede verilmezse eskisi kalır (yayınlandı bildirimi planı silmez)
         if (!empty($data['shared_at'])) {
             $post->shared_at = Carbon::parse($data['shared_at'])->setTimezone(config('app.timezone'));
         } elseif (!$post->exists && in_array($data['status'], ['published', 'scheduled'], true)) {
@@ -65,6 +123,8 @@ class LogSocialPost extends SocialTool
                 $post->{$field} = $data[$field];
             }
         }
+        // Metricool kayıtlarını panel göndermez (Metricool zaten gönderdi / gönderecek)
+        $post->attempts = \App\Services\Social\SocialPublisher::MAX_TRIES;
         $created = !$post->exists;
         $post->save();
 

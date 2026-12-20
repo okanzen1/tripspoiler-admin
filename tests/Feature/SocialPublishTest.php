@@ -1,0 +1,245 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mcp\Servers\SocialServer;
+use App\Mcp\Social;
+use App\Models\Blog;
+use App\Models\Setting;
+use App\Models\SocialPost;
+use App\Models\User;
+use App\Services\TikTok;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** Planlı paylaşımları panel kendisi gönderir (Metricool yerine): social:publish, "Şimdi paylaş", ChatGPT planlama, TikTok bağlantısı */
+class SocialPublishTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Blog $blog;
+
+    private const IMG = 'https://admin.tripspoiler.com/storage/media/social/2026/12/rome.jpg';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::preventStrayRequests();
+        $this->blog = Blog::create(['title' => ['en' => 'Colosseum Tickets Sold Out'], 'slug' => 'colosseum-sold-out', 'content' => ['en' => '<p>x</p>'],
+            'active' => true, 'published_at' => now()->subDays(3), 'cover_path' => 'blogs/2026/11/aaaaaaaaaaaaaaaaaaaa.webp']);
+    }
+
+    private function instagram(): void
+    {
+        Setting::put('instagram_token', Crypt::encryptString('token'));
+        Setting::put('instagram_host', 'facebook');
+        Setting::put('instagram_user_id', '555');
+        Setting::put('instagram_token_expires_at', '0');
+    }
+
+    private function tiktok(): void
+    {
+        Setting::put('tiktok_client_key', 'abc');
+        Setting::put('tiktok_client_secret', Crypt::encryptString('secret'));
+        Setting::put('tiktok_access_token', Crypt::encryptString('tt-token'));
+        Setting::put('tiktok_refresh_token', Crypt::encryptString('tt-refresh'));
+        Setting::put('tiktok_token_expires_at', (string) now()->addHours(20)->timestamp);
+    }
+
+    private function makePost(string $platform, array $attrs = []): SocialPost
+    {
+        return SocialPost::create($attrs + ['blog_id' => $this->blog->id, 'platform' => $platform, 'status' => 'scheduled',
+            'shared_at' => now()->subMinute(), 'image_url' => self::IMG, 'caption' => "Colosseum sold out?\n#rome"]);
+    }
+
+    public function test_due_instagram_post_is_published_and_recorded(): void
+    {
+        $this->instagram();
+        $due = $this->makePost('instagram');
+        $later = $this->makePost('instagram', ['shared_at' => now()->addHour()]);
+        Http::fake([
+            'graph.facebook.com/v23.0/555/media_publish' => Http::response(['id' => 'M1']),
+            'graph.facebook.com/v23.0/555/media' => Http::response(['id' => 'C1']),
+            'graph.facebook.com/v23.0/C1*' => Http::response(['status_code' => 'FINISHED']),
+            'graph.facebook.com/v23.0/M1*' => Http::response(['permalink' => 'https://www.instagram.com/p/XYZ/']),
+        ]);
+
+        $this->artisan('social:publish')->assertSuccessful();
+
+        $due->refresh();
+        $this->assertSame('published', $due->status);
+        $this->assertSame('M1', $due->external_id);
+        $this->assertSame('https://www.instagram.com/p/XYZ/', $due->post_url);
+        $this->assertNotNull($due->published_at);
+        $this->assertSame('scheduled', $later->fresh()->status);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/555/media') && $r['image_url'] === self::IMG && str_contains($r['caption'], '#rome'));
+
+        // ikinci çalıştırma tekrar göndermez
+        $this->artisan('social:publish')->assertSuccessful();
+        Http::assertSentCount(4);
+    }
+
+    public function test_failures_retry_then_fail_and_unconnected_platform_waits(): void
+    {
+        $this->instagram();
+        $post = $this->makePost('instagram');
+        $tiktok = $this->makePost('tiktok');
+        Http::fake(['graph.facebook.com/*' => Http::response(['error' => ['message' => 'Media download failed']], 400)]);
+
+        $this->artisan('social:publish')->assertSuccessful();
+        $post->refresh();
+        $this->assertSame('scheduled', $post->status);
+        $this->assertSame(1, $post->attempts);
+        $this->assertStringContainsString('Media download failed', $post->error);
+
+        // bekleme süresi dolmadan denenmez
+        $this->artisan('social:publish')->assertSuccessful();
+        $this->assertSame(1, $post->fresh()->attempts);
+
+        $this->travel(31)->minutes();
+        $this->artisan('social:publish');
+        $this->travel(31)->minutes();
+        $this->artisan('social:publish');
+        $post->refresh();
+        $this->assertSame('failed', $post->status);
+        $this->assertSame(3, $post->attempts);
+
+        // TikTok bağlı değil: dokunulmaz
+        $this->assertSame(0, $tiktok->fresh()->attempts);
+        $this->assertSame('scheduled', $tiktok->fresh()->status);
+    }
+
+    public function test_metricool_records_are_never_sent(): void
+    {
+        $this->instagram();
+        $legacy = $this->makePost('instagram', ['metricool_post_id' => 'mc-1']);
+        Http::fake();
+
+        $this->artisan('social:publish')->assertSuccessful();
+
+        Http::assertNothingSent();
+        $this->assertSame('scheduled', $legacy->fresh()->status);
+        $this->actingAs(User::factory()->admin()->create())->post(route('social-media.publish', $legacy))->assertSessionHas('error');
+        Http::assertNothingSent();
+    }
+
+    public function test_tiktok_photo_post_is_started_and_completed(): void
+    {
+        $this->tiktok();
+        $post = $this->makePost('tiktok');
+        Http::fake([
+            'open.tiktokapis.com/v2/post/publish/creator_info/query/' => Http::response(['data' => ['privacy_level_options' => ['SELF_ONLY']], 'error' => ['code' => 'ok']]),
+            'open.tiktokapis.com/v2/post/publish/content/init/' => Http::response(['data' => ['publish_id' => 'p_1'], 'error' => ['code' => 'ok']]),
+            'open.tiktokapis.com/v2/post/publish/status/fetch/' => Http::sequence()
+                ->push(['data' => ['status' => 'PROCESSING_DOWNLOAD'], 'error' => ['code' => 'ok']])
+                ->push(['data' => ['status' => 'PUBLISH_COMPLETE', 'publicaly_available_post_id' => [7123]], 'error' => ['code' => 'ok']]),
+        ]);
+
+        $this->artisan('social:publish')->assertSuccessful();
+        $post->refresh();
+        $this->assertSame('scheduled', $post->status);
+        $this->assertSame('publish:p_1', $post->external_id);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/content/init/') && $r['media_type'] === 'PHOTO'
+            && $r['post_info']['privacy_level'] === 'SELF_ONLY' && $r['post_info']['title'] === 'Colosseum Tickets Sold Out'
+            && $r['source_info']['photo_images'] === [self::IMG] && $r->hasHeader('Authorization', 'Bearer tt-token'));
+
+        $this->artisan('social:publish')->assertSuccessful();
+        $post->refresh();
+        $this->assertSame('published', $post->status);
+        $this->assertSame('7123', $post->external_id);
+        Http::assertSentCount(4);
+    }
+
+    public function test_tiktok_access_token_is_refreshed_before_use(): void
+    {
+        $this->tiktok();
+        Setting::put('tiktok_token_expires_at', (string) now()->subMinute()->timestamp);
+        Http::fake([
+            'open.tiktokapis.com/v2/oauth/token/' => Http::response(['access_token' => 'new-token', 'expires_in' => 86400, 'refresh_token' => 'new-refresh']),
+            'open.tiktokapis.com/v2/post/publish/creator_info/query/' => Http::response(['data' => ['privacy_level_options' => ['PUBLIC_TO_EVERYONE', 'SELF_ONLY']], 'error' => ['code' => 'ok']]),
+        ]);
+
+        $this->assertSame(['PUBLIC_TO_EVERYONE', 'SELF_ONLY'], app(TikTok::class)->creatorInfo()['privacy_level_options']);
+        $this->assertSame('new-refresh', Crypt::decryptString(Setting::get('tiktok_refresh_token')));
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'creator_info') && $r->hasHeader('Authorization', 'Bearer new-token'));
+    }
+
+    public function test_publish_now_button(): void
+    {
+        $this->instagram();
+        $post = $this->makePost('instagram', ['shared_at' => now()->addDay()]);
+        Http::fake([
+            'graph.facebook.com/v23.0/555/media_publish' => Http::response(['id' => 'M9']),
+            'graph.facebook.com/v23.0/555/media' => Http::response(['id' => 'C9']),
+            'graph.facebook.com/v23.0/*' => Http::response(['status_code' => 'FINISHED', 'permalink' => 'https://www.instagram.com/p/NOW/']),
+        ]);
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->get(route('social-media.index'))->assertOk()->assertSee(['Şimdi paylaş', 'Instagram bağlı']);
+        $this->actingAs($admin)->post(route('social-media.publish', $post))->assertSessionHas('success');
+        $this->assertSame('published', $post->fresh()->status);
+        $this->actingAs($admin)->post(route('social-media.publish', $post))->assertSessionHas('error');
+    }
+
+    public function test_chatgpt_schedules_changes_and_cancels_posts(): void
+    {
+        SocialServer::tool(Social\LogSocialPost::class, ['article' => 'colosseum-sold-out', 'platform' => 'instagram', 'status' => 'scheduled',
+            'shared_at' => now()->addDay()->toIso8601String(), 'image_url' => self::IMG, 'caption' => 'Hi #rome'])
+            ->assertOk()->assertSee(['"result":"created"', 'will publish it']);
+        $post = SocialPost::sole();
+        $this->assertSame(0, $post->attempts);
+
+        // ChatGPT yayınlandı / başarısız yazamaz; yeni kayıt resim ve açıklama ister
+        SocialServer::tool(Social\LogSocialPost::class, ['article' => 'colosseum-sold-out', 'platform' => 'instagram', 'status' => 'published', 'post_id' => $post->id])->assertHasErrors();
+        SocialServer::tool(Social\LogSocialPost::class, ['article' => 'colosseum-sold-out', 'platform' => 'tiktok', 'status' => 'scheduled'])->assertHasErrors(['image_url']);
+
+        // yeniden planlama: hata ve denemeler sıfırlanır
+        $post->forceFill(['attempts' => 2, 'error' => 'x', 'attempted_at' => now()])->save();
+        SocialServer::tool(Social\LogSocialPost::class, ['article' => 'colosseum-sold-out', 'platform' => 'instagram', 'status' => 'scheduled', 'post_id' => $post->id,
+            'shared_at' => now()->addDays(2)->toIso8601String()])->assertOk()->assertSee('"result":"updated"');
+        $post->refresh();
+        $this->assertSame(0, $post->attempts);
+        $this->assertNull($post->error);
+
+        SocialServer::tool(Social\LogSocialPost::class, ['article' => 'colosseum-sold-out', 'platform' => 'instagram', 'status' => 'cancelled', 'post_id' => $post->id])->assertOk();
+        $this->assertSame('cancelled', $post->fresh()->status);
+
+        // yayınlanmış gönderi değiştirilemez
+        $post->forceFill(['status' => 'published'])->save();
+        SocialServer::tool(Social\LogSocialPost::class, ['article' => 'colosseum-sold-out', 'platform' => 'instagram', 'status' => 'cancelled', 'post_id' => $post->id])->assertHasErrors(['already published']);
+        $this->assertSame(1, SocialPost::count());
+    }
+
+    public function test_tiktok_admin_page_app_verify_file_and_connect(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->get(route('tiktok.index'))->assertOk()->assertSee(['Client key', TikTok::redirectUri(), TikTok::mediaPrefix()]);
+
+        $this->actingAs($admin)->put(route('tiktok.app'), ['client_key' => 'awkey123', 'client_secret' => 'sec'])->assertSessionHas('success');
+        $this->assertTrue(TikTok::hasApp());
+
+        // doğrulama dosyası: yalnızca TikTok'un dosyası kabul edilir, sitenin kökünde sunulur
+        $bad = UploadedFile::fake()->createWithContent('notes.txt', 'hello');
+        $this->actingAs($admin)->post(route('tiktok.verify'), ['file' => $bad])->assertSessionHas('error');
+        $file = UploadedFile::fake()->createWithContent('tiktokAbC123xyz.txt', 'tiktok-developers-site-verification=AbC123xyz');
+        $this->actingAs($admin)->post(route('tiktok.verify'), ['file' => $file])->assertSessionHas('success');
+        auth()->logout();
+        $this->get('/tiktokAbC123xyz.txt')->assertOk()->assertSeeText('tiktok-developers-site-verification=AbC123xyz');
+        $this->get('/tiktokOther999.txt')->assertNotFound();
+
+        $this->actingAs($admin)->get(route('tiktok.connect'))->assertRedirectContains('https://www.tiktok.com/v2/auth/authorize/?client_key=awkey123');
+        $state = session('tiktok_state');
+        Http::fake([
+            'open.tiktokapis.com/v2/oauth/token/' => Http::response(['access_token' => 'a', 'expires_in' => 86400, 'refresh_token' => 'r', 'open_id' => 'o1', 'scope' => 'user.info.basic,video.publish']),
+            'open.tiktokapis.com/v2/user/info/*' => Http::response(['data' => ['user' => ['display_name' => 'TripSpoiler']], 'error' => ['code' => 'ok']]),
+        ]);
+        $this->actingAs($admin)->get(route('tiktok.callback', ['state' => $state, 'code' => 'c']))->assertSessionHas('success');
+        $this->assertTrue(TikTok::connected());
+        $this->assertSame('TripSpoiler', TikTok::account());
+        $this->actingAs($admin)->get(route('tiktok.callback', ['state' => 'wrong', 'code' => 'c']))->assertSessionHas('error');
+        $this->actingAs($admin)->get(route('management.index'))->assertOk()->assertSee('TikTok');
+    }
+}

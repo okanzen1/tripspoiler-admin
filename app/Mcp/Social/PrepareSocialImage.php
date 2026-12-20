@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use RuntimeException;
 
 #[Name('prepare_social_image')]
-#[Description('Create a 1080x1350 (4:5) Instagram/TikTok image from an article photo. The photo is never stretched; it is only cropped slightly when it is already close to 4:5, otherwise it is shown whole on a blurred background with safe margins. Layout "titled" (default) adds the headline and the TripSpoiler wordmark in a dark band; "clean" shows only the photo with a small TripSpoiler wordmark. Returns a public, permanent HTTPS .jpg URL that Metricool can read without login.')]
+#[Description('Create a 1080x1350 (4:5) Instagram/TikTok image from an article photo. The photo is never stretched; it is only cropped slightly when it is already close to 4:5, otherwise it is shown whole on a blurred background with safe margins. Layout "titled" (default) adds the headline and the TripSpoiler wordmark in a dark band; "clean" shows only the photo with a small TripSpoiler wordmark. Returns a public, permanent HTTPS .jpg URL that Instagram and TikTok can read without login; give it to log_social_post as image_url.')]
 class PrepareSocialImage extends SocialTool
 {
     protected ?int $perMinute = 10;

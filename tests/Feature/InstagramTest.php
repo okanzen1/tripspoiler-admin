@@ -99,10 +99,7 @@ class InstagramTest extends TestCase
     public function test_admin_page_and_settings(): void
     {
         $admin = User::factory()->admin()->create();
-        $this->actingAs($admin)->get(route('instagram.index'))->assertOk()->assertSee('Meta uygulaması');
-
-        $this->actingAs($admin)->put(route('instagram.app'), ['app_id' => '987654', 'app_secret' => 's3cret'])->assertRedirect();
-        $this->assertSame('s3cret', Instagram::appSecret());
+        $this->actingAs($admin)->get(route('instagram.index'))->assertOk()->assertSee('Generate token');
 
         $this->connect();
         Setting::put('instagram_feed', json_encode(['username' => 'tripspoilerofficial', 'avatar' => null, 'posts' => 1, 'followers' => 2, 'following' => 3,
@@ -117,14 +114,49 @@ class InstagramTest extends TestCase
         $this->actingAs($admin)->get(route('management.index'))->assertOk()->assertSee('Instagram');
     }
 
-    public function test_connect_redirects_to_instagram_with_state(): void
+    public function test_pasted_instagram_login_token_connects_and_syncs(): void
+    {
+        Storage::fake('media');
+        $admin = User::factory()->admin()->create();
+        Http::fake([
+            'graph.instagram.com/v23.0/me/media*' => Http::response(['data' => []]),
+            'graph.instagram.com/v23.0/me?fields=user_id*' => Http::response(['user_id' => '1784', 'username' => 'tripspoilerofficial']),
+            'graph.instagram.com/v23.0/me*' => Http::response(['username' => 'tripspoilerofficial', 'media_count' => 3]),
+        ]);
+
+        $this->actingAs($admin)->put(route('instagram.token'), ['token' => 'IGAA' . str_repeat('x', 40)])->assertSessionHas('success');
+
+        $this->assertTrue(Instagram::connected());
+        $this->assertSame('instagram', Instagram::host());
+        $this->assertSame('1784', Setting::get('instagram_user_id'));
+        $this->assertSame('tripspoilerofficial', Instagram::feed()['username']);
+    }
+
+    public function test_pasted_facebook_token_uses_the_linked_instagram_account(): void
+    {
+        Storage::fake('media');
+        $admin = User::factory()->admin()->create();
+        Http::fake([
+            'graph.instagram.com/*' => Http::response(['error' => ['message' => 'Invalid OAuth access token']], 400),
+            'graph.facebook.com/v23.0/me/assigned_instagram_accounts*' => Http::response(['data' => []]),
+            'graph.facebook.com/v23.0/me/accounts*' => Http::response(['data' => [['instagram_business_account' => ['id' => '555']]]]),
+            'graph.facebook.com/v23.0/555/media*' => Http::response(['data' => []]),
+            'graph.facebook.com/v23.0/555*' => Http::response(['username' => 'tripspoilerofficial']),
+        ]);
+
+        $this->actingAs($admin)->put(route('instagram.token'), ['token' => 'EAA' . str_repeat('y', 40)])->assertSessionHas('success');
+
+        $this->assertSame('facebook', Instagram::host());
+        $this->assertSame('555', Setting::get('instagram_user_id'));
+        $this->assertSame('0', Setting::get('instagram_token_expires_at'));
+    }
+
+    public function test_bad_token_is_rejected(): void
     {
         $admin = User::factory()->admin()->create();
-        Setting::put('instagram_app_id', '123');
-        Setting::put('instagram_app_secret', Crypt::encryptString('secret'));
+        Http::fake(['*' => Http::response(['error' => ['message' => 'Invalid OAuth access token']], 400)]);
 
-        $response = $this->actingAs($admin)->get(route('instagram.connect'));
-        $response->assertRedirectContains('https://www.instagram.com/oauth/authorize?client_id=123');
-        $this->actingAs($admin)->get(route('instagram.callback', ['state' => 'wrong', 'code' => 'x']))->assertSessionHas('error');
+        $this->actingAs($admin)->put(route('instagram.token'), ['token' => str_repeat('z', 40)])->assertSessionHas('error');
+        $this->assertFalse(Instagram::connected());
     }
 }

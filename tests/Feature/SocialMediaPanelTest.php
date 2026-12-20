@@ -63,7 +63,7 @@ class SocialMediaPanelTest extends TestCase
 
         // sayılar: toplam 4, yayınlanan 1, planlanan 2 (biri saati geçmiş), başarısız 1
         $response->assertSeeInOrder(['Toplam paylaşım', '4', 'Yayınlandı', '1', 'Planlandı', '2', '1 tanesinin saati geçti', 'Başarısız', '1'], false);
-        $response->assertSee('1 planlanmış gönderinin saati geçti ama yayınlandığı bildirilmedi.');
+        $response->assertSee('1 planlanmış gönderinin saati geçti ama henüz gönderilmedi.');
 
         // aynı yazının iki platformu tek kartta: başlık bir kez, iki platform rozeti
         $html = $response->getContent();
@@ -81,7 +81,7 @@ class SocialMediaPanelTest extends TestCase
         $this->assertSame(1, substr_count($html, 'Colosseum sold out? Here is how to still get in.'));
 
         // planlanan / gerçekleşen tarihler; saati geçen kayıt yayınlandı sayılmaz
-        $response->assertSee([now()->subDays(2)->format('d.m.Y') . ' 18:00', now()->subDays(2)->format('d.m.Y') . ' 18:02', 'Saati geçti · doğrulanmadı', 'Doğrulanmadı']);
+        $response->assertSee([now()->subDays(2)->format('d.m.Y') . ' 18:00', now()->subDays(2)->format('d.m.Y') . ' 18:02', 'Saati geçti · gönderilmedi', 'Gönderilmedi']);
     }
 
     public function test_viewing_never_changes_statuses_or_files(): void

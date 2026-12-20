@@ -39,6 +39,9 @@ Route::middleware('guest')->group(function () {
 });
 
 // E-postadaki "abonelikten çık" bağlantısı: giriş gerekmez, imzalı adres
+// TikTok alan adı doğrulaması: panelden yüklenen tiktokXXXX.txt sitenin kökünde (resimler bu alan adından gider)
+Route::get('/{name}.txt', [\App\Http\Controllers\TikTokController::class, 'verifyFile'])->where('name', 'tiktok[A-Za-z0-9]{4,80}')->middleware('throttle:30,1')->name('tiktok.verify-file');
+
 Route::middleware(['signed', 'throttle:20,1'])->prefix('abonelik/{subscriber}')->group(function () {
     Route::get('/iptal', [BlogSubscriberController::class, 'unsubscribe'])->name('subscribers.unsubscribe');
     Route::post('/iptal', [BlogSubscriberController::class, 'confirmUnsubscribe'])->name('subscribers.unsubscribe.confirm');
@@ -297,9 +300,19 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
         Route::post('/yenile', 'sync')->middleware('throttle:10,1')->name('sync');
         Route::put('/sitede', 'toggle')->name('toggle');
     });
-    // Social Media: ChatGPT bağlantısının (/mcp/social) kaydettiği Instagram / TikTok paylaşımları (yalnızca görüntüleme)
+    // TikTok: planlı TikTok paylaşımlarını panel kendisi gönderir (App\Services\TikTok)
+    Route::controller(\App\Http\Controllers\TikTokController::class)->prefix('tiktok')->name('tiktok.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/uygulama', 'saveApp')->name('app');
+        Route::post('/dogrulama', 'saveVerifyFile')->middleware('throttle:10,1')->name('verify');
+        Route::get('/connect', 'connect')->name('connect');
+        Route::get('/callback', 'callback')->name('callback');
+        Route::delete('/baglanti', 'disconnect')->name('disconnect');
+    });
+    // Social Media: ChatGPT bağlantısının (/mcp/social) planladığı Instagram / TikTok paylaşımları; saatinde panel gönderir
     Route::get('/sosyal-medya', [\App\Http\Controllers\SocialMediaController::class, 'index'])->name('social-media.index');
     Route::patch('/sosyal-medya/{post}', [\App\Http\Controllers\SocialMediaController::class, 'update'])->whereNumber('post')->name('social-media.update');
+    Route::post('/sosyal-medya/{post}/simdi', [\App\Http\Controllers\SocialMediaController::class, 'publishNow'])->whereNumber('post')->middleware('throttle:10,1')->name('social-media.publish');
     Route::get('/islem-kaydi', [\App\Http\Controllers\ActivityLogController::class, 'index'])->name('activity-logs.index');
     // Silinen resimler (çöp kutusu, 30 gün)
     // Banner resim geçmişi: önceki resmi geri kullan (hiçbir dosya silinmez)

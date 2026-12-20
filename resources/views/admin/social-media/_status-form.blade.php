@@ -1,4 +1,4 @@
-{{-- Elle durum güncelleme (Metricool'a bakıp): durum, gerçekleşen zaman, gönderi linki, hata notu. $post --}}
+{{-- Elle durum güncelleme (gerekirse; panel normalde kendisi yazar): durum, gerçekleşen zaman, gönderi linki, hata notu. $post --}}
 @php
     $field = 'mt-1 block h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm outline-none focus:border-brand-900 focus:ring-4 focus:ring-brand-900/10';
     $actual = $post->published_at ?? ($post->status === 'published' ? $post->shared_at : null) ?? $post->shared_at;

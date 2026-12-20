@@ -11,7 +11,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_shared_articles')]
 #[IsReadOnly]
-#[Description('List social media posts logged with log_social_post (newest first): article, platform, status, share date, image URL, Metricool post id. Use it to avoid posting the same article again too soon.')]
+#[Description('List social media posts (newest first): post_id, article, platform, status (scheduled / published / failed / cancelled, set by TripSpoiler when it publishes), planned and actual date, post link, error, image URL. Use it to avoid posting the same article again too soon and to see results.')]
 class GetSharedArticles extends SocialTool
 {
     public function schema(JsonSchema $schema): array
@@ -22,7 +22,7 @@ class GetSharedArticles extends SocialTool
             'article' => $schema->string()->description('Only this article (id or slug)'),
             'days' => $schema->integer()->description('Only the last N days (by share date)'),
             'limit' => $schema->integer()->description('Default 50, max 200'),
-            'needs_status_check' => $schema->boolean()->description('Only scheduled posts whose planned time has passed (status not updated yet)'),
+            'needs_status_check' => $schema->boolean()->description('Only scheduled posts whose planned time has passed but are not published yet (platform not connected or retrying after an error)'),
         ];
     }
 

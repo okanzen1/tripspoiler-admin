@@ -7,12 +7,12 @@
     $ig = 'inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90';
     $media = fn (?string $path) => \App\Services\ImageUploader::url($path);
     $num = fn (int $n) => $n >= 1000000 ? round($n / 1000000, 1) . 'M' : ($n >= 10000 ? round($n / 1000, 1) . 'K' : number_format($n, 0, ',', '.'));
-    $steps = [[__('Uygulama'), $hasApp], [__('Hesap'), $connected], [__('Sitede'), $connected && $enabled]];
+    $steps = [[__('Hesap'), $connected], [__('Sitede'), $connected && $enabled], [__('Paylaşım'), $connected]];
 @endphp
 
 @section('header')
     <x-admin.page-header :title="__('Instagram')" :breadcrumb="['Yönetim' => route('management.index')]"
-        :description="__('Sitedeki sosyal medya bölümünde Instagram hesabının son paylaşımları, takipçi ve beğeni sayıları görünür. Saatte bir kendiliğinden güncellenir; ücretsizdir.')">
+        :description="__('Sitedeki sosyal medya bölümünde Instagram hesabının son paylaşımları, takipçi ve beğeni sayıları görünür; Social Media\'daki planlı paylaşımlar da buradan gider. Ücretsizdir.')">
         <x-slot:icon><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.5h.01" /></x-slot:icon>
     </x-admin.page-header>
 @endsection
@@ -107,57 +107,39 @@
     {{-- AYARLAR --}}
     <h2 class="mt-10 text-sm font-bold uppercase tracking-wide text-slate-500">{{ __('Ayarlar') }}</h2>
     <div class="mt-3 grid gap-6 lg:grid-cols-3">
-        {{-- 1. UYGULAMA --}}
-        <x-admin.card class="p-6">
+        {{-- 1-2. HESAP (Meta'dan alınan anahtar) --}}
+        <x-admin.card class="p-6 lg:col-span-2">
             <p class="text-xs font-bold text-slate-400">1</p>
-            <h3 class="text-sm font-semibold text-slate-900">{{ __('Meta uygulaması') }}</h3>
-            <ol class="mt-2 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-slate-500">
-                <li>{{ __('developers.facebook.com › Uygulamalarım › Uygulama oluştur. Kullanım durumu: "Instagram\'daki mesajları ve içerikleri yönet".') }}</li>
-                <li>{{ __('Instagram › "API setup with Instagram login" › 3. adım "Set up Instagram business login" › yönlendirme adresi (redirect URL) olarak aşağıdakini ekle.') }}</li>
-                <li>{{ __('Aynı sayfadaki "Instagram app ID" ve "Instagram app secret"ı buraya yaz.') }}</li>
-            </ol>
-            <div class="mt-3 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200">
-                <code class="min-w-0 flex-1 truncate text-xs text-slate-700">{{ $redirectUri }}</code>
-                <button type="button" class="shrink-0 text-xs font-semibold text-brand-900 hover:underline"
-                    onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent); this.textContent = @js(__('Kopyalandı ✓'))">{{ __('Kopyala') }}</button>
-            </div>
-            <form method="POST" action="{{ route('instagram.app') }}" class="mt-4 space-y-3">
-                @csrf @method('PUT')
-                <x-admin.input name="app_id" :label="__('Instagram app ID')" :value="$appId" required autocomplete="off" inputmode="numeric" />
-                <x-admin.input name="app_secret" type="password" :label="__('Instagram app secret')" autocomplete="new-password"
-                    :hint="$hasApp ? __('Kayıtlı (şifreli). Değiştirmek istemiyorsan boş bırak.') : __('Şifreli saklanır, bir daha gösterilmez.')" />
-                <button type="submit" class="{{ $btn }}">{{ __('Kaydet') }}</button>
-            </form>
-        </x-admin.card>
-
-        {{-- 2. HESAP --}}
-        <x-admin.card class="p-6">
-            <p class="text-xs font-bold text-slate-400">2</p>
             <h3 class="text-sm font-semibold text-slate-900">{{ __('Instagram hesabı') }}</h3>
             @if ($connected)
                 <p class="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
                     <span class="size-2 rounded-full bg-emerald-500"></span>{{ ($feed['username'] ?? null) ? __('Bağlı: @:name', ['name' => $feed['username']]) : __('Bağlı') }}
                 </p>
-                @if ($expiresAt)
-                    <p class="mt-2 text-[11px] text-slate-500">{{ __('Bağlantı :date tarihine kadar geçerli; süresi kendiliğinden uzatılır.', ['date' => $expiresAt->format('d.m.Y')]) }}</p>
+                <p class="mt-2 text-xs text-slate-500">{{ __('Yönetim › Social Media\'daki planlı Instagram paylaşımları saatinde buradan gider.') }}</p>
+                @if ($expiresAt && $expiresAt->timestamp > 0)
+                    <p class="mt-1 text-[11px] text-slate-500">{{ __('Bağlantı :date tarihine kadar geçerli; süresi kendiliğinden uzatılır.', ['date' => $expiresAt->format('d.m.Y')]) }}</p>
                 @endif
-                <form method="POST" action="{{ route('instagram.disconnect') }}" class="mt-3" data-confirm="{{ __('Instagram bağlantısı kaldırılsın mı? Sitede paylaşımlar yerine eski kartlar görünür.') }}">
+                <form method="POST" action="{{ route('instagram.disconnect') }}" class="mt-3" data-confirm="{{ __('Instagram bağlantısı kaldırılsın mı? Sitede paylaşımlar yerine eski kartlar görünür ve planlı paylaşımlar gitmez.') }}">
                     @csrf @method('DELETE')
                     <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">{{ __('Bağlantıyı kaldır') }}</button>
                 </form>
             @else
-                <p class="mt-1 text-xs leading-relaxed text-slate-500">{{ __('Hesap "işletme" ya da "içerik üreticisi" hesabı olmalı (Instagram › Ayarlar › Hesap türü, ücretsiz). Düğmeye basınca Instagram açılır; hesabına girip izin verirsin, sonra buraya dönersin.') }}</p>
-                @if ($hasApp)
-                    <a href="{{ route('instagram.connect') }}" class="mt-4 {{ $ig }}">{{ __('Instagram\'a bağlan') }}</a>
-                @else
-                    <p class="mt-3 text-xs font-medium text-amber-700">{{ __('Önce 1. adımdaki uygulama bilgilerini kaydet.') }}</p>
-                @endif
+                <ol class="mt-2 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-slate-500">
+                    <li>{{ __('developers.facebook.com › "TripSpoiler Website Feed" › Kullanım durumları › Instagram › "API setup with Unified login".') }}</li>
+                    <li>{{ __('"2. Generate access tokens" bölümünde @tripspoilerofficial satırındaki "Generate token"a bas, Instagram\'a girip izin ver.') }}</li>
+                    <li>{{ __('Çıkan uzun anahtarı kopyala ve aşağıya yapıştır. Anahtar şifreli saklanır, bir daha gösterilmez.') }}</li>
+                </ol>
+                <form method="POST" action="{{ route('instagram.token') }}" class="mt-4 space-y-3">
+                    @csrf @method('PUT')
+                    <x-admin.input name="token" type="password" :label="__('Erişim anahtarı (access token)')" required autocomplete="off" />
+                    <button type="submit" class="{{ $ig }}">{{ __('Bağlan') }}</button>
+                </form>
             @endif
         </x-admin.card>
 
-        {{-- 3. SİTEDE --}}
+        {{-- 2. SİTEDE --}}
         <x-admin.card class="p-6">
-            <p class="text-xs font-bold text-slate-400">3</p>
+            <p class="text-xs font-bold text-slate-400">2</p>
             <h3 class="text-sm font-semibold text-slate-900">{{ __('Sitede göster') }}</h3>
             <p class="mt-1 text-xs leading-relaxed text-slate-500">{{ __('Açıkken sitedeki sosyal medya bölümünde (anasayfa ve diğer sayfalar) profil, sayılar ve son paylaşımlar görünür. Kapalıyken eski Instagram / TikTok kartları görünür.') }}</p>
             @if ($connected)

@@ -40,6 +40,9 @@ Schedule::command('indexnow:sync')->hourlyAt(37)->withoutOverlapping(15);
 // Instagram: sitedeki Instagram kutusunun profil sayıları ve son paylaşımları saatte bir (bağlı değilse hemen biter)
 Schedule::command('instagram:sync')->hourlyAt(23)->withoutOverlapping(15);
 
+// Sosyal medya: saati gelen planlı paylaşımlar Instagram / TikTok'a gider (Metricool yerine; bağlı platform yoksa hemen biter)
+Schedule::command('social:publish')->everyMinute()->withoutOverlapping(10)->runInBackground();
+
 // Search Console: son 28 günün Google verisi her sabah panele çekilir (Google verisi 2–3 gün geriden gelir)
 Schedule::command('gsc:sync')->dailyAt('07:10')->withoutOverlapping(30);
 

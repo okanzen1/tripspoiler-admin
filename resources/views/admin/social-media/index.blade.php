@@ -5,7 +5,7 @@
 @php
     $statusOptions = [
         'scheduled' => __('Planlandı'),
-        'overdue' => __('Saati geçti · doğrulanmadı'),
+        'overdue' => __('Saati geçti · gönderilmedi'),
         'published' => __('Yayınlandı'),
         'failed' => __('Başarısız'),
         'cancelled' => __('İptal edildi'),
@@ -19,7 +19,7 @@
 
 @section('header')
     <x-admin.page-header :title="__('Social Media')" :breadcrumb="['Yönetim' => route('management.index')]"
-        :description="__('ChatGPT bağlantısıyla Metricool\'a gönderilen Instagram ve TikTok paylaşımları. Görseller kayıttaki adreslerinden gösterilir, kopyalanmaz ve silinmez. Durumlar kendiliğinden değişmez: Metricool\'a bakıp “Durumu değiştir” ile elle güncelle.')">
+        :description="__('ChatGPT bağlantısının planladığı Instagram ve TikTok paylaşımları. Planlanan saat gelince panel kendisi paylaşır ve durumu kendisi yazar; gönderilemezse 30 dakika arayla 3 kez dener.')">
         <x-slot:icon><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.5h.01" /></x-slot:icon>
         <a href="{{ request()->fullUrl() }}" class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-900 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
@@ -29,6 +29,16 @@
 @endsection
 
 @section('content')
+    {{-- BAĞLANTILAR: bağlı olmayan platformun paylaşımları bekler --}}
+    <div class="mb-4 flex flex-wrap gap-2">
+        @foreach ($connections as $platform => $c)
+            <a href="{{ $c['url'] }}" @class(['inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold ring-1 transition', 'bg-emerald-50 text-emerald-800 ring-emerald-200 hover:bg-emerald-100' => $c['connected'], 'bg-amber-50 text-amber-900 ring-amber-200 hover:bg-amber-100' => !$c['connected']])>
+                @include('admin.social-media._platform', ['platform' => $platform, 'compact' => true])
+                {{ $c['connected'] ? __(':platform bağlı · paylaşımlar saatinde gider', ['platform' => $platformOptions[$platform]]) : __(':platform bağlı değil · paylaşımlar bekliyor, bağlamak için tıkla', ['platform' => $platformOptions[$platform]]) }}
+            </a>
+        @endforeach
+    </div>
+
     {{-- SAYILAR --}}
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         @foreach ([
@@ -55,8 +65,8 @@
         <div class="mt-5 flex flex-wrap items-start gap-3 rounded-2xl bg-amber-50 px-5 py-4 text-sm text-amber-900 ring-1 ring-amber-200">
             <svg class="mt-0.5 size-5 shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
             <div class="min-w-0 flex-1">
-                <p class="font-semibold">{{ __(':count planlanmış gönderinin saati geçti ama yayınlandığı bildirilmedi.', ['count' => $stats['overdue']]) }}</p>
-                <p class="mt-0.5 text-amber-800">{{ __('Bu kayıtlar yayınlandı sayılmaz. Metricool\'da kontrol edip her gönderide “Durumu değiştir” ile güncelle.') }}</p>
+                <p class="font-semibold">{{ __(':count planlanmış gönderinin saati geçti ama henüz gönderilmedi.', ['count' => $stats['overdue']]) }}</p>
+                <p class="mt-0.5 text-amber-800">{{ __('Platform bağlı değilse bağlanınca gider; hata varsa panel tekrar dener. Detayda sebebi yazar; “Şimdi paylaş” ile hemen de gönderebilirsin.') }}</p>
             </div>
             <a href="{{ request()->fullUrlWithQuery(['status' => 'overdue', 'page' => null]) }}" class="rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-amber-900 shadow-sm ring-1 ring-amber-200 transition hover:bg-amber-100">{{ __('Bunları göster') }}</a>
         </div>
@@ -221,19 +231,30 @@
                                                 @if ($post->publishedTime())
                                                     {{ $fmt($post->publishedTime()) }}
                                                 @elseif ($post->needsStatusCheck())
-                                                    <span class="text-amber-700">{{ __('Doğrulanmadı') }}</span>
+                                                    <span class="text-amber-700">{{ __('Gönderilmedi') }}</span>
                                                 @else
                                                     —
                                                 @endif
                                             </dd>
                                         </div>
                                         <div class="min-w-0">
-                                            <dt class="text-slate-400">{{ __('Metricool kimliği') }}</dt>
-                                            <dd class="truncate font-mono text-[11px] text-slate-700" title="{{ $post->metricool_post_id }}">{{ $post->metricool_post_id ?: '—' }}</dd>
+                                            <dt class="text-slate-400">{{ $post->metricool_post_id && !$post->external_id ? __('Metricool kimliği') : __('Gönderi kimliği') }}</dt>
+                                            <dd class="truncate font-mono text-[11px] text-slate-700" title="{{ $post->external_id ?: $post->metricool_post_id }}">{{ $post->external_id ?: $post->metricool_post_id ?: '—' }}</dd>
                                         </div>
                                     </dl>
                                     @if ($post->status === 'failed' && $post->error)
                                         <p class="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800">{{ $post->error }}</p>
+                                    @elseif ($post->status === 'scheduled' && $post->error)
+                                        <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{{ __(':tries. deneme olmadı, tekrar denenecek: :error', ['tries' => $post->attempts, 'error' => $post->error]) }}</p>
+                                    @endif
+                                    @if ($post->status === 'scheduled' && !$post->metricool_post_id)
+                                        <form method="POST" action="{{ route('social-media.publish', $post) }}" class="mt-2.5" data-confirm="{{ __(':platform\'da şimdi paylaşılsın mı?', ['platform' => $platformOptions[$post->platform] ?? $post->platform]) }}">
+                                            @csrf
+                                            <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg bg-brand-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-800">
+                                                <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></svg>
+                                                {{ __('Şimdi paylaş') }}
+                                            </button>
+                                        </form>
                                     @endif
                                     @if (!$sharedCaption && filled($post->caption))
                                         @include('admin.social-media._caption', ['post' => $post])
@@ -252,7 +273,7 @@
         @empty
             <x-admin.card class="px-6 py-14 text-center">
                 <p class="text-sm font-semibold text-slate-700">{{ $dirty ? __('Bu filtrelere uyan paylaşım yok.') : __('Henüz paylaşım kaydı yok.') }}</p>
-                <p class="mt-1 text-xs text-slate-500">{{ __('ChatGPT bağlantısı Metricool\'a gönderdiği her paylaşımı buraya kaydeder.') }}</p>
+                <p class="mt-1 text-xs text-slate-500">{{ __('ChatGPT bağlantısı planladığı her paylaşımı buraya kaydeder; saati gelince panel paylaşır.') }}</p>
             </x-admin.card>
         @endforelse
         @if ($groups->isNotEmpty())

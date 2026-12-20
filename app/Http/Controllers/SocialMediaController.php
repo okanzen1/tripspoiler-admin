@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 /**
  * Yönetim › Social Media: ChatGPT bağlantısının (/mcp/social, log_social_post) kaydettiği Instagram / TikTok paylaşımları.
  * Görseller kayıttaki adreslerinden (image_url) doğrudan gösterilir; indirilmez, kopyalanmaz, silinmez.
- * Durum otomatik değişmez: admin Metricool'a bakıp elle günceller (update) ya da ChatGPT log_social_post ile günceller.
+ * Saati gelen planlı kayıtları panel kendisi paylaşır ve durumu yazar (SocialPublisher); gerekirse elle güncellenir (update), "Şimdi paylaş" (publishNow).
  * Aynı yazının Instagram ve TikTok kayıtları tek kartta toplanır. Liste ve takvim görünümü; tarih / platform / durum filtresi.
  */
 class SocialMediaController extends Controller
@@ -68,6 +68,10 @@ class SocialMediaController extends Controller
             'view' => $view,
             'filters' => $filters,
             'stats' => self::stats(),
+            'connections' => [
+                'instagram' => ['connected' => \App\Services\Instagram::connected(), 'url' => route('instagram.index')],
+                'tiktok' => ['connected' => \App\Services\TikTok::connected(), 'url' => route('tiktok.index')],
+            ],
             'resultCount' => $posts->count(),
         ]);
     }
@@ -94,6 +98,27 @@ class SocialMediaController extends Controller
 
         // güncellenen yazının satırı açık gelsin
         return back()->with('success', __('Paylaşım durumu güncellendi.'))->with('social_open', $post->blog_id ? 'blog-' . $post->blog_id : 'post-' . $post->id);
+    }
+
+    /** "Şimdi paylaş": planlı paylaşımı saatini beklemeden Instagram / TikTok'a gönderir */
+    public function publishNow(SocialPost $post, \App\Services\Social\SocialPublisher $publisher)
+    {
+        $open = $post->blog_id ? 'blog-' . $post->blog_id : 'post-' . $post->id;
+        try {
+            $result = $publisher->publishNow($post);
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage())->with('social_open', $open);
+        }
+        $post->refresh();
+        $message = match ($result) {
+            'published' => __(':platform\'da yayınlandı.', ['platform' => \App\Services\Social\SocialPublisher::label($post->platform)]),
+            'failed' => __('Gönderilemedi: :error', ['error' => $post->error]),
+            default => $post->error
+                ? __('Gönderilemedi, :min dakika sonra tekrar denenecek: :error', ['min' => \App\Services\Social\SocialPublisher::RETRY_MINUTES, 'error' => $post->error])
+                : __('TikTok gönderiyi işliyor; birkaç dakika içinde yayına girer.'),
+        };
+
+        return back()->with($result === 'published' || ($result === 'waiting' && !$post->error) ? 'success' : 'error', $message)->with('social_open', $open);
     }
 
     /** Sayılar (filtreden bağımsız) */

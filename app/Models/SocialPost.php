@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * Sosyal medyada paylaşılan yazı (Instagram / TikTok, Metricool üzerinden). ChatGPT bağlantısı log_social_post ile kaydeder;
- * panelde Yönetim › Social Media listeler.
+ * Sosyal medyada paylaşılan yazı (Instagram / TikTok). ChatGPT bağlantısı log_social_post ile planlar; planlanan saat gelince
+ * panel kendisi paylaşır (App\Services\Social\SocialPublisher). Yönetim › Social Media listeler. Eski kayıtlar Metricool'dandır.
  *  - shared_at: planlanan (ya da kaydedilen) yayın zamanı
  *  - published_at: gerçekleşen yayın zamanı (yalnızca yayın bildirilince dolar)
  * Planlanan saat geçti diye gönderi yayınlandı sayılmaz: durum "scheduled" kalır ve "doğrulanmadı" olarak işaretlenir.
@@ -20,11 +20,11 @@ class SocialPost extends Model
 
     public const STATUSES = ['scheduled', 'published', 'failed', 'cancelled'];
 
-    protected $fillable = ['blog_id', 'user_id', 'platform', 'status', 'shared_at', 'published_at', 'image_url', 'metricool_post_id', 'post_url', 'caption', 'error'];
+    protected $fillable = ['blog_id', 'user_id', 'platform', 'status', 'shared_at', 'published_at', 'image_url', 'metricool_post_id', 'external_id', 'post_url', 'caption', 'error', 'attempts', 'attempted_at'];
 
     protected function casts(): array
     {
-        return ['shared_at' => 'datetime', 'published_at' => 'datetime'];
+        return ['shared_at' => 'datetime', 'published_at' => 'datetime', 'attempted_at' => 'datetime', 'attempts' => 'integer'];
     }
 
     public function blog(): BelongsTo
@@ -82,6 +82,8 @@ class SocialPost extends Model
             'needs_status_check' => $this->needsStatusCheck(),
             'image_url' => $this->image_url,
             'metricool_post_id' => $this->metricool_post_id,
+            'platform_post_id' => $this->external_id,
+            'attempts' => $this->attempts,
             'post_url' => $this->post_url,
             'caption' => $this->caption,
             'error' => $this->error,

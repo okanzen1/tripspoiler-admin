@@ -3,13 +3,13 @@
     $title = $group['blog']?->getTranslation('title', 'en', false) ?: __('Silinmiş yazı');
     $first = $group['posts']->first();
     $state = fn ($p) => $p->needsStatusCheck() ? 'overdue' : $p->status;
-    // en çok dikkat isteyen durum çizgiyi boyar: başarısız > doğrulanmadı > planlandı > yayınlandı > iptal
+    // en çok dikkat isteyen durum çizgiyi boyar: başarısız > gönderilmedi > planlandı > yayınlandı > iptal
     $order = ['failed', 'overdue', 'scheduled', 'published', 'cancelled'];
     $worst = $group['posts']->map($state)->sortBy(fn ($s) => array_search($s, $order))->first();
     $bar = ['failed' => 'border-rose-500', 'overdue' => 'border-amber-500', 'scheduled' => 'border-sky-500', 'published' => 'border-emerald-500', 'cancelled' => 'border-slate-400'][$worst] ?? 'border-slate-300';
     $time = $first->shared_at ?? $first->created_at;
     $statusText = $group['posts']->map(fn ($p) => ucfirst($p->platform) . ': ' . [
-        'scheduled' => __('Planlandı'), 'overdue' => __('Saati geçti · doğrulanmadı'), 'published' => __('Yayınlandı'), 'failed' => __('Başarısız'), 'cancelled' => __('İptal edildi'),
+        'scheduled' => __('Planlandı'), 'overdue' => __('Saati geçti · gönderilmedi'), 'published' => __('Yayınlandı'), 'failed' => __('Başarısız'), 'cancelled' => __('İptal edildi'),
     ][$state($p)] ?? $p->status)->implode(' · ');
 @endphp
 <div class="flex items-center gap-1.5 rounded-lg border-l-[3px] bg-white py-1 pl-1.5 pr-1 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80 {{ $bar }}" title="{{ $title }} — {{ $statusText }}">
