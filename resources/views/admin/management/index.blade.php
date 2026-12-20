@@ -225,13 +225,13 @@
     @endphp
 
     {{-- ARAMA + İPUCU --}}
-    <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div class="relative w-full max-w-md">
+    <div class="mb-4 space-y-2">
+        <div class="relative w-full">
             <svg class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-            <input type="search" data-card-search="{{ implode(' ', array_column($groups, 'key')) }}" placeholder="{{ __('Yönetimde ara… (ör. şehir, çeviri, kullanıcı)') }}" autocomplete="off"
+            <input type="search" data-card-search="{{ implode(' ', array_column($groups, 'key')) }}" placeholder="{{ __('Yönetimde ara… (ör. şehir, çeviri, sosyal medya, resim)') }}" autocomplete="off"
                 class="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand-900 focus:ring-4 focus:ring-brand-900/10">
         </div>
-        <p class="inline-flex items-center gap-1.5 text-xs text-slate-500">
+        <p class="inline-flex items-center gap-1.5 px-1 text-xs text-slate-500">
             <svg class="size-4 text-slate-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
             {{ __('Sırayı değiştirmek için satırı soldaki tutamaçtan tutup sürükle.') }}
             @foreach ($groups as $group)
@@ -258,7 +258,7 @@
         @foreach ($group['cards'] as $card)
             <a href="{{ $card['url'] }}" target="_blank" rel="noopener"
                 class="group flex items-center gap-3 px-3 py-3.5 transition hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none sm:gap-4 sm:px-4" data-card="{{ $card['key'] }}"
-                data-search="{{ mb_strtolower(__($card['title']) . ' ' . __($card['description'])) }}">
+                data-search="{{ mb_strtolower($group['title'] . ' ' . __($card['title']) . ' ' . __($card['description'])) }}">
                 {{-- sürükleme tutamacı --}}
                 <span data-drag-handle draggable="true" title="{{ __('Sürükleyerek sırala') }}" aria-label="{{ __('Sürükleyerek sırala') }}"
                     class="grid h-10 w-6 shrink-0 cursor-grab place-items-center rounded-lg text-slate-300 transition hover:bg-slate-100 hover:text-slate-500 active:cursor-grabbing">
