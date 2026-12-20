@@ -242,4 +242,50 @@ class SocialPublishTest extends TestCase
         $this->actingAs($admin)->get(route('tiktok.callback', ['state' => 'wrong', 'code' => 'c']))->assertSessionHas('error');
         $this->actingAs($admin)->get(route('management.index'))->assertOk()->assertSee('TikTok');
     }
+
+    public function test_late_backlog_goes_one_per_day_per_platform(): void
+    {
+        $this->instagram();
+        $a = $this->makePost('instagram', ['shared_at' => now()->subDays(3)]);
+        $b = $this->makePost('instagram', ['shared_at' => now()->subDays(2)]);
+        Http::fake([
+            'graph.facebook.com/v23.0/555/media_publish' => Http::response(['id' => 'M1']),
+            'graph.facebook.com/v23.0/555/media' => Http::response(['id' => 'C1']),
+            'graph.facebook.com/v23.0/*' => Http::response(['status_code' => 'FINISHED', 'permalink' => 'https://www.instagram.com/p/A/']),
+        ]);
+
+        $this->artisan('social:publish')->assertSuccessful();
+        $this->assertSame('published', $a->fresh()->status);
+        $this->assertSame('scheduled', $b->fresh()->status);
+
+        $this->travel(21)->hours();
+        $this->artisan('social:publish')->assertSuccessful();
+        $this->assertSame('published', $b->fresh()->status);
+    }
+
+    public function test_metricool_handover_migration(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::create(2026, 12, 20, 19, 30, 0, 'Europe/Istanbul'));
+        $other = Blog::create(['title' => ['en' => 'Prado'], 'slug' => 'prado', 'content' => ['en' => '<p>x</p>'], 'active' => true, 'published_at' => now()->subDays(3)]);
+        $done = $this->makePost('instagram', ['metricool_post_id' => 'mc-1', 'shared_at' => '2026-12-16 10:00:00', 'attempts' => 3]);
+        $ig = $this->makePost('instagram', ['metricool_post_id' => 'mc-2', 'shared_at' => '2026-12-18 10:00:00', 'attempts' => 3]);
+        $tt = $this->makePost('tiktok', ['metricool_post_id' => 'mc-3', 'shared_at' => '2026-12-18 10:00:00', 'attempts' => 3]);
+        $next = $this->makePost('instagram', ['blog_id' => $other->id, 'metricool_post_id' => 'mc-4', 'shared_at' => '2026-12-22 18:00:00', 'attempts' => 3]);
+        $cancelled = $this->makePost('instagram', ['metricool_post_id' => 'mc-5', 'shared_at' => '2026-12-25 10:00:00', 'status' => 'cancelled', 'attempts' => 3]);
+
+        (require base_path('database/migrations/2026_12_20_120000_hand_metricool_posts_to_panel.php'))->up();
+
+        $this->assertSame('published', $done->fresh()->status);
+        $this->assertSame('mc-1', $done->fresh()->metricool_post_id);
+        foreach ([$ig, $tt] as $post) {
+            $post->refresh();
+            $this->assertSame('scheduled', $post->status);
+            $this->assertNull($post->metricool_post_id);
+            $this->assertSame(0, $post->attempts);
+            $this->assertSame('2026-12-20 19:35', $post->shared_at->format('Y-m-d H:i'));
+        }
+        $this->assertSame('2026-12-21 18:00', $next->fresh()->shared_at->format('Y-m-d H:i'));
+        $this->assertSame('cancelled', $cancelled->fresh()->status);
+        $this->assertSame('mc-5', $cancelled->fresh()->metricool_post_id);
+    }
 }

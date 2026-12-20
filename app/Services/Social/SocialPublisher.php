@@ -24,6 +24,11 @@ class SocialPublisher
     /** TikTok bu kadar süre "işleniyor" derse başarısız sayılır */
     public const TIKTOK_TIMEOUT_MINUTES = 120;
 
+    /** Bu kadar gecikmiş gönderiler birikim sayılır; aynı platformda en az CATCH_UP_GAP_HOURS arayla gider */
+    public const CATCH_UP_LATE_MINUTES = 60;
+
+    public const CATCH_UP_GAP_HOURS = 20;
+
     public function __construct(private Instagram $instagram, private TikTok $tiktok) {}
 
     public static function connected(string $platform): bool
@@ -54,11 +59,32 @@ class SocialPublisher
             ->orderBy('shared_at')->limit($limit)->get();
 
         foreach ($due as $post) {
+            if ($this->catchingUp($post)) {
+                $counts['waiting']++;
+
+                continue;
+            }
             $result = $this->process($post);
             $counts[$result]++;
         }
 
         return $counts;
+    }
+
+    /**
+     * Gecikmiş birikim (ör. platform günler sonra bağlandı) bir anda gitmesin: saatinden CATCH_UP_LATE_MINUTES fazla
+     * gecikmiş gönderi, aynı platformda son CATCH_UP_GAP_HOURS içinde panelin paylaştığı bir gönderi varsa bekler.
+     * Saatinde gidenler etkilenmez; birikim günde bir eriyerek gider.
+     */
+    private function catchingUp(SocialPost $post): bool
+    {
+        if ($post->shared_at->gt(now()->subMinutes(self::CATCH_UP_LATE_MINUTES)) || ($post->external_id && str_starts_with($post->external_id, 'publish:'))) {
+            return false;
+        }
+
+        return SocialPost::query()->where('platform', $post->platform)->where('status', 'published')
+            ->whereNull('metricool_post_id')->whereNotNull('attempted_at')
+            ->where('published_at', '>=', now()->subHours(self::CATCH_UP_GAP_HOURS))->exists();
     }
 
     /** "Şimdi paylaş": saatini beklemeden gönderir. Döner: published | failed | waiting */
