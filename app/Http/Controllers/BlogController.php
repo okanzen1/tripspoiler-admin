@@ -333,6 +333,7 @@ class BlogController extends Controller
         $zoom = $request->filled('cover_zoom') ? (int) $request->input('cover_zoom') : null;
         $focusX = $request->filled('cover_focus') ? (int) $request->input('cover_focus') : null;
         $crop = $focusY !== null ? ['x' => $focusX ?? 50, 'y' => $focusY, 'zoom' => $zoom ?? 0] : null;
+        $changed = true;
         if ($request->hasFile('cover')) {
             $blog->cover_path = $this->uploader->cover($request->file('cover'), replace: $blog->cover_path, focusY: $focusY, zoom: $zoom, focusX: $focusX);
         } elseif ($crop && $blog->cover_path && !$request->boolean('remove_cover') && $crop != $blog->cover_crop) {
@@ -341,11 +342,15 @@ class BlogController extends Controller
         } elseif ($request->boolean('remove_cover')) {
             $this->uploader->delete($blog->cover_path);
             $blog->cover_path = null;
+        } else {
+            $changed = false; // resim değişmedi: "tamamı görünsün" işareti olduğu gibi kalır
         }
-        // dik orijinali olan kapak: sitede tamamı gösterilir, panelde ayarlar geri gelir
-        $tall = (bool) ImageUploader::originalOf($blog->cover_path);
-        $blog->cover_contain = $tall;
-        $blog->cover_crop = $tall ? $crop ?? $blog->cover_crop : null;
+        if ($changed) {
+            // dik orijinali olan kapak: sitede tamamı gösterilir, panelde ayarlar geri gelir
+            $tall = (bool) ImageUploader::originalOf($blog->cover_path);
+            $blog->cover_contain = $tall;
+            $blog->cover_crop = $tall ? $crop : null;
+        }
 
         if ($request->has('cover_focus')) {
             $blog->cover_focus = (int) $request->input('cover_focus');
