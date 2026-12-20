@@ -106,9 +106,10 @@ abstract class Channel
         return $this->setting('account_url');
     }
 
+    /** Varsayılan açık (bağlı değilken zaten bir şey gitmez); yalnızca panelden kapatılınca ya da bağlantı kaldırılınca kapalı */
     public function enabled(): bool
     {
-        return $this->setting('enabled') === '1';
+        return $this->setting('enabled') !== '0';
     }
 
     public function daily(): int
