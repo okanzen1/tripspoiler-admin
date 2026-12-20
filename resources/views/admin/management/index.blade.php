@@ -101,7 +101,8 @@
             [
                 'key' => 'tiktok',
                 'brand' => 'tiktok',
-                'account' => \App\Services\TikTok::account() ? 'https://www.tiktok.com/@'.ltrim(\App\Services\TikTok::account(), '@') : null,
+                // TikTok yalnızca görünen adı verir (kullanıcı adı değil); hesap adresi sitedeki listeyle aynı
+                'account' => \App\Services\TikTok::connected() ? 'https://www.tiktok.com/@tripspoilerofficial' : null,
                 'title' => 'TikTok',
                 'description' => 'TikTok hesabını bağla; planlı TikTok paylaşımları saatinde kendiliğinden gider.',
                 'url' => route('tiktok.index'),
