@@ -99,6 +99,8 @@ class BlogController extends Controller
             $blog->save();
             $this->syncActivities($blog, $request);
             $this->syncGallery($blog, $request);
+            $blog->shopProducts()->sync(collect($request->validated('shop_product_ids') ?? [])->map(fn ($id) => (int) $id)->unique()->values()
+                ->mapWithKeys(fn ($id, $i) => [$id => ['sort_order' => $i]])->all());
             $blog->cities()->sync($request->validated('city_ids') ?? []);
             FaqSync::sync($blog->faqs(), $request->validated('faqs') ?? []);
 
@@ -179,7 +181,7 @@ class BlogController extends Controller
 
     public function edit(Blog $blog)
     {
-        return view('admin.blogs.form', $this->formData($blog->load(['activities', 'faqs', 'cities', 'images'])));
+        return view('admin.blogs.form', $this->formData($blog->load(['activities', 'faqs', 'cities', 'images', 'shopProducts'])));
     }
 
     public function update(BlogRequest $request, Blog $blog)
@@ -189,6 +191,8 @@ class BlogController extends Controller
             $blog->save();
             $this->syncActivities($blog, $request);
             $this->syncGallery($blog, $request);
+            $blog->shopProducts()->sync(collect($request->validated('shop_product_ids') ?? [])->map(fn ($id) => (int) $id)->unique()->values()
+                ->mapWithKeys(fn ($id, $i) => [$id => ['sort_order' => $i]])->all());
             $blog->cities()->sync($request->validated('city_ids') ?? []);
             FaqSync::sync($blog->faqs(), $request->validated('faqs') ?? []);
         });
@@ -386,6 +390,7 @@ class BlogController extends Controller
             'cities' => City::with('country')->whereHas('country', fn ($q) => $q->where('active', true))
                 ->orWhereIn('id', $blog->exists ? $blog->cities()->pluck('cities.id') : [])->orderByDesc('active')->orderBy('name')->get(),
             'activities' => Activity::with(['city.country', 'partner', 'cover'])->orderBy('city_id')->orderBy('sort_order')->get(),
+            'shopProducts' => \App\Models\ShopProduct::with(['cover', 'seller'])->orderByDesc('active')->orderBy('sort_order')->orderByDesc('id')->get(),
         ];
     }
 }

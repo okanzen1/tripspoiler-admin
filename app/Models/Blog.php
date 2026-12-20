@@ -83,6 +83,12 @@ class Blog extends Model
         return $this->hasMany(BlogImage::class)->orderBy('sort_order')->orderBy('id');
     }
 
+    /** Bağlı mağaza ürünleri: sitede yazının altında ürün kartları */
+    public function shopProducts(): BelongsToMany
+    {
+        return $this->belongsToMany(ShopProduct::class)->withPivot('sort_order')->orderByPivot('sort_order');
+    }
+
     public function activities(): BelongsToMany
     {
         return $this->belongsToMany(Activity::class)->withPivot('sort_order')->orderByPivot('sort_order');

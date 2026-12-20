@@ -149,7 +149,9 @@ document.querySelectorAll('[data-activity-picker]').forEach((picker) => {
     const search = picker.querySelector('[data-picker-search]');
     const form = picker.closest('form');
 
-    const count = () => form.querySelectorAll('[data-picked-count]').forEach((el) => (el.textContent = boxes.filter((b) => b.checked).length));
+    // sayaç: listenin kendi sayacı (blogda aktivite ve mağaza ürünü listeleri ayrı sayar), yoksa formdakiler
+    const counters = () => (picker.querySelector('[data-picked-count]') ? picker : form).querySelectorAll('[data-picked-count]');
+    const count = () => counters().forEach((el) => (el.textContent = boxes.filter((b) => b.checked).length));
 
     search?.addEventListener('input', () => {
         const q = search.value.trim().toLocaleLowerCase('tr');

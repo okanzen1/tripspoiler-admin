@@ -46,6 +46,8 @@ class BlogRequest extends FormRequest
             'remove_gallery.*' => ['integer'],
             'activity_ids' => ['nullable', 'array'],
             'activity_ids.*' => ['integer', 'exists:activities,id'],
+            'shop_product_ids' => ['nullable', 'array'],
+            'shop_product_ids.*' => ['integer', 'exists:shop_products,id'],
             'meta_title' => ['nullable', 'string', 'max:255'],
             'meta_description' => ['nullable', 'string', 'max:500'],
             'active' => ['boolean'],

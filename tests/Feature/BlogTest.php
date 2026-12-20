@@ -215,4 +215,19 @@ class BlogTest extends TestCase
         $this->delete(route('blogs.destroy', $blog));
         Storage::disk('media')->assertMissing($left[0]->path);
     }
+
+    public function test_shop_products_can_be_linked_in_order(): void
+    {
+        $seller = \App\Models\ShopSeller::create(['name' => 'Atelier', 'contact_email' => 'a@b.test', 'active' => true]);
+        $a = \App\Models\ShopProduct::create(['shop_seller_id' => $seller->id, 'name' => ['en' => 'Dress A'], 'slug' => 'dress-a']);
+        $b = \App\Models\ShopProduct::create(['shop_seller_id' => $seller->id, 'name' => ['en' => 'Dress B'], 'slug' => 'dress-b']);
+        $blog = Blog::create(['title' => ['en' => 'Shops'], 'slug' => 'shops']);
+
+        $this->actingAs($this->editor)->get(route('blogs.edit', $blog))->assertOk()->assertSee('Dress A');
+        $this->put(route('blogs.update', $blog), ['title' => 'Shops', 'slug' => 'shops', 'active' => '0', 'shop_product_ids' => [$b->id, $a->id]])->assertSessionHasNoErrors();
+        $this->assertSame([$b->id, $a->id], $blog->shopProducts()->pluck('shop_products.id')->all());
+
+        $this->put(route('blogs.update', $blog), ['title' => 'Shops', 'slug' => 'shops', 'active' => '0']);
+        $this->assertSame(0, $blog->shopProducts()->count());
+    }
 }

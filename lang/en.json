@@ -1332,5 +1332,10 @@
     "Kaydedince silinecek": "Removed when you save",
     "Henüz ek resim yok.": "No extra images yet.",
     "ek resimler": "extra images",
-    "ek resim": "extra image"
+    "ek resim": "extra image",
+    "İlgili mağaza ürünleri": "Related shop products",
+    "yazının altında ürün kartı olarak çıkar": "shown as product cards below the post",
+    "Ürün adı, satıcı ya da ID ile ara…": "Search by product name, seller or ID…",
+    "Mağazada henüz ürün yok.": "No shop products yet.",
+    "Etiketler yazıyı gruplar; seçtiğin aktiviteler yazının altında 'ilgili turlar', mağaza ürünleri de ürün kartı olarak çıkar.": "Tags group the post; the activities you pick appear below it as 'related tours', and shop products as product cards."
 }

@@ -7,7 +7,7 @@
         ['title', 'slug', 'kind', 'city_scope', 'city_ids', 'city_ids.*', 'excerpt'],
         ['content'],
         ['cover', 'remove_cover'],
-        ['tags', 'activity_ids', 'activity_ids.*'],
+        ['tags', 'activity_ids', 'activity_ids.*', 'shop_product_ids', 'shop_product_ids.*'],
         ['faqs', 'faqs.*'],
         ['meta_title', 'meta_description'],
         ['active', 'published_at'],
@@ -18,6 +18,7 @@
     $start = collect($stepFields)->search(fn ($fields) => $errors->hasAny($fields));
     $field = 'block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand-900 focus:ring-4 focus:ring-brand-900/10';
     $selectedActivities = array_map('intval', (array) old('activity_ids', $blog->activities->pluck('id')->all()));
+    $selectedProducts = array_map('intval', (array) old('shop_product_ids', $blog->exists ? $blog->shopProducts->pluck('id')->all() : []));
     $faqRows = old('faqs', $editing ? $blog->faqs->map(fn ($f) => ['id' => $f->id, 'question' => $f->question, 'answer' => $f->answer])->all() : []);
 @endphp
 
@@ -278,7 +279,7 @@
 
         {{-- 4. Etiketler ve aktiviteler --}}
         <section data-step hidden class="space-y-5">
-            <x-admin.step-heading :title="__('Etiketler ve aktiviteler')" :description="__('Etiketler yazıyı gruplar; seçtiğin aktiviteler yazının altında \'ilgili turlar\' olarak çıkar (tıklama getiren kısım).')" />
+            <x-admin.step-heading :title="__('Etiketler ve aktiviteler')" :description="__('Etiketler yazıyı gruplar; seçtiğin aktiviteler yazının altında \'ilgili turlar\', mağaza ürünleri de ürün kartı olarak çıkar.')" />
             <x-admin.input name="tags" :label="__('Etiketler')" :value="implode(', ', (array) $blog->tags)" placeholder="{{ __('Istanbul, History, Museums') }}" autocomplete="off"
                 :hint="__('Virgülle ayır.')" />
 
@@ -334,6 +335,55 @@
                         </li>
                     @empty
                         <li class="px-4 py-6 text-sm text-slate-500">{{ __('Henüz aktivite yok.') }}</li>
+                    @endforelse
+                </ul>
+            </div>
+
+            {{-- Mağaza ürünleri: aktiviteler gibi bağlanır; sitede yazının altında ürün kartları --}}
+            <div class="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200" data-activity-picker>
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-fuchsia-50/70 to-white px-5 py-4">
+                    <span class="flex items-center gap-3">
+                        <span class="grid size-10 place-items-center rounded-xl bg-white text-fuchsia-700 shadow-sm ring-1 ring-fuchsia-100">
+                            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
+                        </span>
+                        <span>
+                            <span class="block text-sm font-semibold text-slate-900">{{ __('İlgili mağaza ürünleri') }}</span>
+                            <span class="block text-xs text-slate-500"><span data-picked-count class="font-bold text-fuchsia-700">{{ count($selectedProducts) }}</span> {{ __('seçili') }} · {{ __('yazının altında ürün kartı olarak çıkar') }}</span>
+                        </span>
+                    </span>
+                    <div class="relative w-full sm:w-80">
+                        <x-admin.icon name="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input type="search" data-picker-search placeholder="{{ __('Ürün adı, satıcı ya da ID ile ara…') }}" autocomplete="off"
+                            class="block w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-900 focus:ring-2 focus:ring-brand-900/15" />
+                    </div>
+                </div>
+                <ul class="max-h-[22rem] divide-y divide-slate-100 overflow-y-auto">
+                    @forelse ($shopProducts as $product)
+                        <li data-search="{{ mb_strtolower($product->name . ' ' . ($product->seller?->name ?? '') . ' #' . $product->id . ' ' . $product->id) }}">
+                            <label class="flex cursor-pointer items-center gap-4 px-5 py-3 transition hover:bg-slate-50 has-[:checked]:bg-fuchsia-50/70">
+                                <input type="checkbox" name="shop_product_ids[]" value="{{ $product->id }}" data-label="{{ $product->name }}" class="size-[18px] shrink-0 rounded accent-fuchsia-600"
+                                    @checked(in_array($product->id, $selectedProducts, true)) />
+                                @if ($thumb = $product->cover?->url('sm'))
+                                    <img src="{{ $thumb }}" alt="" loading="lazy" class="size-11 shrink-0 rounded-lg object-cover ring-1 ring-slate-200">
+                                @else
+                                    <span class="size-11 shrink-0 rounded-lg bg-slate-100 ring-1 ring-slate-200"></span>
+                                @endif
+                                <span class="min-w-0 flex-1">
+                                    <span class="block truncate text-sm font-semibold text-slate-900">{{ $product->name }}</span>
+                                    <span class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                        <span class="rounded-md bg-slate-100 px-1.5 py-0.5 font-bold tabular-nums text-slate-600">#{{ $product->id }}</span>
+                                        @if ($product->seller)
+                                            <span class="rounded-md bg-fuchsia-50 px-1.5 py-0.5 font-semibold text-fuchsia-700">{{ $product->seller->name }}</span>
+                                        @endif
+                                        @unless ($product->active)
+                                            <span class="rounded-md bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-500">{{ __('Pasif') }}</span>
+                                        @endunless
+                                    </span>
+                                </span>
+                            </label>
+                        </li>
+                    @empty
+                        <li class="px-4 py-6 text-sm text-slate-500">{{ __('Mağazada henüz ürün yok.') }}</li>
                     @endforelse
                 </ul>
             </div>
