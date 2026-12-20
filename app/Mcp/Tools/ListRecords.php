@@ -20,6 +20,7 @@ class ListRecords extends PanelTool
             'where' => $schema->object()->description('Exact filters, e.g. {"active": true, "city_id": 3, "page_key": "home"}'),
             'limit' => $schema->integer()->description('Default 30, max 200'),
             'offset' => $schema->integer(),
+            'without_blog' => $schema->boolean()->description('Activities only: true = only activities not linked to any blog post (no blog lists them as a related tour)'),
         ];
     }
 
@@ -49,6 +50,13 @@ class ListRecords extends PanelTool
                 throw new \RuntimeException("Cannot filter by \"{$field}\".");
             }
             is_bool($value) ? $query->where($field, $value) : ($value === null ? $query->whereNull($field) : $query->where($field, $value));
+        }
+
+        if ($request->get('without_blog') === true) {
+            if (!method_exists($model, 'blogs')) {
+                throw new \RuntimeException('"without_blog" only works for activities.');
+            }
+            $query->doesntHave('blogs');
         }
 
         $total = (clone $query)->count();
