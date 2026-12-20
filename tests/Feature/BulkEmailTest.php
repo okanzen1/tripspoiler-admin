@@ -22,7 +22,7 @@ class BulkEmailTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create(); // editör de gönderebilir
+        $this->user = User::factory()->admin()->create(); // e-posta sadece yönetici
         BlogSubscriber::create(['email' => 'a@example.com']);
         BlogSubscriber::create(['email' => 'b@example.com']);
         BlogSubscriber::create(['email' => 'cikmis@example.com', 'unsubscribed_at' => now()]);

@@ -116,9 +116,11 @@
                 <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" />
             </x-admin.nav-link>
 
+            @can('admin')
             <x-admin.nav-link route="mailbox.index" :match="['mailbox.*']" :label="__('E-posta')" :badge="\App\Services\Mailbox\InboxUnreadCount::get()">
                 <path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z" />
             </x-admin.nav-link>
+            @endcan
 
             <x-admin.nav-link route="help-requests.index" :match="['help-requests.*']" :label="__('Yardım talepleri')" :badge="\Illuminate\Support\Facades\Schema::hasTable('help_requests') ? \App\Models\HelpRequest::unanswered()->count() : 0" :badge-title="__('yeni talep')">
                 <path d="M9 11a3 3 0 1 0 6 0 3 3 0 0 0-6 0Z" /><path d="M17.8 17.8A8.5 8.5 0 1 1 20.5 12c0 1.5-.4 3-1.1 4.2L21 21l-4.8-1.6" /><path d="M12 8v.01" />

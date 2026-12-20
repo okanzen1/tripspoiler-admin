@@ -40,7 +40,7 @@ class HelpRequestTest extends TestCase
     {
         $item = $this->make();
         $older = $this->make();
-        $admin = User::factory()->create();
+        $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->get(route('help-requests.index'))->assertOk()
             ->assertSee('Ayşe Yılmaz')->assertSee('Istanbul')->assertSee('Aile');

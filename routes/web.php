@@ -81,30 +81,32 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::post('/ceviri/{type}/{id}', [TranslationController::class, 'translate'])->whereNumber('id')->middleware('throttle:20,1')->name('translations.translate');
     Route::post('/editor-gorseli', [EditorImageController::class, 'store'])->middleware('throttle:60,1')->name('editor-images.store');
 
-    // E-posta (info@tripspoiler.com)
-    Route::controller(MailboxController::class)->prefix('e-posta')->name('mailbox.')->group(function () {
-        Route::get('/', 'index')->name('index');
-        Route::get('/oku', 'show')->name('show');
-        Route::get('/govde', 'body')->name('body');
-        Route::get('/ek', 'attachment')->name('attachment');
-        Route::get('/yaz', 'compose')->name('compose');
-        Route::post('/gonder', 'send')->name('send');
-        Route::patch('/okundu', 'seen')->name('seen');
-        Route::patch('/tumu-okundu', 'seenAll')->name('seen-all');
-        Route::patch('/yildiz', 'flag')->name('flag');
-        Route::post('/tasi', 'move')->name('move');
-        Route::delete('/sil', 'destroy')->name('destroy');
-    });
+    // E-posta (info@tripspoiler.com) — sadece yönetici; editör göremez
+    Route::middleware('role:admin')->group(function () {
+        Route::controller(MailboxController::class)->prefix('e-posta')->name('mailbox.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/oku', 'show')->name('show');
+            Route::get('/govde', 'body')->name('body');
+            Route::get('/ek', 'attachment')->name('attachment');
+            Route::get('/yaz', 'compose')->name('compose');
+            Route::post('/gonder', 'send')->name('send');
+            Route::patch('/okundu', 'seen')->name('seen');
+            Route::patch('/tumu-okundu', 'seenAll')->name('seen-all');
+            Route::patch('/yildiz', 'flag')->name('flag');
+            Route::post('/tasi', 'move')->name('move');
+            Route::delete('/sil', 'destroy')->name('destroy');
+        });
 
-    Route::get('/e-posta/toplu', [BulkEmailController::class, 'create'])->name('mailbox.bulk.create');
-    Route::post('/e-posta/toplu', [BulkEmailController::class, 'store'])->name('mailbox.bulk.store');
+        Route::get('/e-posta/toplu', [BulkEmailController::class, 'create'])->name('mailbox.bulk.create');
+        Route::post('/e-posta/toplu', [BulkEmailController::class, 'store'])->name('mailbox.bulk.store');
 
-    Route::controller(MailTemplateController::class)->prefix('e-posta/hazir-yanitlar')->name('mailbox.templates.')->group(function () {
-        Route::get('/', 'index')->name('index');
-        Route::post('/', 'store')->name('store');
-        Route::put('/imza', 'updateSignature')->name('signature');
-        Route::put('/{mailTemplate}', 'update')->name('update');
-        Route::delete('/{mailTemplate}', 'destroy')->name('destroy');
+        Route::controller(MailTemplateController::class)->prefix('e-posta/hazir-yanitlar')->name('mailbox.templates.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::put('/imza', 'updateSignature')->name('signature');
+            Route::put('/{mailTemplate}', 'update')->name('update');
+            Route::delete('/{mailTemplate}', 'destroy')->name('destroy');
+        });
     });
 
     // Aktiviteler

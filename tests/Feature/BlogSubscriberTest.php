@@ -26,7 +26,7 @@ class BlogSubscriberTest extends TestCase
     {
         BlogSubscriber::create(['email' => 'ayse@example.com']);
         BlogSubscriber::create(['email' => 'mehmet@example.com']);
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $this->actingAs($user)->get(route('subscribers.index'))
             ->assertOk()->assertSee('ayse@example.com')->assertSee('mehmet@example.com')

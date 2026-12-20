@@ -9,10 +9,12 @@
             class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50">
             <x-admin.icon name="download" /> {{ __('CSV indir') }}
         </a>
+        @can('admin')
         <a href="{{ route('mailbox.bulk.create') }}"
             class="inline-flex items-center gap-2 rounded-xl bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800">
             <x-admin.icon name="mail" /> {{ __('Tümüne e-posta gönder') }}
         </a>
+        @endcan
     </x-admin.page-header>
 @endsection
 
@@ -71,10 +73,12 @@
                                 </td>
                                 <td class="px-6 py-3.5">
                                     <div class="flex items-center justify-end gap-1">
+                                        @can('admin')
                                         <a href="{{ route('mailbox.compose', ['to' => $subscriber->email]) }}" title="{{ __('E-posta gönder') }}" aria-label="{{ $subscriber->email }} adresine e-posta gönder"
                                             class="grid size-9 place-items-center rounded-lg text-brand-900 transition hover:bg-brand-50">
                                             <x-admin.icon name="mail" class="size-[18px]" />
                                         </a>
+                                        @endcan
                                         <form action="{{ route('subscribers.destroy', $subscriber) }}" method="POST" data-confirm="{{ __(':email listeden silinsin mi?', ['email' => $subscriber->email]) }}">
                                             @csrf
                                             @method('DELETE')
