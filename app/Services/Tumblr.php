@@ -207,6 +207,22 @@ class Tumblr
         return $post;
     }
 
+    /** Gönderiyi Tumblr'dan siler ve kaydını kaldırır: blog / aktivite yeniden sıraya girer */
+    public function delete(TumblrPost $post): void
+    {
+        if ($post->post_id) {
+            try {
+                $this->request('post', '/blog/'.self::blogName().'.tumblr.com/post/delete', ['id' => $post->post_id]);
+            } catch (\RuntimeException $e) {
+                // Tumblr'da zaten silinmişse kayıt yine kaldırılır
+                if ($e->getCode() !== 404) {
+                    throw $e;
+                }
+            }
+        }
+        TumblrPost::where(fn ($q) => $post->blog_id ? $q->where('blog_id', $post->blog_id) : $q->where('activity_id', $post->activity_id))->delete();
+    }
+
     private static function mime(string $url): string
     {
         return match (strtolower(pathinfo(parse_url($url, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION))) {

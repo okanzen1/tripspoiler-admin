@@ -190,9 +190,15 @@
                             <span class="block truncate text-slate-800">{{ $post->title() }}</span>
                             <span class="text-xs text-slate-500">{{ $post->activity_id ? __('Aktivite') : __('Blog') }} · {{ $post->created_at->format('d.m.Y H:i') }}{{ $post->manual ? ' · ' . __('elle') : '' }}</span>
                         </span>
-                        @if ($post->url())
-                            <a href="{{ $post->url() }}" target="_blank" rel="noopener" class="shrink-0 text-xs font-semibold text-brand-900 hover:underline">{{ __('Tumblr\'da gör ↗') }}</a>
-                        @endif
+                        <span class="flex shrink-0 items-center gap-3">
+                            @if ($post->url())
+                                <a href="{{ $post->url() }}" target="_blank" rel="noopener" class="text-xs font-semibold text-brand-900 hover:underline">{{ __('Tumblr\'da gör ↗') }}</a>
+                            @endif
+                            <form method="POST" action="{{ route('tumblr.destroy', $post) }}" data-confirm="{{ __('Bu gönderi Tumblr\'dan silinsin mi? Yeniden sıraya girer.') }}">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">{{ __('Tumblr\'dan sil') }}</button>
+                            </form>
+                        </span>
                     </li>
                 @empty
                     <li class="px-6 py-4 text-sm text-slate-500">{{ __('Henüz gönderilen yok.') }}</li>

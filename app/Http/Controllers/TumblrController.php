@@ -137,6 +137,18 @@ class TumblrController extends Controller
             : __('Gönderilemedi: :error', ['error' => $post->error]));
     }
 
+    /** Gönderiyi Tumblr'dan sil (ör. deneme gönderisi); kayıt yeniden sıraya girer */
+    public function destroy(TumblrPost $post)
+    {
+        try {
+            $this->tumblr->delete($post);
+        } catch (\Throwable $e) {
+            return back()->with('error', __('Silinemedi: :error', ['error' => $e->getMessage()]));
+        }
+
+        return back()->with('success', __('Tumblr\'dan silindi; yeniden sıraya girdi.'));
+    }
+
     /** Gönderilemeyenlerin hata kayıtlarını siler: hemen yeniden sıraya girerler */
     public function retryFailed()
     {

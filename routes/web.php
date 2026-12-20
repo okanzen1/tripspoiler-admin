@@ -308,6 +308,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
         Route::put('/ayarlar', 'saveSettings')->name('settings');
         Route::post('/tekrar-dene', 'retryFailed')->name('retry');
         Route::post('/blog/{blog}', 'send')->middleware('throttle:20,1,tumblr-send')->name('send');
+        Route::delete('/gonderi/{post}', 'destroy')->name('destroy');
         Route::post('/aktivite/{activity}', 'sendActivity')->middleware('throttle:20,1,tumblr-send')->name('send-activity');
     });
     // Instagram: sitedeki sosyal medya bölümünde hesabın son paylaşımları (App\Services\Instagram)
