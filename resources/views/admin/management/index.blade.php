@@ -370,8 +370,10 @@
     </h2>
     {{-- kategorinin kısa açıklaması: burada ne var, ne işe yarar --}}
     @if ($group['description'] ?? '')
-        <p class="-mt-1 mb-2 px-1 text-sm text-slate-500">{{ $group['description'] }}</p>
+        <p class="-mt-0.5 mb-2.5 px-1 text-sm font-medium text-slate-700">{{ $group['description'] }}</p>
     @endif
+    {{-- hesap düğmesi olan kutuda (Sosyal medya) durum yazıları ve düğmeler alt alta aynı hizada durur --}}
+    @php($hasAccounts = collect($group['cards'])->contains(fn ($c) => filled($c['account'] ?? null)))
     <x-admin.card class="overflow-hidden">
     <div class="divide-y divide-slate-200/70" data-sortable-grid data-sortable-list data-order-key="{{ $group['key'] }}" data-order-url="{{ route('cards.order') }}">
         @foreach ($group['cards'] as $card)
@@ -395,7 +397,7 @@
                     <span class="block font-semibold text-slate-900">{{ __($card['title']) }}</span>
                     <span class="block truncate text-sm text-slate-500">{{ __($card['description']) }}</span>
                 </span>
-                <span class="hidden shrink-0 flex-wrap justify-end gap-1.5 sm:flex">
+                <span class="hidden shrink-0 flex-wrap gap-1.5 sm:flex {{ $hasAccounts ? 'w-48 justify-start' : 'justify-end' }}">
                     {{-- mor: bu bölümde çevirisi unutulan kayıt sayısı --}}
                     @if ($card['todo'] ?? 0)
                         <span class="inline-flex items-center gap-1 rounded-full bg-purple-500 px-2.5 py-1 text-xs font-semibold text-white" title="{{ __(':count kaydın çevirisi eksik', ['count' => $card['todo']]) }}">
@@ -409,14 +411,23 @@
                     <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ ($card['warn'] ?? false) ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700' }}">{{ $card['stat'] }}</span>
                 </span>
                 @if (filled($card['account'] ?? null))
-                    {{-- hesaba git: kart bağlantısının içinde olduğu için düğme yeni sekmede hesabı açar, kartı açmaz --}}
+                    {{-- hesaba git: kart bağlantısının içinde olduğu için düğme yeni sekmede hesabı açar, kartı açmaz.
+                         Markanın kendi renginde; üstüne gelince hafif kalkar, ok fırlar --}}
+                    @php($accountColor = \App\Support\BrandIcons::background($card['brand'] ?? ''))
                     <span role="link" tabindex="0" title="{{ __('Hesaba git') }}"
                         onclick="event.preventDefault(); event.stopPropagation(); window.open(@js($card['account']), '_blank', 'noopener')"
                         onkeydown="if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); window.open(@js($card['account']), '_blank', 'noopener'); }"
-                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-900 hover:text-white hover:ring-slate-900">
-                        {{ __('Hesaba git') }}
-                        <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+                        style="background: {{ $accountColor }}"
+                        class="group/acc relative inline-flex w-32 shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-xl px-3 py-2 text-xs font-bold text-white shadow-md ring-1 ring-inset ring-white/20 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:brightness-110 active:translate-y-0">
+                        <span class="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/25 to-transparent"></span>
+                        <span class="relative">{{ __('Hesaba git') }}</span>
+                        <span class="relative grid size-5 place-items-center rounded-full bg-white/25 transition duration-200 group-hover/acc:translate-x-0.5 group-hover/acc:-translate-y-0.5 group-hover/acc:bg-white/35">
+                            <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+                        </span>
                     </span>
+                @elseif ($hasAccounts)
+                    {{-- düğmesi olmayan satırda boşluk: diğer satırlarla hizalı kalsın --}}
+                    <span class="hidden w-32 shrink-0 sm:block" aria-hidden="true"></span>
                 @endif
                 <svg class="size-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
             </a>
