@@ -77,8 +77,11 @@ function init(grid) {
     });
     grid.addEventListener('drop', (e) => e.preventDefault());
 
-    // Arama: başlık ve açıklamada (Türkçe karakter fark etmez)
-    const search = document.querySelector(`[data-card-search="${key}"]`);
+    // Arama: başlık ve açıklamada (Türkçe karakter fark etmez).
+    // Bir arama kutusu birden çok listeyi süzebilir: data-card-search="liste_a liste_b".
+    // data-card-section="key" olan sarmalayıcı, listede eşleşen yoksa gizlenir;
+    // data-card-empty="key" (ya da kutudaki ilk anahtar) hiçbir listede eşleşme yoksa görünür.
+    const search = document.querySelector(`[data-card-search~="${key}"]`);
     search?.addEventListener('input', () => {
         const words = normalize(search.value).split(/\s+/).filter(Boolean);
         let shown = 0;
@@ -87,7 +90,10 @@ function init(grid) {
             card.classList.toggle('hidden', !ok);
             shown += ok;
         });
-        document.querySelector(`[data-card-empty="${key}"]`)?.classList.toggle('hidden', shown > 0);
+        document.querySelector(`[data-card-section="${key}"]`)?.classList.toggle('hidden', shown === 0);
+        const keys = search.dataset.cardSearch.split(/\s+/).filter(Boolean);
+        const any = keys.some((k) => document.querySelector(`[data-order-key="${k}"] > [data-card]:not(.hidden)`));
+        document.querySelector(`[data-card-empty="${keys[0]}"]`)?.classList.toggle('hidden', any);
     });
 }
 

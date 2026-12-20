@@ -205,26 +205,34 @@
                     'icon' => '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />',
                 ];
         }
-        $cards = \App\Http\Controllers\ManagementController::sorted($cards, 'management_order');
+        $socialKeys = ['pinterest', 'instagram', 'tiktok', 'social-media'];
+        $groups = [
+            ['key' => 'management_order', 'title' => __('Genel'), 'cards' => \App\Http\Controllers\ManagementController::sorted(array_values(array_filter($cards, fn ($c) => !in_array($c['key'], $socialKeys))), 'management_order')],
+            ['key' => 'management_social_order', 'title' => __('Sosyal medya'), 'cards' => \App\Http\Controllers\ManagementController::sorted(array_values(array_filter($cards, fn ($c) => in_array($c['key'], $socialKeys))), 'management_social_order')],
+        ];
     @endphp
 
     {{-- ARAMA + İPUCU --}}
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div class="relative w-full max-w-md">
             <svg class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-            <input type="search" data-card-search="management_order" placeholder="{{ __('Yönetimde ara… (ör. şehir, çeviri, kullanıcı)') }}" autocomplete="off"
+            <input type="search" data-card-search="management_order management_social_order" placeholder="{{ __('Yönetimde ara… (ör. şehir, çeviri, kullanıcı)') }}" autocomplete="off"
                 class="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand-900 focus:ring-4 focus:ring-brand-900/10">
         </div>
         <p class="inline-flex items-center gap-1.5 text-xs text-slate-500">
             <svg class="size-4 text-slate-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
             {{ __('Sırayı değiştirmek için satırı soldaki tutamaçtan tutup sürükle.') }}
             <span class="hidden font-semibold text-emerald-700" data-order-saved="management_order">✓ {{ __('Sıra kaydedildi') }}</span>
+            <span class="hidden font-semibold text-emerald-700" data-order-saved="management_social_order">✓ {{ __('Sıra kaydedildi') }}</span>
         </p>
     </div>
 
+    @foreach ($groups as $group)
+    <section class="mb-6" data-card-section="{{ $group['key'] }}">
+    <h2 class="mb-2 px-1 text-xs font-bold uppercase tracking-wide text-slate-500">{{ $group['title'] }}</h2>
     <x-admin.card class="overflow-hidden">
-    <div class="divide-y divide-slate-200/70" data-sortable-grid data-sortable-list data-order-key="management_order" data-order-url="{{ route('cards.order') }}">
-        @foreach ($cards as $card)
+    <div class="divide-y divide-slate-200/70" data-sortable-grid data-sortable-list data-order-key="{{ $group['key'] }}" data-order-url="{{ route('cards.order') }}">
+        @foreach ($group['cards'] as $card)
             <a href="{{ $card['url'] }}" @if ($card['external'] ?? false) target="_blank" rel="noopener" @endif
                 class="group flex items-center gap-3 px-3 py-3.5 transition hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none sm:gap-4 sm:px-4" data-card="{{ $card['key'] }}"
                 data-search="{{ mb_strtolower(__($card['title']) . ' ' . __($card['description'])) }}">
@@ -258,5 +266,7 @@
         @endforeach
     </div>
     </x-admin.card>
+    </section>
+    @endforeach
     <p class="hidden py-12 text-center text-sm text-slate-500" data-card-empty="management_order">{{ __('Aramana uyan bölüm yok.') }}</p>
 @endsection
