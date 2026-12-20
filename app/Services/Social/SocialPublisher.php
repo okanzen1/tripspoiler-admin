@@ -44,7 +44,8 @@ class SocialPublisher
     public function run(int $limit = 10): array
     {
         $counts = ['published' => 0, 'failed' => 0, 'waiting' => 0];
-        $platforms = array_values(array_filter(SocialPost::PLATFORMS, fn ($p) => self::connected($p)));
+        // TikTok onay beklerken (TikTok::paused) TikTok gönderileri sırada kalır
+        $platforms = array_values(array_filter(SocialPost::PLATFORMS, fn ($p) => self::connected($p) && !($p === 'tiktok' && TikTok::paused())));
         if (!$platforms) {
             return $counts;
         }
@@ -137,6 +138,11 @@ class SocialPublisher
             sleep(5);
 
             return $this->checkTikTok($post);
+        } catch (\App\Services\TikTokNotApproved $e) {
+            // deneme sayılmaz: onay gelince gider
+            $post->forceFill(['attempts' => max(0, $post->attempts - 1), 'error' => __('TikTok uygulaması henüz onaylanmadı; onay gelince gönderilecek.')])->save();
+
+            return 'waiting';
         } catch (\DomainException $e) {
             // düzeltilmeden tekrar denemek anlamsız
             $post->forceFill(['status' => 'failed', 'error' => $e->getMessage(), 'attempts' => self::MAX_TRIES])->save();

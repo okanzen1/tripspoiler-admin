@@ -5,7 +5,7 @@
 @php
     $btn = 'inline-flex items-center justify-center gap-2 rounded-xl bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800';
     $tt = 'inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-sm ring-2 ring-[#25F4EE]/60 transition hover:bg-slate-800';
-    $public = $privacy !== null && in_array('PUBLIC_TO_EVERYONE', $privacy, true) && !\App\Services\TikTok::privateOnly();
+    $public = $privacy !== null && in_array('PUBLIC_TO_EVERYONE', $privacy, true) && !\App\Services\TikTok::paused();
     $steps = [[__('Uygulama'), $hasApp], [__('Alan adı'), (bool) $verifyFiles], [__('Hesap'), $connected], [__('Herkese açık'), $public]];
     $copy = fn (string $text) => '<div class="mt-2 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200"><code class="min-w-0 flex-1 truncate text-xs text-slate-700">' . e($text) . '</code><button type="button" class="shrink-0 text-xs font-semibold text-brand-900 hover:underline" onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent); this.textContent = ' . e(json_encode(__('Kopyalandı ✓'))) . '">' . e(__('Kopyala')) . '</button></div>';
 @endphp
@@ -32,7 +32,7 @@
                     @elseif ($public)
                         {{ __('Paylaşımlar herkese açık gidiyor.') }}
                     @elseif ($privacy !== null)
-                        {{ __('TikTok uygulaman henüz incelemeden geçmedi: paylaşımlar şimdilik yalnızca sana görünür (gizli) gider. Onay gelince kendiliğinden herkese açık gider.') }}
+                        {{ __('TikTok uygulaman henüz onaylanmadı: TikTok gönderileri sırada bekliyor, onay gelince kendiliğinden gider.') }}
                     @endif
                 </p>
             </div>
@@ -109,7 +109,7 @@
                     <span class="size-2 rounded-full bg-emerald-500"></span>{{ $account ? __('Bağlı: :name', ['name' => $account]) : __('Bağlı') }}
                 </p>
                 @if ($privacy !== null)
-                    <p class="mt-2 text-xs text-slate-500">{{ $public ? __('Gönderiler herkese açık gider.') : __('Gönderiler şimdilik yalnızca sana görünür gider (uygulama incelemeden geçince herkese açık).') }}</p>
+                    <p class="mt-2 text-xs text-slate-500">{{ $public ? __('Gönderiler herkese açık gider.') : __('TikTok onayı bekleniyor; gönderiler sırada bekliyor.') }}</p>
                 @endif
                 <form method="POST" action="{{ route('tiktok.disconnect') }}" class="mt-3" data-confirm="{{ __('TikTok bağlantısı kaldırılsın mı? Planlı TikTok paylaşımları gitmez, bekler.') }}">
                     @csrf @method('DELETE')
@@ -129,7 +129,7 @@
     {{-- İNCELEME --}}
     <x-admin.card class="mt-6 p-6">
         <h3 class="text-sm font-semibold text-slate-900">{{ __('Herkese açık paylaşım için TikTok incelemesi') }}</h3>
-        <p class="mt-1 text-xs leading-relaxed text-slate-500">{{ __('TikTok, incelemeden geçmemiş uygulamaların gönderilerini yalnızca hesap sahibine gösterir. Uygulama sayfasında "Submit for review" ile başvur; ücretsizdir. Başvuruda şunlar istenir:') }}</p>
+        <p class="mt-1 text-xs leading-relaxed text-slate-500">{{ __('TikTok, incelemeden geçmemiş uygulamaların herkese açık hesaba paylaşım yapmasına izin vermez. Uygulama sayfasında "Submit for review" ile başvur; ücretsizdir. Başvuruda şunlar istenir:') }}</p>
         <ul class="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-500">
             <li>{{ __('Web sitesi: https://tripspoiler.com · Gizlilik ve kullanım koşulları sayfalarının adresleri') }}</li>
             <li>{{ __('Kısa açıklama: kendi travel blog yazılarımızın kapak resimlerini kendi TikTok hesabımızda paylaşıyoruz.') }}</li>

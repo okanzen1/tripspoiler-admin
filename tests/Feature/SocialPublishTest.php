@@ -295,28 +295,30 @@ class SocialPublishTest extends TestCase
         $this->assertSame('mc-5', $cancelled->fresh()->metricool_post_id);
     }
 
-    public function test_unaudited_tiktok_app_falls_back_to_private(): void
+    public function test_unaudited_tiktok_app_waits_without_using_attempts(): void
     {
         $this->tiktok();
+        Setting::put('tiktok_token_expires_at', (string) now()->addDays(3)->timestamp);
         $post = $this->makePost('tiktok');
         Http::fake([
             'open.tiktokapis.com/v2/post/publish/creator_info/query/' => Http::response(['data' => ['privacy_level_options' => ['PUBLIC_TO_EVERYONE', 'SELF_ONLY']], 'error' => ['code' => 'ok']]),
-            'open.tiktokapis.com/v2/post/publish/content/init/' => function ($request) {
-                return $request['post_info']['privacy_level'] === 'PUBLIC_TO_EVERYONE'
-                    ? Http::response(['error' => ['code' => 'unaudited_client_can_only_post_to_private_accounts', 'message' => 'x']], 403)
-                    : Http::response(['data' => ['publish_id' => 'p_9'], 'error' => ['code' => 'ok']]);
-            },
-            'open.tiktokapis.com/v2/post/publish/status/fetch/' => Http::response(['data' => ['status' => 'PUBLISH_COMPLETE'], 'error' => ['code' => 'ok']]),
+            'open.tiktokapis.com/v2/post/publish/content/init/' => Http::response(['error' => ['code' => 'unaudited_client_can_only_post_to_private_accounts', 'message' => 'x']], 403),
         ]);
 
         $this->artisan('social:publish')->assertSuccessful();
 
-        $this->assertSame('published', $post->fresh()->status);
-        $this->assertTrue(TikTok::privateOnly());
-        // sonraki gönderi doğrudan gizli gider (herkese açık tekrar denenmez)
-        $next = $this->makePost('tiktok');
+        $post->refresh();
+        $this->assertSame('scheduled', $post->status);
+        $this->assertSame(0, $post->attempts);
+        $this->assertTrue(TikTok::paused());
+        // beklerken TikTok'a hiç istek gitmez
+        $this->travel(2)->hours();
         $this->artisan('social:publish');
-        $this->assertSame('published', $next->fresh()->status);
-        Http::assertSentCount(7);
+        Http::assertSentCount(2);
+        // bir gün sonra yeniden denenir
+        $this->travel(23)->hours();
+        $this->artisan('social:publish');
+        Http::assertSentCount(4);
+        $this->assertSame('scheduled', $post->fresh()->status);
     }
 }

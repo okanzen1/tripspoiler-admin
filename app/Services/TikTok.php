@@ -116,7 +116,7 @@ class TikTok
 
     public function disconnect(): void
     {
-        foreach (['tiktok_access_token', 'tiktok_refresh_token', 'tiktok_token_expires_at', 'tiktok_open_id', 'tiktok_account', 'tiktok_scope', 'tiktok_error', 'tiktok_private_until'] as $key) {
+        foreach (['tiktok_access_token', 'tiktok_refresh_token', 'tiktok_token_expires_at', 'tiktok_open_id', 'tiktok_account', 'tiktok_scope', 'tiktok_error', 'tiktok_paused_until'] as $key) {
             Setting::put($key, null);
         }
     }
@@ -135,28 +135,31 @@ class TikTok
     {
         $info = $this->creatorInfo();
         $options = $info['privacy_level_options'] ?? [];
-        $privacy = in_array('PUBLIC_TO_EVERYONE', $options, true) && !self::privateOnly() ? 'PUBLIC_TO_EVERYONE' : (in_array('SELF_ONLY', $options, true) ? 'SELF_ONLY' : ($options[0] ?? 'SELF_ONLY'));
+        $privacy = in_array('PUBLIC_TO_EVERYONE', $options, true) ? 'PUBLIC_TO_EVERYONE' : ($options[0] ?? 'SELF_ONLY');
 
         try {
-            return $this->init($imageUrl, $title, $caption, $privacy, $info);
+            $result = $this->init($imageUrl, $title, $caption, $privacy, $info);
         } catch (\RuntimeException $e) {
-            // incelemeden geçmemiş uygulama herkese açık paylaşamaz: yalnızca hesap sahibine görünür olarak tekrar
-            if ($privacy === 'SELF_ONLY' || !str_contains($e->getMessage(), 'unaudited_client')) {
-                throw $e;
-            }
-            Setting::put('tiktok_private_until', (string) now()->addDay()->timestamp);
+            // TikTok incelemesinden geçmemiş uygulama herkese açık hesaba hiç gönderi atamaz (gizli bile):
+            // onay gelene kadar TikTok gönderileri bekler, günde bir yeniden denenir
+            if (str_contains($e->getMessage(), 'unaudited_client')) {
+                Setting::put('tiktok_paused_until', (string) now()->addHours(self::PAUSE_HOURS)->timestamp);
 
-            return $this->init($imageUrl, $title, $caption, 'SELF_ONLY', $info);
+                throw new TikTokNotApproved($e->getMessage());
+            }
+            throw $e;
         }
+        Setting::get('tiktok_paused_until') !== null && Setting::put('tiktok_paused_until', null);
+
+        return $result;
     }
 
-    /**
-     * Uygulama henüz onaylanmadı (TikTok herkese açık gönderiyi reddetti): bir gün boyunca gönderiler yalnızca hesap
-     * sahibine görünür gider, sonra herkese açık yeniden denenir (onay geldiyse kendiliğinden herkese açığa döner).
-     */
-    public static function privateOnly(): bool
+    /** TikTok onay bekleniyor: gönderiler sırada bekler (bu saatten sonra yeniden denenir) */
+    public const PAUSE_HOURS = 24;
+
+    public static function paused(): bool
     {
-        return (int) Setting::get('tiktok_private_until') > now()->timestamp;
+        return (int) Setting::get('tiktok_paused_until') > now()->timestamp;
     }
 
     private function init(string $imageUrl, string $title, string $caption, string $privacy, array $info): array
@@ -280,3 +283,6 @@ class TikTok
         }
     }
 }
+
+/** TikTok uygulaması henüz onaylanmadı (unaudited_client): gönderi kaybolmaz, sırada bekler */
+class TikTokNotApproved extends \RuntimeException {}

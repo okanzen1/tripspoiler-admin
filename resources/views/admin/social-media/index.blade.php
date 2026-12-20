@@ -32,9 +32,9 @@
     {{-- BAĞLANTILAR: bağlı olmayan platformun paylaşımları bekler --}}
     <div class="mb-4 flex flex-wrap gap-2">
         @foreach ($connections as $platform => $c)
-            <a href="{{ $c['url'] }}" @class(['inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold ring-1 transition', 'bg-emerald-50 text-emerald-800 ring-emerald-200 hover:bg-emerald-100' => $c['connected'], 'bg-amber-50 text-amber-900 ring-amber-200 hover:bg-amber-100' => !$c['connected']])>
+            <a href="{{ $c['url'] }}" @class(['inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold ring-1 transition', 'bg-emerald-50 text-emerald-800 ring-emerald-200 hover:bg-emerald-100' => $c['connected'] && !($c['paused'] ?? false), 'bg-amber-50 text-amber-900 ring-amber-200 hover:bg-amber-100' => !$c['connected'] || ($c['paused'] ?? false)])>
                 @include('admin.social-media._platform', ['platform' => $platform, 'compact' => true])
-                {{ $c['connected'] ? __(':platform bağlı · paylaşımlar saatinde gider', ['platform' => $platformOptions[$platform]]) : __(':platform bağlı değil · paylaşımlar bekliyor, bağlamak için tıkla', ['platform' => $platformOptions[$platform]]) }}
+                {{ $c['connected'] ? (($c['paused'] ?? false) ? __(':platform bağlı · onay bekleniyor, paylaşımlar sırada', ['platform' => $platformOptions[$platform]]) : __(':platform bağlı · paylaşımlar saatinde gider', ['platform' => $platformOptions[$platform]])) : __(':platform bağlı değil · paylaşımlar bekliyor, bağlamak için tıkla', ['platform' => $platformOptions[$platform]]) }}
             </a>
         @endforeach
     </div>
