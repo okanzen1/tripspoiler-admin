@@ -39,7 +39,7 @@
         @elseif (!$selectedCity && blank($search))
             {{-- Şehir seçilmemişse önce şehirler listelenir; tıklanınca o şehrin yerleri açılır. Resmi eksik şehirler en altta. --}}
             <ul class="divide-y divide-slate-100 border-t border-slate-100">
-                @foreach ($menu->filter(fn ($m) => $m['city'])->sortBy(fn ($m) => $m['missing'] ? 1 : 0)->values() as $m)
+                @foreach ($menu->filter(fn ($m) => $m['city'])->sortBy(fn ($m) => $m['missing'] ?: 0)->values() as $m)
                     <li>
                         <a href="{{ route('attractions.index', array_merge(request()->except('city', 'page'), ['city' => $m['city']->id])) }}" class="group flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3 transition hover:bg-slate-50">
                             <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-lg leading-none">{{ $m['city']->country?->flag ?: '📍' }}</span>

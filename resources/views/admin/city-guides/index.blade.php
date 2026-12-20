@@ -57,8 +57,8 @@
     @else
         @php
             $missing = \App\Support\MissingImages::guideSections()->countBy('city_id');
-            // Resmi eksik şehirler en alta; eksik kapanınca kendi sırasına döner.
-            $cities = $cities->sortBy(fn ($c) => ($missing[$c->id] ?? 0) ? 1 : 0)->values();
+            // Resmi eksik şehirler en alta, azı eksik olan üstte; eksik kapanınca kendi sırasına döner.
+            $cities = $cities->sortBy(fn ($c) => $missing[$c->id] ?? 0)->values();
         @endphp
         <x-admin.card class="divide-y divide-slate-100 overflow-hidden">
             @foreach ($cities as $city)
