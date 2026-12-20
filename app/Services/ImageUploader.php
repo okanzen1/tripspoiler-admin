@@ -81,9 +81,39 @@ class ImageUploader
     /**
      * Blog kapak görseli: en fazla 1600x1200 + küçük kopya.
      */
-    public function cover(UploadedFile|string $file, ?string $replace = null): string
+    public function cover(UploadedFile|string $file, ?string $replace = null, ?int $focusY = null): string
     {
-        return $this->save('blogs', $this->images->read($file)->scaleDown(1600, 1200), 82, $replace, small: true)['path'];
+        return $this->save('blogs', self::cropWide($this->images->read($file), $focusY)->scaleDown(1600, 1200), 82, $replace, small: true)['path'];
+    }
+
+    /**
+     * Kayıtlı kapak resmini yeniden keser (dik resimde "Üst/Alt" odağı değişince). Yeni yol döner.
+     */
+    public function recropCover(string $path, int $focusY): string
+    {
+        $disk = Storage::disk('media');
+        if (!$disk->exists($path)) {
+            return $path;
+        }
+
+        return $this->cover($disk->get($path), $path, $focusY);
+    }
+
+    /**
+     * Dik (16:9'dan uzun) resmi, seçilen yükseklikten (0 = üst, 100 = alt) 16:9 yatay keser.
+     * Kapak alanları yatay; kesilmezse sitede resmin ortası görünür, üstü/altı kaybolur.
+     */
+    public static function cropWide(ImageInterface $image, ?int $focusY): ImageInterface
+    {
+        $w = $image->width();
+        $h = $image->height();
+        $target = (int) round($w * 9 / 16);
+        if ($focusY === null || $h <= $target * 1.02) {
+            return $image;
+        }
+        $offset = (int) round(($h - $target) * max(0, min(100, $focusY)) / 100);
+
+        return $image->crop($w, $target, 0, $offset);
     }
 
     /**

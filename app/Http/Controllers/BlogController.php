@@ -327,8 +327,11 @@ class BlogController extends Controller
             filled($value) ? $blog->setTranslation($field, 'en', $value) : $blog->forgetTranslation($field, 'en');
         }
 
+        $focusY = $request->filled('cover_focus_y') ? (int) $request->input('cover_focus_y') : null;
         if ($request->hasFile('cover')) {
-            $blog->cover_path = $this->uploader->cover($request->file('cover'), replace: $blog->cover_path);
+            $blog->cover_path = $this->uploader->cover($request->file('cover'), replace: $blog->cover_path, focusY: $focusY);
+        } elseif ($focusY !== null && $blog->cover_path && !$request->boolean('remove_cover')) {
+            $blog->cover_path = $this->uploader->recropCover($blog->cover_path, $focusY);
         } elseif ($request->boolean('remove_cover')) {
             $this->uploader->delete($blog->cover_path);
             $blog->cover_path = null;

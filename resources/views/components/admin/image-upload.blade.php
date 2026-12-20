@@ -32,10 +32,19 @@
             <div class="rounded-2xl bg-white p-4 ring-1 ring-slate-200" data-focus-box>
                 <p class="text-sm font-semibold text-slate-800">{{ __('Görselin odağı') }}</p>
                 <p class="mt-0.5 text-xs leading-relaxed text-slate-500">{{ __('Resim farklı ekranlarda kırpılınca hangi tarafı görünsün?') }}</p>
-                <div class="mt-3 flex items-center gap-3">
+                <div class="mt-3 flex items-center gap-3" data-focus-x>
                     <span class="text-[11px] font-semibold text-slate-500">{{ __('Sol') }}</span>
                     <input type="range" name="{{ $name }}_focus" min="0" max="100" step="5" value="{{ old($name . '_focus', $focus) }}" class="w-full accent-brand-900" data-image-focus>
                     <span class="text-[11px] font-semibold text-slate-500">{{ __('Sağ') }}</span>
+                </div>
+                {{-- dik resimde: yukarı-aşağı odak; kaydedince resim bu noktadan yatay kesilir (ImageUploader::cropWide) --}}
+                <div class="mt-3 hidden" data-focus-y>
+                    <div class="flex items-center gap-3">
+                        <span class="text-[11px] font-semibold text-slate-500">{{ __('Üst') }}</span>
+                        <input type="range" name="{{ $name }}_focus_y" min="0" max="100" step="5" value="50" class="w-full accent-brand-900" disabled data-image-focus-y>
+                        <span class="text-[11px] font-semibold text-slate-500">{{ __('Alt') }}</span>
+                    </div>
+                    <p class="mt-2 text-[11px] leading-relaxed text-amber-700">{{ __('Resim dik. Kaydedince bu çerçevede görünen kısım kapak olur.') }}</p>
                 </div>
             </div>
             <button type="button" data-remove @class([

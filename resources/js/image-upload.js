@@ -10,10 +10,24 @@ document.querySelectorAll('[data-image-upload]').forEach((box) => {
     const chooseLabel = box.querySelector('[data-choose-label]');
     const focusInput = box.querySelector('[data-image-focus]');
 
+    // Dik resim (16:9'dan uzun, sadece geniş alan): sol-sağ yerine üst-alt odak; sunucu kaydederken o noktadan keser
+    const focusY = box.querySelector('[data-image-focus-y]');
+    const isTall = () => !!focusY && !preview.classList.contains('hidden') && preview.naturalWidth > 0
+        && preview.naturalHeight / preview.naturalWidth > (9 / 16) * 1.02;
+
     const applyFocus = () => {
-        if (focusInput) preview.style.objectPosition = focusInput.value + '% center';
+        const tall = isTall();
+        if (focusY) {
+            box.querySelector('[data-focus-y]').classList.toggle('hidden', !tall);
+            box.querySelector('[data-focus-x]')?.classList.toggle('hidden', tall);
+            focusY.disabled = !tall;
+        }
+        if (tall) preview.style.objectPosition = 'center ' + focusY.value + '%';
+        else if (focusInput) preview.style.objectPosition = focusInput.value + '% center';
     };
     if (focusInput) focusInput.addEventListener('input', applyFocus);
+    if (focusY) focusY.addEventListener('input', applyFocus);
+    preview.addEventListener('load', applyFocus);
     applyFocus();
 
     const show = (src) => {

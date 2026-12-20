@@ -171,8 +171,11 @@ class AttractionController extends Controller
         $content = HtmlSanitizer::clean($data['content'] ?? null);
         $content ? $attraction->setTranslation('content', 'en', $content) : ($attraction->exists ? $attraction->forgetTranslations('content', asNull: true) : null);
 
+        $focusY = $request->filled('image_focus_y') ? (int) $request->input('image_focus_y') : null;
         if ($request->hasFile('image')) {
-            $attraction->image_path = $this->uploader->cover($request->file('image'), replace: $attraction->image_path);
+            $attraction->image_path = $this->uploader->cover($request->file('image'), replace: $attraction->image_path, focusY: $focusY);
+        } elseif ($focusY !== null && $attraction->image_path && !$request->boolean('remove_image')) {
+            $attraction->image_path = $this->uploader->recropCover($attraction->image_path, $focusY);
         } elseif ($request->boolean('remove_image') && $attraction->image_path) {
             $this->uploader->delete($attraction->image_path);
             $attraction->image_path = null;
