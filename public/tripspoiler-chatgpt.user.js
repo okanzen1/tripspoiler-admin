@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      5.0
+// @version      5.1
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://admin.tripspoiler.com/*
@@ -361,13 +361,28 @@
             say('Resim panele gönderiliyor…');
             const file = await fit(bitmap);
             if (!file) throw new Error('Resim okunamadı');
-            const body = new FormData();
-            body.append('image', new File([file], SITE + '.jpg', { type: 'image/jpeg' }));
-            body.append('engine', SITE);
-            if (job.t) body.append('title', job.t);
-            const response = await request({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } });
+            // Panel kaydedemezse (ör. sunucu anlık hata verdi) 2 kez daha dener
+            let response;
+            for (let attempt = 1; attempt <= 3; attempt++) {
+                const body = new FormData();
+                body.append('image', new File([file], SITE + '.jpg', { type: 'image/jpeg' }));
+                body.append('engine', SITE);
+                if (job.t) body.append('title', job.t);
+                response = await request({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } });
+                if ((response.status >= 200 && response.status < 300) || response.status === 403 || response.status === 422) break;
+                if (attempt < 3) {
+                    say('Panel kaydedemedi (' + response.status + '), ' + (attempt + 1) + '. kez deneniyor…', 'error');
+                    await new Promise((resolve) => setTimeout(resolve, 5000));
+                }
+            }
+            let reason = '';
+            try {
+                reason = JSON.parse(response.responseText || '{}').message || '';
+            } catch {
+                reason = '';
+            }
             if (response.status === 403) throw new Error('Bağlantının süresi dolmuş; panelden düğmeye yeniden bas');
-            if (response.status < 200 || response.status >= 300) throw new Error('Panel kaydetmedi (' + response.status + ')');
+            if (response.status < 200 || response.status >= 300) throw new Error('Panel kaydetmedi (' + response.status + (reason ? ': ' + reason : '') + ')');
             job.sent.push(print);
             tries.set(src, 99);
             saveJob();
@@ -375,7 +390,9 @@
             setTimeout(cleanUp, 2500);
         } catch (error) {
             tries.set(src, 99); // aynı resmi tekrar tekrar deneme
-            say('Resim gönderilemedi: ' + (error?.message || 'bilinmeyen hata') + '. Resmi kopyalayıp panelde "Kopyaladığın resmi kaydet"e bas.', 'error');
+            // sekme açık kalıp sırayı bekletmesin: hata say, sohbeti sil, sıradakine geç
+            uploading = false;
+            return fail('Resim panele kaydedilemedi: ' + (error?.message || 'bilinmeyen hata'));
         } finally {
             uploading = false;
         }

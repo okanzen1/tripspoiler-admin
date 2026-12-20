@@ -33,7 +33,16 @@ class ChatGptImageController extends Controller
             return response()->json(['message' => 'ok']);
         }
         $request->validate(['image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:' . QuickCover::maxKb($type)]]);
-        QuickCover::save($model, $request->file('image'), $request->integer('slot') ?: null);
+        try {
+            QuickCover::save($model, $request->file('image'), $request->integer('slot') ?: null);
+        } catch (\Throwable $e) {
+            // Kaydedilemedi: sebep betiğe ve Resim üretim merkezine yazılsın (sunucu kaydına bakmadan anlaşılsın)
+            report($e);
+            $reason = class_basename($e) . ': ' . mb_substr($e->getMessage(), 0, 300);
+            self::log($request, $type, $model, 'error', 'Panel kaydedemedi · ' . $reason);
+
+            return response()->json(['message' => $reason], 500);
+        }
         Cache::forget(self::errorKey($type, $id));
         self::log($request, $type, $model, 'saved');
 
