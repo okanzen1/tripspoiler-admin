@@ -142,12 +142,23 @@ class TikTok
         } catch (\RuntimeException $e) {
             // TikTok incelemesinden geçmemiş uygulama herkese açık hesaba hiç gönderi atamaz (gizli bile):
             // onay gelene kadar TikTok gönderileri bekler, günde bir yeniden denenir
-            if (str_contains($e->getMessage(), 'unaudited_client')) {
+            if (!str_contains($e->getMessage(), 'unaudited_client')) {
+                throw $e;
+            }
+            // gizli hesapta onaysız uygulama yalnızca "sadece ben" (SELF_ONLY) gönderi atabilir
+            try {
+                if ($privacy === 'SELF_ONLY') {
+                    throw $e;
+                }
+                $result = $this->init($imageUrl, $title, $caption, 'SELF_ONLY', $info);
+            } catch (\RuntimeException $again) {
+                if (!str_contains($again->getMessage(), 'unaudited_client')) {
+                    throw $again;
+                }
                 Setting::put('tiktok_paused_until', (string) now()->addHours(self::PAUSE_HOURS)->timestamp);
 
-                throw new TikTokNotApproved($e->getMessage());
+                throw new TikTokNotApproved($again->getMessage());
             }
-            throw $e;
         }
         Setting::get('tiktok_paused_until') !== null && Setting::put('tiktok_paused_until', null);
 

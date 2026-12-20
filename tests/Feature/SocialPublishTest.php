@@ -314,11 +314,29 @@ class SocialPublishTest extends TestCase
         // beklerken TikTok'a hiç istek gitmez
         $this->travel(2)->hours();
         $this->artisan('social:publish');
-        Http::assertSentCount(2);
+        Http::assertSentCount(3); // creator_info + herkese açık + sadece ben
         // bir gün sonra yeniden denenir
         $this->travel(23)->hours();
         $this->artisan('social:publish');
-        Http::assertSentCount(4);
+        Http::assertSentCount(6);
         $this->assertSame('scheduled', $post->fresh()->status);
+    }
+
+    public function test_unaudited_app_on_private_account_posts_self_only(): void
+    {
+        $this->tiktok();
+        $post = $this->makePost('tiktok');
+        Http::fake([
+            'open.tiktokapis.com/v2/post/publish/creator_info/query/' => Http::response(['data' => ['privacy_level_options' => ['FOLLOWER_OF_CREATOR', 'SELF_ONLY']], 'error' => ['code' => 'ok']]),
+            'open.tiktokapis.com/v2/post/publish/content/init/' => fn ($r) => $r['post_info']['privacy_level'] === 'SELF_ONLY'
+                ? Http::response(['data' => ['publish_id' => 'p_5'], 'error' => ['code' => 'ok']])
+                : Http::response(['error' => ['code' => 'unaudited_client_can_only_post_to_private_accounts', 'message' => 'x']], 403),
+            'open.tiktokapis.com/v2/post/publish/status/fetch/' => Http::response(['data' => ['status' => 'PUBLISH_COMPLETE'], 'error' => ['code' => 'ok']]),
+        ]);
+
+        $this->artisan('social:publish')->assertSuccessful();
+
+        $this->assertSame('published', $post->fresh()->status);
+        $this->assertFalse(TikTok::paused());
     }
 }
