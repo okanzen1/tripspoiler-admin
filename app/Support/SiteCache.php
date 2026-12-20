@@ -24,7 +24,7 @@ class SiteCache
     ];
 
     /** Siteyi etkilemeyen, sık yazılan ayarlar (zamanlayıcı, Pinterest, Search Console…) */
-    private const QUIET_SETTINGS = ['page_cache_version', 'pinterest_', 'gsc_', 'indexnow_', 'mailbox', 'scheduler', 'instagram_'];
+    private const QUIET_SETTINGS = ['page_cache_version', 'pinterest_', 'gsc_', 'indexnow_', 'mailbox', 'scheduler', 'instagram_', 'tumblr_'];
     // instagram_: saatlik eşitleme çoğu zaman bir şey değiştirmez; site verisi değişince App\Services\Instagram kendisi eskitir (touch)
 
     private static bool $pending = false;

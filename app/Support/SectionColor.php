@@ -33,6 +33,7 @@ class SectionColor
         'instagram' => 'pink',
         'social-media' => 'pink',
         'tiktok' => 'indigo',
+        'tumblr' => 'blue',
         'indexnow' => 'sky',
         'search-console' => 'emerald',
         'locations' => 'cyan',

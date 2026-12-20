@@ -105,6 +105,18 @@
                 'icon' => '<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5" /><path d="M14 3c.4 2.6 2.2 4.4 5 4.6" />',
             ],
             [
+                'key' => 'tumblr',
+                'title' => 'Tumblr',
+                'description' => 'Yayındaki blogları sırayla Tumblr blogumuza bağlantı olarak gönder.',
+                'url' => route('tumblr.index'),
+                'stat' => \App\Services\Tumblr::connected()
+                    ? (\App\Services\Tumblr::enabled() ? __('Açık · günde :count', ['count' => \App\Services\Tumblr::daily()]) : __('Kapalı'))
+                    : __('Bağlı değil'),
+                'warn' => !\App\Services\Tumblr::connected() || !\App\Services\Tumblr::enabled(),
+                'color' => \App\Support\SectionColor::forRoute('tumblr'),
+                'icon' => '<path d="M14 3v4h4v3h-4v6c0 1.5.8 2 2 2h2v3h-3c-3 0-5-1.5-5-5v-6H7V7c2 0 3.5-1.5 4-4z" />',
+            ],
+            [
                 'key' => 'social-media',
                 'title' => 'Social Media',
                 'description' => 'ChatGPT\'nin planladığı Instagram ve TikTok paylaşımları; saati gelince panel paylaşır. Görseller, açıklamalar, takvim.',
@@ -210,7 +222,7 @@
             'management_site_order' => ['title' => __('Site düzeni'), 'color' => 'fuchsia', 'icon' => '<rect x="3" y="4" width="18" height="7" rx="1.5" /><rect x="3" y="14" width="8" height="6" rx="1.5" /><rect x="14" y="14" width="7" height="6" rx="1.5" />', 'keys' => ['pages', 'site-settings']],
             'management_places_order' => ['title' => __('Şehirler ve partnerler'), 'color' => 'cyan', 'icon' => '<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />', 'keys' => ['locations', 'partners']],
             'management_seo_order' => ['title' => __('SEO ve diller'), 'color' => 'purple', 'icon' => '<path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6" />', 'keys' => ['translations', 'redirects', 'indexnow']],
-            'management_social_order' => ['title' => __('Sosyal medya'), 'color' => 'pink', 'icon' => '<rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.5h.01" />', 'keys' => ['pinterest', 'instagram', 'tiktok', 'social-media']],
+            'management_social_order' => ['title' => __('Sosyal medya'), 'color' => 'pink', 'icon' => '<rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.5h.01" />', 'keys' => ['pinterest', 'tumblr', 'instagram', 'tiktok', 'social-media']],
             'management_image_order' => ['title' => __('Resim işlemleri'), 'color' => 'emerald', 'icon' => '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />', 'keys' => ['chatgpt-script', 'media-trash']],
             'management_users_order' => ['title' => __('Kullanıcılar ve güvenlik'), 'color' => 'indigo', 'icon' => '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" />', 'keys' => ['users', 'roles', 'activity-logs']],
             'management_system_order' => ['title' => __('Sistem'), 'color' => 'orange', 'icon' => '<path d="M4 6h16M4 12h10M4 18h7" /><circle cx="18" cy="16" r="3" /><path d="M18 14.5V16l1 1" />', 'keys' => ['analytics-settings', 'queue']],

@@ -59,6 +59,12 @@ class Blog extends Model
         return $this->hasMany(PinterestPin::class)->latest('id');
     }
 
+    /** Tumblr'a gönderimleri (Yönetim › Tumblr), en yenisi önce */
+    public function tumblrPosts(): HasMany
+    {
+        return $this->hasMany(TumblrPost::class)->latest('id');
+    }
+
     /** Sosyal medya paylaşımları (ChatGPT / Metricool, App\Mcp\Social) */
     public function socialPosts(): HasMany
     {
