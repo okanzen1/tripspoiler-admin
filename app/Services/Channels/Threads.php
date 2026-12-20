@@ -43,7 +43,7 @@ class Threads extends Channel
     {
         return [
             __('Threads uygulamasında @tripspoilerofficial Instagram hesabıyla Threads profili aç.'),
-            __('developers.facebook.com › TripSpoiler Website Feed › Kullanım durumları › "Threads API\'ye eriş" ekle; izinler: threads_basic, threads_content_publish.'),
+            __('developers.facebook.com › TripSpoiler Website Feed › Kullanım durumları › "Threads API\'ye eriş" ekle; izinler: threads_basic, threads_content_publish, threads_delete.'),
             __('Threads API › Ayarlar: "Yönlendirme geri çağırma URL\'leri", "Kaldırma" ve "Silme" kutularına aşağıdaki adresi yaz; kendi hesabını Threads test kullanıcısı olarak ekle ve Threads\'te daveti kabul et (Ayarlar › Hesap › Web siteleri izinleri).'),
             __('Aynı sayfadaki "Threads uygulama kimliği" ve "Threads uygulama gizli anahtarı"nı aşağıya yaz, Kaydet; sonra "Threads\'e bağlan".'),
         ];
@@ -72,7 +72,7 @@ class Threads extends Channel
         return 'https://threads.net/oauth/authorize?'.http_build_query([
             'client_id' => $this->setting('app_id'),
             'redirect_uri' => $this->redirectUri(),
-            'scope' => 'threads_basic,threads_content_publish',
+            'scope' => 'threads_basic,threads_content_publish,threads_delete',
             'response_type' => 'code',
             'state' => $state,
         ]);
