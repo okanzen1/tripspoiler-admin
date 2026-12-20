@@ -8,7 +8,6 @@ use App\Support\HtmlSanitizer;
 use BackedEnum;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -232,11 +231,8 @@ class ContentTypes
                     continue;
                 }
                 try {
-                    $response = Http::timeout(30)->withHeaders(['User-Agent' => 'Mozilla/5.0 TripSpoiler'])->get((string) $value);
-                    if (!$response->successful() || !str_starts_with((string) $response->header('Content-Type'), 'image/')) {
-                        throw new RuntimeException('not an image');
-                    }
-                    $model->setAttribute($field, $uploader->{$method}($response->body(), $historySlot ? null : $model->getAttribute($field)));
+                    $bytes = \App\Services\SafeHttp::image((string) $value); // iç ağ adresleri açılmaz
+                    $model->setAttribute($field, $uploader->{$method}($bytes, $historySlot ? null : $model->getAttribute($field)));
                     if ($historySlot) {
                         Models\ImageHistory::remember($historySlot, $model->getAttribute($field));
                     }

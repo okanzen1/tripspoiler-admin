@@ -7,7 +7,6 @@ use App\Models\Blog;
 use App\Models\City;
 use App\Models\Partner;
 use App\Services\ImageUploader;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -104,11 +103,7 @@ class Panel
         $failed = [];
         foreach (array_slice(array_unique(array_filter($urls)), 0, 15) as $url) {
             try {
-                $response = Http::timeout(30)->withHeaders(['User-Agent' => 'Mozilla/5.0 TripSpoiler'])->get($url);
-                if (!$response->successful() || !str_starts_with((string) $response->header('Content-Type'), 'image/')) {
-                    throw new RuntimeException('not an image');
-                }
-                $saved[] = $save($response->body());
+                $saved[] = $save(\App\Services\SafeHttp::image($url)); // iç ağ adresleri açılmaz
             } catch (Throwable) {
                 $failed[] = $url;
             }

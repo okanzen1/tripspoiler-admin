@@ -6,7 +6,6 @@ use App\Mcp\Support\SettingKeys;
 use App\Models\Setting;
 use App\Services\ImageUploader;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Support\Facades\Http;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Attributes\Description;
 
@@ -35,11 +34,12 @@ class SaveSettings extends PanelTool
                 $slot = $key === 'hero_image' ? 'hero' : 'hero_mobile';
                 \App\Models\ImageHistory::remember($slot, Setting::get($key));
                 if (filled($value)) { // boşsa kaldırılır; dosya geçmişte kalır
-                    $response = Http::timeout(30)->withHeaders(['User-Agent' => 'Mozilla/5.0 TripSpoiler'])->get($value);
-                    if (!$response->successful() || !str_starts_with((string) $response->header('Content-Type'), 'image/')) {
-                        throw new \RuntimeException("Could not download an image from {$value}.");
+                    try {
+                        $bytes = \App\Services\SafeHttp::image($value); // iç ağ adresleri açılmaz
+                    } catch (\Throwable $e) {
+                        throw new \RuntimeException("Could not download an image from {$value}: {$e->getMessage()}");
                     }
-                    $value = $uploader->{$method}($response->body());
+                    $value = $uploader->{$method}($bytes);
                     \App\Models\ImageHistory::remember($slot, $value);
                 }
             }

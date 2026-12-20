@@ -3,7 +3,7 @@
 namespace App\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Support\Facades\Http;
+use App\Services\SafeHttp;
 use Illuminate\Support\Str;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Attributes\Description;
@@ -22,10 +22,11 @@ class ReadWebPage extends PanelTool
     protected function run(Request $request): array
     {
         $url = $request->validate(['url' => ['required', 'url']])['url'];
-        $response = Http::timeout(30)->withHeaders([
+        // SafeHttp: iç ağ / sunucunun kendi adresleri açılmaz (sayfadaki gizli bir talimat Claude'u kandırsa bile)
+        $response = SafeHttp::get($url, [
             'User-Agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36',
             'Accept-Language' => 'en-US,en;q=0.9',
-        ])->get($url);
+        ]);
 
         if (!$response->successful()) {
             throw new RuntimeException("The page returned HTTP {$response->status()}.");
