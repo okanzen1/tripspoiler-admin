@@ -72,6 +72,8 @@
             ],
             [
                 'key' => 'pinterest',
+                'brand' => 'pinterest',
+                'account' => \App\Models\Setting::get('pinterest_account') ? 'https://www.pinterest.com/'.\App\Models\Setting::get('pinterest_account').'/' : null,
                 'title' => 'Pinterest',
                 'description' => 'Yayındaki blogları sırayla Pinterest\'e pin olarak gönder.',
                 'url' => route('pinterest.index'),
@@ -84,6 +86,8 @@
             ],
             [
                 'key' => 'instagram',
+                'brand' => 'instagram',
+                'account' => 'https://www.instagram.com/tripspoilerofficial/',
                 'title' => 'Instagram',
                 'description' => 'Sitedeki sosyal medya bölümünde hesabın son paylaşımları, takipçi ve beğeni sayıları.',
                 'url' => route('instagram.index'),
@@ -96,6 +100,8 @@
             ],
             [
                 'key' => 'tiktok',
+                'brand' => 'tiktok',
+                'account' => \App\Services\TikTok::account() ? 'https://www.tiktok.com/@'.ltrim(\App\Services\TikTok::account(), '@') : null,
                 'title' => 'TikTok',
                 'description' => 'TikTok hesabını bağla; planlı TikTok paylaşımları saatinde kendiliğinden gider.',
                 'url' => route('tiktok.index'),
@@ -106,6 +112,8 @@
             ],
             [
                 'key' => 'tumblr',
+                'brand' => 'tumblr',
+                'account' => \App\Services\Tumblr::blogName() ? 'https://www.tumblr.com/'.\App\Services\Tumblr::blogName() : null,
                 'title' => 'Tumblr',
                 'description' => 'Yayındaki blogları ve aktiviteleri sırayla, etiketleriyle Tumblr blogumuza gönder.',
                 'url' => route('tumblr.index'),
@@ -121,6 +129,8 @@
 
                 return [
                     'key' => 'channel-bluesky',
+                    'brand' => 'bluesky',
+                    'account' => $ch->accountUrl(),
                     'title' => $ch->name(),
                     'description' => 'Bluesky hesabına blog ve aktiviteleri resimli bağlantı kartıyla otomatik gönder.',
                     'url' => route('channels.index', 'bluesky'),
@@ -135,6 +145,8 @@
 
                 return [
                     'key' => 'channel-mastodon',
+                    'brand' => 'mastodon',
+                    'account' => $ch->accountUrl(),
                     'title' => $ch->name(),
                     'description' => 'Mastodon hesabına blog ve aktiviteleri resim ve etiketlerle otomatik gönder.',
                     'url' => route('channels.index', 'mastodon'),
@@ -149,6 +161,8 @@
 
                 return [
                     'key' => 'channel-telegram',
+                    'brand' => 'telegram',
+                    'account' => $ch->accountUrl(),
                     'title' => $ch->name(),
                     'description' => 'Telegram kanalına blog ve aktiviteleri resim ve "oku" düğmesiyle otomatik gönder.',
                     'url' => route('channels.index', 'telegram'),
@@ -163,6 +177,8 @@
 
                 return [
                     'key' => 'channel-facebook',
+                    'brand' => 'facebook',
+                    'account' => $ch->accountUrl(),
                     'title' => $ch->name(),
                     'description' => 'Facebook sayfasına blog ve aktiviteleri bağlantı kartıyla otomatik gönder.',
                     'url' => route('channels.index', 'facebook'),
@@ -177,6 +193,8 @@
 
                 return [
                     'key' => 'channel-threads',
+                    'brand' => 'threads',
+                    'account' => $ch->accountUrl(),
                     'title' => $ch->name(),
                     'description' => 'Threads hesabına blog ve aktiviteleri resim ve bağlantıyla otomatik gönder.',
                     'url' => route('channels.index', 'threads'),
@@ -361,9 +379,14 @@
                     class="grid h-10 w-6 shrink-0 cursor-grab place-items-center rounded-lg text-slate-300 transition hover:bg-slate-100 hover:text-slate-500 active:cursor-grabbing">
                     <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
                 </span>
-                <span class="grid size-10 shrink-0 place-items-center rounded-xl shadow-sm {{ \App\Support\SectionColor::classes($card['color'], 'solid') }}">
-                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $card['icon'] !!}</svg>
-                </span>
+                @if (\App\Support\BrandIcons::has($card['brand'] ?? ''))
+                    {{-- sosyal medya: markanın gerçek logosu ve rengi --}}
+                    <span class="grid size-10 shrink-0 place-items-center rounded-xl text-white shadow-sm" style="background: {{ \App\Support\BrandIcons::background($card['brand']) }}">{!! \App\Support\BrandIcons::svg($card['brand']) !!}</span>
+                @else
+                    <span class="grid size-10 shrink-0 place-items-center rounded-xl shadow-sm {{ \App\Support\SectionColor::classes($card['color'], 'solid') }}">
+                        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $card['icon'] !!}</svg>
+                    </span>
+                @endif
                 <span class="min-w-0 flex-1">
                     <span class="block font-semibold text-slate-900">{{ __($card['title']) }}</span>
                     <span class="block truncate text-sm text-slate-500">{{ __($card['description']) }}</span>
@@ -381,6 +404,16 @@
                     {{-- durum: yeşil = her şey yolunda; kırmızı sadece uyarıda (eksik, kapalı, hata) --}}
                     <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ ($card['warn'] ?? false) ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700' }}">{{ $card['stat'] }}</span>
                 </span>
+                @if (filled($card['account'] ?? null))
+                    {{-- hesaba git: kart bağlantısının içinde olduğu için düğme yeni sekmede hesabı açar, kartı açmaz --}}
+                    <span role="link" tabindex="0" title="{{ __('Hesaba git') }}"
+                        onclick="event.preventDefault(); event.stopPropagation(); window.open(@js($card['account']), '_blank', 'noopener')"
+                        onkeydown="if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); window.open(@js($card['account']), '_blank', 'noopener'); }"
+                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-900 hover:text-white hover:ring-slate-900">
+                        {{ __('Hesaba git') }}
+                        <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+                    </span>
+                @endif
                 <svg class="size-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
             </a>
         @endforeach
