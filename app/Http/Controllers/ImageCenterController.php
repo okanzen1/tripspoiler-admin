@@ -23,6 +23,7 @@ class ImageCenterController extends Controller
 
     public function index(Request $request)
     {
+        abort_unless(self::allowed(), 403);
         $ready = Schema::hasTable('image_generation_logs');
         $day = rescue(fn () => Carbon::createFromFormat('Y-m-d', (string) $request->query('gun'))->startOfDay(), null, false) ?? now()->startOfDay();
         if ($day->isFuture()) {
@@ -107,6 +108,12 @@ class ImageCenterController extends Controller
         }
 
         return $out;
+    }
+
+    /** Resim üretimi sadece site sahibinin hesabında (1 numaralı kullanıcı; .env IMAGE_OWNER_ID ile değişir) */
+    public static function allowed(): bool
+    {
+        return (int) auth()->id() === (int) env('IMAGE_OWNER_ID', 1);
     }
 
     /** Yönetim kartındaki kısa durum: bugün kaç resim */

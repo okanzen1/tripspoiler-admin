@@ -17,6 +17,10 @@
         } catch {}
     </script>
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    {{-- Resim üretimi (ChatGPT / Gemini düğmeleri, sıra) sadece site sahibinin hesabında: editörler görmez, sıra yürütmez --}}
+    @if (\App\Http\Controllers\ImageCenterController::allowed())
+        <meta name="ts-images" content="1">
+    @endif
     {{-- Sunucunun yükleme sınırı: görseller bu sınırı aşarsa tarayıcıda küçültülür (resources/js/image-compress.js) --}}
     <meta name="upload-limit" content="{{ \App\Support\UploadLimit::fileBytes() }}" data-request="{{ \App\Support\UploadLimit::requestBytes() }}">
     {{-- JS'teki metinlerin çevirisi (resources/js/i18n.js) --}}

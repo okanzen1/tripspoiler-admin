@@ -137,7 +137,9 @@ function promptFor(input) {
 // data-ai-tiles satırındaki kart düğme görünümü (Blade'deki "Resim seç" kartıyla aynı)
 const TILE = 'flex flex-col items-center justify-center gap-2 rounded-2xl bg-white px-2 py-3 text-center text-xs font-semibold leading-tight text-slate-700 ring-1 ring-slate-200 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md hover:ring-slate-300';
 
-const inputs = [...document.querySelectorAll('input[type="file"][accept*="image"]:not([multiple]):not([data-no-compress])')]
+// Resim üretimi sadece site sahibinin hesabında (layout'ta <meta name="ts-images">): editörde düğmeler hiç çıkmaz
+const owner = !!document.querySelector('meta[name="ts-images"]');
+const inputs = !owner ? [] : [...document.querySelectorAll('input[type="file"][accept*="image"]:not([multiple]):not([data-no-compress])')]
     .filter((input) => {
         const box = input.closest('[data-image-upload]');
         return !box || box.querySelector('[data-ai-slot]'); // x-admin.image-upload: sadece geniş (kapak) alanlar
@@ -643,4 +645,5 @@ if (inputs.length) {
     });
 }
 
-document.querySelectorAll('[data-ai-all]').forEach(allButton);
+if (owner) document.querySelectorAll('[data-ai-all]').forEach(allButton);
+else document.querySelectorAll('[data-ai-all]').forEach((holder) => holder.remove());

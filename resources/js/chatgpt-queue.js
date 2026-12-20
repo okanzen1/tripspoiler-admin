@@ -135,7 +135,7 @@ function isLeader() {
 
 let pumping = false;
 async function pump() {
-    if (pumping || !isLeader()) return;
+    if (pumping || !document.querySelector('meta[name="ts-images"]') || !isLeader()) return;
     pumping = true;
     try {
         const queue = load();
@@ -373,8 +373,11 @@ window.addEventListener('pagehide', () => {
         // yok say
     }
 });
-setInterval(pump, 4000);
-if (load().running.length || load().waiting.length) pump();
+// Sırayı sadece site sahibinin hesabı yürütür (layout'ta <meta name="ts-images">); editörün tarayıcısı hiçbir şey açmaz
+if (document.querySelector('meta[name="ts-images"]')) {
+    setInterval(pump, 4000);
+    if (load().running.length || load().waiting.length) pump();
+}
 
 /** İşin türü (blog, section, attraction, activity, partner_link): durum adresinden (/chatgpt-resim/{tür}/{id}/durum) */
 export const typeOf = (key) => /\/chatgpt-resim\/([a-z_]+)\//.exec(key || '')?.[1] ?? null;
