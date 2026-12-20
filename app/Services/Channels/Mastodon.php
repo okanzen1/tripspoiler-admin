@@ -49,11 +49,15 @@ class Mastodon extends Channel
         ];
     }
 
+    /** Sunucu adresi: yalnızca https ve alan adı (anahtar başka bir yere ya da şifresiz bağlantıyla gitmesin) */
     private function base(): string
     {
-        $url = rtrim((string) $this->setting('instance'), '/');
+        $host = parse_url(str_contains((string) $this->setting('instance'), '://') ? (string) $this->setting('instance') : 'https://'.$this->setting('instance'), PHP_URL_HOST);
+        if (! $host || ! preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/i', $host)) {
+            throw new \RuntimeException(__('Sunucu adresi geçersiz (ör. https://mastodon.social).'));
+        }
 
-        return str_starts_with($url, 'http') ? $url : 'https://'.$url;
+        return 'https://'.strtolower($host);
     }
 
     private function http()

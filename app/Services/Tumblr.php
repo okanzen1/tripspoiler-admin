@@ -155,6 +155,22 @@ class Tumblr
      */
     private function post(TumblrPost $post, \Closure $prepare): TumblrPost
     {
+        // aynı kayıt aynı anda iki kez gönderilmesin (çift tıklama ya da elle + otomatik aynı anda)
+        $lock = \Illuminate\Support\Facades\Cache::lock('tumblr-send:'.($post->blog_id ? 'b'.$post->blog_id : 'a'.$post->activity_id), 180);
+        if (! $lock->get()) {
+            $post->error = __('Bu kayıt şu anda zaten gönderiliyor.');
+
+            return $post;
+        }
+        try {
+            return $this->postLocked($post, $prepare);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function postLocked(TumblrPost $post, \Closure $prepare): TumblrPost
+    {
         try {
             [$title, $summary, $bullets, $url, $more, $tags, $image] = $prepare();
             $title = Str::limit(trim($title), 137);
@@ -202,6 +218,9 @@ class Tumblr
             $post->error = Str::limit($e->getMessage(), 490);
         }
         $post->save();
+        if (! $post->post_id) {
+            self::alertIfFailing();
+        }
 
         return $post;
     }
@@ -386,6 +405,24 @@ class Tumblr
     }
 
     /** Bugün otomatik giden bloglar / aktiviteler (hatalılar da sayılır) */
+    /** Son 3 gönderim de hata verdiyse (ör. bağlantı koptu) */
+    public static function failing(): bool
+    {
+        $last = TumblrPost::latest('id')->limit(3)->pluck('post_id');
+
+        return $last->count() === 3 && $last->filter()->isEmpty();
+    }
+
+    /** Üst üste hata: yöneticilere günde en fazla bir bildirim (panel zili) */
+    private static function alertIfFailing(): void
+    {
+        if (self::failing() && Setting::get('tumblr_alerted_on') !== now()->toDateString()) {
+            Setting::put('tumblr_alerted_on', now()->toDateString());
+            \App\Support\Notify::admins('system', __('Tumblr gönderimi hata veriyor'),
+                Str::limit((string) TumblrPost::latest('id')->value('error'), 200), route('tumblr.index'));
+        }
+    }
+
     public static function sentToday(?string $kind = null): int
     {
         return TumblrPost::where('manual', false)->where('created_at', '>=', now()->startOfDay())
@@ -441,10 +478,16 @@ class Tumblr
             throw new \RuntimeException(__('Tumblr bağlı değil.'));
         }
         if ((int) Setting::get('tumblr_token_expires_at') < now()->addMinutes(5)->timestamp) {
-            $this->storeTokens($this->tokenRequest([
-                'grant_type' => 'refresh_token',
-                'refresh_token' => self::decrypt(Setting::get('tumblr_refresh_token')),
-            ]));
+            // Tumblr her yenilemede yeni refresh_token verir, eskisi geçersiz olur: iki işlem aynı anda yenilerse bağlantı
+            // kopar. Kilitle tek işlem yeniler; bekleyen işlem kilit açılınca yenilenmiş anahtarı okur.
+            \Illuminate\Support\Facades\Cache::lock('tumblr-token-refresh', 30)->block(25, function () {
+                if ((int) Setting::get('tumblr_token_expires_at') < now()->addMinutes(5)->timestamp) {
+                    $this->storeTokens($this->tokenRequest([
+                        'grant_type' => 'refresh_token',
+                        'refresh_token' => self::decrypt(Setting::get('tumblr_refresh_token')),
+                    ]));
+                }
+            });
         }
 
         return (string) self::decrypt(Setting::get('tumblr_access_token'));

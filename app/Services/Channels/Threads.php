@@ -118,13 +118,19 @@ class Threads extends Channel
         if (! $this->connected() || (int) $this->setting('token_expires_at') > now()->addDays(10)->timestamp) {
             return;
         }
-        $response = Http::acceptJson()->timeout(20)->get('https://graph.threads.net/refresh_access_token', [
-            'grant_type' => 'th_refresh_token',
-            'access_token' => $this->secret('token'),
-        ]);
-        if ($response->successful() && $response->json('access_token')) {
-            $this->storeToken($response->json());
-        }
+        // tek işlem yenilesin
+        \Illuminate\Support\Facades\Cache::lock('threads-token-refresh', 30)->get(function () {
+            if ((int) $this->setting('token_expires_at') > now()->addDays(10)->timestamp) {
+                return;
+            }
+            $response = Http::acceptJson()->timeout(20)->get('https://graph.threads.net/refresh_access_token', [
+                'grant_type' => 'th_refresh_token',
+                'access_token' => $this->secret('token'),
+            ]);
+            if ($response->successful() && $response->json('access_token')) {
+                $this->storeToken($response->json());
+            }
+        });
     }
 
     private function storeToken(array $data): void

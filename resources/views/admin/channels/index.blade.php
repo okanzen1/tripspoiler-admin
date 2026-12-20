@@ -178,7 +178,7 @@
                             <span class="text-xs text-slate-500">{{ $post->activity_id ? __('Aktivite') : __('Blog') }} · {{ $post->created_at->format('d.m.Y H:i') }}{{ $post->manual ? ' · ' . __('elle') : '' }}</span>
                         </span>
                         <span class="flex shrink-0 items-center gap-3">
-                            @if ($post->url)
+                            @if (\App\Services\Channels\Channel::safeUrl($post->url))
                                 <a href="{{ $post->url }}" target="_blank" rel="noopener" class="text-xs font-semibold text-brand-900 hover:underline">{{ __('Gör ↗') }}</a>
                             @endif
                             <form method="POST" action="{{ route('channels.destroy', [$key, $post]) }}" data-confirm="{{ __('Bu gönderi :name\'dan silinsin mi? Yeniden sıraya girer.', ['name' => $ch->name()]) }}">

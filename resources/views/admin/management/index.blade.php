@@ -118,9 +118,9 @@
                 'description' => 'Yayındaki blogları ve aktiviteleri sırayla, etiketleriyle Tumblr blogumuza gönder.',
                 'url' => route('tumblr.index'),
                 'stat' => \App\Services\Tumblr::connected()
-                    ? (\App\Services\Tumblr::enabled() ? __('Açık · günde :count', ['count' => \App\Services\Tumblr::daily() + \App\Services\Tumblr::dailyActivities()]) : __('Kapalı'))
+                    ? (\App\Services\Tumblr::failing() ? __('Hata veriyor') : (\App\Services\Tumblr::enabled() ? __('Açık · günde :count', ['count' => \App\Services\Tumblr::daily() + \App\Services\Tumblr::dailyActivities()]) : __('Kapalı')))
                     : __('Bağlı değil'),
-                'warn' => !\App\Services\Tumblr::connected() || !\App\Services\Tumblr::enabled(),
+                'warn' => !\App\Services\Tumblr::connected() || !\App\Services\Tumblr::enabled() || \App\Services\Tumblr::failing(),
                 'color' => \App\Support\SectionColor::forRoute('tumblr'),
                 'icon' => '<path d="M14 3v4h4v3h-4v6c0 1.5.8 2 2 2h2v3h-3c-3 0-5-1.5-5-5v-6H7V7c2 0 3.5-1.5 4-4z" />',
             ],
@@ -134,8 +134,8 @@
                     'title' => $ch->name(),
                     'description' => 'Bluesky hesabına blog ve aktiviteleri resimli bağlantı kartıyla otomatik gönder.',
                     'url' => route('channels.index', 'bluesky'),
-                    'stat' => $ch->connected() ? ($ch->enabled() ? __('Açık · günde :count', ['count' => $ch->daily() + $ch->dailyActivities()]) : __('Kapalı')) : __('Bağlı değil'),
-                    'warn' => ! $ch->connected() || ! $ch->enabled(),
+                    'stat' => ! $ch->connected() ? __('Bağlı değil') : ($ch->failing() ? __('Hata veriyor') : ($ch->enabled() ? __('Açık · günde :count', ['count' => $ch->daily() + $ch->dailyActivities()]) : __('Kapalı'))),
+                    'warn' => ! $ch->connected() || ! $ch->enabled() || $ch->failing(),
                     'color' => \App\Support\SectionColor::forRoute('channels'),
                     'icon' => $ch->icon(),
                 ];
@@ -150,8 +150,8 @@
                     'title' => $ch->name(),
                     'description' => 'Mastodon hesabına blog ve aktiviteleri resim ve etiketlerle otomatik gönder.',
                     'url' => route('channels.index', 'mastodon'),
-                    'stat' => $ch->connected() ? ($ch->enabled() ? __('Açık · günde :count', ['count' => $ch->daily() + $ch->dailyActivities()]) : __('Kapalı')) : __('Bağlı değil'),
-                    'warn' => ! $ch->connected() || ! $ch->enabled(),
+                    'stat' => ! $ch->connected() ? __('Bağlı değil') : ($ch->failing() ? __('Hata veriyor') : ($ch->enabled() ? __('Açık · günde :count', ['count' => $ch->daily() + $ch->dailyActivities()]) : __('Kapalı'))),
+                    'warn' => ! $ch->connected() || ! $ch->enabled() || $ch->failing(),
                     'color' => \App\Support\SectionColor::forRoute('channels'),
                     'icon' => $ch->icon(),
                 ];
@@ -166,8 +166,8 @@
                     'title' => $ch->name(),
                     'description' => 'Telegram kanalına blog ve aktiviteleri resim ve "oku" düğmesiyle otomatik gönder.',
                     'url' => route('channels.index', 'telegram'),
-                    'stat' => $ch->connected() ? ($ch->enabled() ? __('Açık · günde :count', ['count' => $ch->daily() + $ch->dailyActivities()]) : __('Kapalı')) : __('Bağlı değil'),
-                    'warn' => ! $ch->connected() || ! $ch->enabled(),
+                    'stat' => ! $ch->connected() ? __('Bağlı değil') : ($ch->failing() ? __('Hata veriyor') : ($ch->enabled() ? __('Açık · günde :count', ['count' => $ch->daily() + $ch->dailyActivities()]) : __('Kapalı'))),
+                    'warn' => ! $ch->connected() || ! $ch->enabled() || $ch->failing(),
                     'color' => \App\Support\SectionColor::forRoute('channels'),
                     'icon' => $ch->icon(),
                 ];
@@ -182,8 +182,8 @@
                     'title' => $ch->name(),
                     'description' => 'Facebook sayfasına blog ve aktiviteleri bağlantı kartıyla otomatik gönder.',
                     'url' => route('channels.index', 'facebook'),
-                    'stat' => $ch->connected() ? ($ch->enabled() ? __('Açık · günde :count', ['count' => $ch->daily() + $ch->dailyActivities()]) : __('Kapalı')) : __('Bağlı değil'),
-                    'warn' => ! $ch->connected() || ! $ch->enabled(),
+                    'stat' => ! $ch->connected() ? __('Bağlı değil') : ($ch->failing() ? __('Hata veriyor') : ($ch->enabled() ? __('Açık · günde :count', ['count' => $ch->daily() + $ch->dailyActivities()]) : __('Kapalı'))),
+                    'warn' => ! $ch->connected() || ! $ch->enabled() || $ch->failing(),
                     'color' => \App\Support\SectionColor::forRoute('channels'),
                     'icon' => $ch->icon(),
                 ];
@@ -198,8 +198,8 @@
                     'title' => $ch->name(),
                     'description' => 'Threads hesabına blog ve aktiviteleri resim ve bağlantıyla otomatik gönder.',
                     'url' => route('channels.index', 'threads'),
-                    'stat' => $ch->connected() ? ($ch->enabled() ? __('Açık · günde :count', ['count' => $ch->daily() + $ch->dailyActivities()]) : __('Kapalı')) : __('Bağlı değil'),
-                    'warn' => ! $ch->connected() || ! $ch->enabled(),
+                    'stat' => ! $ch->connected() ? __('Bağlı değil') : ($ch->failing() ? __('Hata veriyor') : ($ch->enabled() ? __('Açık · günde :count', ['count' => $ch->daily() + $ch->dailyActivities()]) : __('Kapalı'))),
+                    'warn' => ! $ch->connected() || ! $ch->enabled() || $ch->failing(),
                     'color' => \App\Support\SectionColor::forRoute('channels'),
                     'icon' => $ch->icon(),
                 ];
@@ -410,7 +410,7 @@
                     {{-- durum: yeşil = her şey yolunda; kırmızı sadece uyarıda (eksik, kapalı, hata) --}}
                     <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ ($card['warn'] ?? false) ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700' }}">{{ $card['stat'] }}</span>
                 </span>
-                @if (filled($card['account'] ?? null))
+                @if (\App\Services\Channels\Channel::safeUrl($card['account'] ?? null))
                     {{-- hesaba git: kart bağlantısının içinde olduğu için düğme yeni sekmede hesabı açar, kartı açmaz.
                          Markanın kendi renginde; üstüne gelince hafif kalkar, ok fırlar --}}
                     @php($accountColor = \App\Support\BrandIcons::background($card['brand'] ?? ''))

@@ -103,7 +103,13 @@ abstract class Channel
 
     public function accountUrl(): ?string
     {
-        return $this->setting('account_url');
+        return self::safeUrl($this->setting('account_url'));
+    }
+
+    /** Dış servisten gelen adres yalnızca https ise kullanılır (javascript: vb. bağlantı olarak basılmasın) */
+    public static function safeUrl(?string $url): ?string
+    {
+        return is_string($url) && preg_match('#^https://[^\s"\'<>]+$#i', $url) ? $url : null;
     }
 
     /** Varsayılan açık (bağlı değilken zaten bir şey gitmez); yalnızca panelden kapatılınca ya da bağlantı kaldırılınca kapalı */
@@ -214,11 +220,29 @@ abstract class Channel
     {
         $column = $item instanceof Blog ? 'blog_id' : 'activity_id';
         $post = new ChannelPost(['channel' => $this->key(), $column => $item->id, 'manual' => $manual]);
+        // aynı kayıt aynı kanala aynı anda iki kez gitmesin (çift tıklama ya da elle + otomatik aynı anda)
+        $lock = \Illuminate\Support\Facades\Cache::lock('channel-send:'.$this->key().':'.$column.':'.$item->id, 180);
+        if (! $lock->get()) {
+            $post->error = __('Bu kayıt şu anda zaten gönderiliyor.');
+
+            return $post;
+        }
+        try {
+            return $this->sendLocked($post, $item);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function sendLocked(ChannelPost $post, Blog|Activity $item): ChannelPost
+    {
+        $column = $item instanceof Blog ? 'blog_id' : 'activity_id';
         try {
             if (ChannelPost::where('channel', $this->key())->where($column, $item->id)->whereNotNull('remote_id')->exists()) {
                 throw new \RuntimeException(__('Bu kayıt zaten :name kanalına gönderildi.', ['name' => $this->name()]));
             }
-            [$post->remote_id, $post->url] = $this->publish(Payload::from($item));
+            [$post->remote_id, $url] = $this->publish(Payload::from($item));
+            $post->url = self::safeUrl($url);
             if (blank($post->remote_id)) {
                 throw new \RuntimeException(__(':name gönderi numarası dönmedi.', ['name' => $this->name()]));
             }
@@ -228,8 +252,30 @@ abstract class Channel
             $post->error = Str::limit($e->getMessage(), 490);
         }
         $post->save();
+        if (! $post->remote_id) {
+            $this->alertIfFailing();
+        }
 
         return $post;
+    }
+
+    /** Son 3 gönderim de hata verdiyse (ör. bağlantı koptu, anahtar geçersiz) */
+    public function failing(): bool
+    {
+        $last = ChannelPost::where('channel', $this->key())->latest('id')->limit(3)->pluck('remote_id');
+
+        return $last->count() === 3 && $last->filter()->isEmpty();
+    }
+
+    /** Üst üste hata: yöneticilere günde en fazla bir bildirim (panel zili) */
+    private function alertIfFailing(): void
+    {
+        if ($this->failing() && $this->setting('alerted_on') !== now()->toDateString()) {
+            $this->put('alerted_on', now()->toDateString());
+            \App\Support\Notify::admins('system', __(':name gönderimi hata veriyor', ['name' => $this->name()]),
+                Str::limit((string) ChannelPost::where('channel', $this->key())->latest('id')->value('error'), 200),
+                route('channels.index', $this->key()));
+        }
     }
 
     /** Saat başı: blog ve aktivite haklarını kalan saatlere rastgele yayarak gönderir */
