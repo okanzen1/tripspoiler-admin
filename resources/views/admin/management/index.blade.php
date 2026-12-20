@@ -207,6 +207,7 @@
         }
         // Kutular: anahtar → içindeki bölümler (listede olmayanlar Genel'e düşer)
         $boxes = [
+            'management_site_order' => ['title' => __('Site düzeni'), 'keys' => ['pages', 'site-settings']],
             'management_social_order' => ['title' => __('Sosyal medya'), 'keys' => ['pinterest', 'instagram', 'tiktok', 'social-media']],
             'management_image_order' => ['title' => __('Resim işlemleri'), 'keys' => ['chatgpt-script', 'media-trash']],
         ];
