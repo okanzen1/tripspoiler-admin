@@ -81,7 +81,7 @@ class TumblrController extends Controller
             return redirect()->route('tumblr.index')->with('error', $e->getMessage());
         }
 
-        return redirect()->route('tumblr.index')->with('success', __('Tumblr bağlandı. Bloglar günde :count tane otomatik gidecek.', ['count' => Tumblr::daily()]));
+        return redirect()->route('tumblr.index')->with('success', __('Tumblr bağlandı. Günde :blogs blog + :activities aktivite otomatik gidecek.', ['blogs' => Tumblr::daily(), 'activities' => Tumblr::dailyActivities()]));
     }
 
     public function disconnect()

@@ -128,7 +128,7 @@ class Tumblr
             }
             $summary = self::plain($blog->getTranslation('excerpt', 'en', false) ?: $blog->getTranslation('meta_description', 'en', false));
 
-            return [(string) $blog->getTranslation('title', 'en', false), $summary, [], $blog->siteUrl(), 'Read the full guide on TripSpoiler →', self::blogTags($blog)];
+            return [(string) $blog->getTranslation('title', 'en', false), $summary, [], $blog->siteUrl(), 'Read the full guide on TripSpoiler →', self::blogTags($blog), $blog->coverUrl()];
         });
     }
 
@@ -144,34 +144,56 @@ class Tumblr
             $highlights = collect(preg_split('/\r\n|\r|\n/', (string) $activity->getTranslation('highlights', 'en', false)))
                 ->map(fn ($l) => self::plain($l))->filter()->take(4)->values()->all();
 
-            return [(string) $activity->getTranslation('name', 'en', false), $summary, $highlights, $activity->siteUrl(), 'See details on TripSpoiler →', self::activityTags($activity)];
+            return [(string) $activity->getTranslation('name', 'en', false), $summary, $highlights, $activity->siteUrl(), 'See details on TripSpoiler →', self::activityTags($activity), $activity->cover?->url()];
         });
     }
 
-    /** Ortak gönderim: $prepare [başlık, özet, maddeler, bağlantı, link yazısı, etiketler] verir */
+    /**
+     * Ortak gönderim: $prepare [başlık, özet, maddeler, bağlantı, link yazısı, etiketler, resim] verir.
+     * Resim, bağlantı kartının resmi olur (tıklayan sitemize gelir). Tumblr kartta resmi kabul etmezse resim ayrı blok
+     * olarak, o da olmazsa resimsiz denenir.
+     */
     private function post(TumblrPost $post, \Closure $prepare): TumblrPost
     {
         try {
-            [$title, $summary, $bullets, $url, $more, $tags] = $prepare();
-            $content = [
-                // bağlantı kartı: resmi sayfanın paylaşım resminden (og:image) Tumblr kendisi alır
-                ['type' => 'link', 'url' => $url, 'title' => Str::limit(trim($title), 137), 'description' => Str::limit($summary, 137)],
-            ];
-            if ($summary !== '') {
-                $content[] = ['type' => 'text', 'text' => Str::limit($summary, 1000)];
+            [$title, $summary, $bullets, $url, $more, $tags, $image] = $prepare();
+            $title = Str::limit(trim($title), 137);
+            $card = ['type' => 'link', 'url' => $url, 'title' => $title, 'description' => Str::limit($summary, 137), 'site_name' => 'TripSpoiler'];
+            $media = $image ? [['url' => $image, 'type' => self::mime($image), 'width' => 1200, 'height' => 800]] : null;
+
+            $rest = [];
+            // özet kartta kısaltıldıysa tamamı ayrıca yazılır (yoksa aynı metin iki kez görünür)
+            if (mb_strlen($summary) > 137) {
+                $rest[] = ['type' => 'text', 'text' => Str::limit($summary, 1000)];
             }
             foreach ($bullets as $line) {
-                $content[] = ['type' => 'text', 'subtype' => 'unordered-list-item', 'text' => Str::limit($line, 300)];
+                $rest[] = ['type' => 'text', 'subtype' => 'unordered-list-item', 'text' => Str::limit($line, 300)];
             }
-            $content[] = ['type' => 'text', 'text' => $more, 'formatting' => [
+            $rest[] = ['type' => 'text', 'text' => $more, 'formatting' => [
                 ['start' => 0, 'end' => mb_strlen($more), 'type' => 'link', 'url' => $url],
             ]];
 
-            $response = $this->request('post', '/blog/'.self::blogName().'.tumblr.com/posts', [
-                'content' => $content,
-                'state' => 'published',
-                'tags' => implode(',', $tags),
-            ]);
+            $variants = $media ? [
+                array_merge([$card + ['poster' => $media]], $rest),
+                array_merge([['type' => 'image', 'media' => $media, 'alt_text' => $title], $card], $rest),
+                array_merge([$card], $rest),
+            ] : [array_merge([$card], $rest)];
+
+            foreach ($variants as $i => $content) {
+                try {
+                    $response = $this->request('post', '/blog/'.self::blogName().'.tumblr.com/posts', [
+                        'content' => $content,
+                        'state' => 'published',
+                        'tags' => implode(',', $tags),
+                    ]);
+                    break;
+                } catch (\RuntimeException $e) {
+                    // yalnızca "istek hatalı" (resim kabul edilmedi) durumunda sıradaki biçim denenir
+                    if ($e->getCode() !== 400 || $i === count($variants) - 1) {
+                        throw $e;
+                    }
+                }
+            }
             $post->post_id = (string) ($response['id'] ?? $response['id_string'] ?? '');
             if ($post->post_id === '') {
                 throw new \RuntimeException(__('Tumblr gönderi numarası dönmedi.'));
@@ -183,6 +205,16 @@ class Tumblr
         $post->save();
 
         return $post;
+    }
+
+    private static function mime(string $url): string
+    {
+        return match (strtolower(pathinfo(parse_url($url, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION))) {
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif',
+            default => 'image/jpeg',
+        };
     }
 
     private static function plain(mixed $text): string
