@@ -4,7 +4,7 @@
 // ChatGPT'de resmi kopyalayıp panelde Ctrl+V yapınca resim, son kullanılan resim alanına yerleşir.
 import { t } from './i18n';
 import { toast } from './toast';
-import { cancelMany, countType, generate, generateMany, lane, moveType, openChatGpt, queueSize, register, setPacker, stopAll, typeOf, untried } from './chatgpt-queue';
+import { cancelMany, countType, generate, generateMany, lane, moveType, openChatGpt, queueSize, register, setPacker, stopAll, typeOf, unpause, untried } from './chatgpt-queue';
 import { engineName } from './image-engine';
 
 const RULES = [
@@ -466,6 +466,9 @@ function allButton(holder) {
             if (button.dataset.do === 'add') {
                 const jobs = addable().map((job) => ({ key: job.key, statusUrl: job.statusUrl, url: job.url() }));
                 if (jobs.length) generateMany(jobs, !serverJobs, engine);
+            } else if (button.dataset.do === 'retry') {
+                unpause(engine);
+                toast(t(':engine şimdi deneniyor. Sınır gerçekten doluysa 1 saat sonra yeniden dener.', { engine: engineName(engine) }));
             } else if (button.dataset.do === 'take') {
                 const moved = moveType(pageType, engine);
                 toast(t(':n :type resmi :engine sırasına alındı.', { n: moved, type: typeName, engine: engineName(engine) }));
@@ -484,7 +487,7 @@ function allButton(holder) {
         const left = queueSize(engine);
         const info = lane(engine);
         const status = info.running ? t('Şimdi: :title', { title: info.running })
-            : info.pausedUntil ? t('Günlük sınır dolu · saat :time\'de devam eder', { time: info.pausedUntil })
+            : info.pausedUntil ? t('Sınır dedi · saat :time\'de tekrar dener', { time: info.pausedUntil })
             : left ? t('Sıradakini açıyor…') : t('Boş · eksikleri ekleyince başlar');
         const addLabel = more ? t(':n :type resmini ekle', { n: more, type: typeName }) : t('Eklenecek :type resmi yok', { type: typeName });
         const addTip = more ? t('Resmi olmayan :n :type, :engine sırasına eklenir. Onları sadece :engine yapar; öbür sıraya dokunulmaz.', { n: more, type: typeName, engine: name }) : t('Resmi olmayan :type kalmadı ya da hepsi zaten bir sırada.', { type: typeName });
@@ -508,6 +511,7 @@ function allButton(holder) {
                 + (typeLine ? `<p class="-mt-1 text-[11px] text-slate-500">${esc(typeLine)}</p>` : '')
                 + '<div class="flex gap-2">'
                 + `<button type="button" data-do="add" ${more ? '' : 'disabled'} data-tip="${esc(addTip)}" class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white shadow-sm transition disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none ${c.add}">${svg(PLUS, 'size-3.5')}<span>${esc(addLabel)}</span></button>`
+                + (info.pausedUntil ? `<button type="button" data-do="retry" data-tip="${esc(info.pauseText ? t(':engine şunu demişti: :text', { engine: name, text: info.pauseText }) : t('Beklemeden hemen dene'))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-orange-800 ring-1 ring-orange-200 transition hover:bg-orange-50"><span>${esc(t('Şimdi dene'))}</span></button>` : '')
                 + (left ? `<button type="button" data-do="stop" data-tip="${esc(t('Sadece :engine sırası durur; öbür sıra devam eder', { engine: name }))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-50">${svg(STOP, 'size-3')}<span>${esc(t('Durdur'))}</span></button>` : '')
                 + '</div>'
                 + (otherOfType ? `<button type="button" data-do="take" data-tip="${esc(t('Öbür sırada bekleyen :type resimleri bu sıraya geçer (o an üretilen biter)', { type: typeName }))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ring-1 transition ${c.soft}">${svg('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 'size-3.5')}<span>${esc(takeLabel)}</span></button>` : '');

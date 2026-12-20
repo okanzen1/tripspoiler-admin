@@ -165,8 +165,11 @@ async function pump() {
                 } else if (failed && LIMIT.test(status.error || '') && DAILY.test(status.error || '')) {
                     // Günlük sınır: bu sıra söylenen saate kadar bekler (diğer sıra devam eder)
                     const wasPaused = pausedFor(queue, engineKey);
-                    queue.paused[engineKey] = Math.max(queue.paused[engineKey] || 0, Date.now() + waitFrom(status.error));
-                    if (!wasPaused) toast(t(':engine\'nin günlük resim sınırı doldu. Bu resim yapılamadı; :engine sırası saat :time\'de kendiliğinden devam eder.', { engine, time: clock(queue.paused[engineKey]) }), true);
+                    // En fazla 1 saat beklenir, sonra 1 resim denenir (söylenen süre yanlış / erken açılmış olabilir; denemek bedava).
+                    // ChatGPT'nin kendi yazısı saklanır: kartta "neden bekliyor" diye görünür.
+                    queue.paused[engineKey] = Math.max(queue.paused[engineKey] || 0, Date.now() + Math.min(waitFrom(status.error), 60 * 60 * 1000));
+                    queue.pauseText = { ...(queue.pauseText || {}), [engineKey]: String(status.error || '').slice(0, 300) };
+                    if (!wasPaused) toast(t(':engine resim sınırına ulaştığını söyledi. :engine sırası saat :time\'de bir kez daha dener; istersen kartta "Şimdi dene"ye bas.', { engine, time: clock(queue.paused[engineKey]) }), true);
                 } else if (gone) {
                     toast(t(':engine sekmesi kapandı, sıradakine geçiliyor.', { engine }));
                 } else {
@@ -325,6 +328,7 @@ export function lane(engine) {
         running: running ? (titleOf(running) || t('bir resim')) : null,
         startedAt: running?.startedAt ?? null,
         pausedUntil: pausedFor(queue, engine) ? clock(queue.paused[engine]) : null,
+        pauseText: pausedFor(queue, engine) ? (queue.pauseText?.[engine] || '') : '',
         done: queue.done[engine] || 0,
         waiting: queue.waiting.filter((entry) => engineOf(entry) === engine).length,
     };
