@@ -298,7 +298,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::post('/pinterest/tekrar-dene', [\App\Http\Controllers\PinterestController::class, 'retryFailed'])->name('pinterest.retry');
     Route::post('/pinterest/blog/{blog}', [\App\Http\Controllers\PinterestController::class, 'send'])->middleware('throttle:20,1')->name('pinterest.send');
     Route::post('/pinterest/aktivite/{activity}', [\App\Http\Controllers\PinterestController::class, 'sendActivity'])->middleware('throttle:20,1')->name('pinterest.send-activity');
-    // Tumblr: bağlantı ve günlük sayı; yayındaki bloglar sırayla bağlantı gönderisi olarak gider (App\Services\Tumblr)
+    // Tumblr: bağlantı ve günlük sayı; yayındaki bloglar ve aktiviteler sırayla bağlantı gönderisi olarak gider (App\Services\Tumblr)
     Route::controller(\App\Http\Controllers\TumblrController::class)->prefix('tumblr')->name('tumblr.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::put('/uygulama', 'saveApp')->name('app');
@@ -308,6 +308,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
         Route::put('/ayarlar', 'saveSettings')->name('settings');
         Route::post('/tekrar-dene', 'retryFailed')->name('retry');
         Route::post('/blog/{blog}', 'send')->middleware('throttle:20,1,tumblr-send')->name('send');
+        Route::post('/aktivite/{activity}', 'sendActivity')->middleware('throttle:20,1,tumblr-send')->name('send-activity');
     });
     // Instagram: sitedeki sosyal medya bölümünde hesabın son paylaşımları (App\Services\Instagram)
     // throttle'ların 3. değeri ayrı sayaç: yoksa kullanıcının tüm sınırlı istekleri (açık sekmelerin arka plan istekleri) aynı sayacı doldurur

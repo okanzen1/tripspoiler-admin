@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
- * Yönetim › Tumblr: uygulama bilgileri, "Tumblr'a bağlan", günlük sayı; gönderilen / sıradaki / gönderilemeyen bloglar.
+ * Yönetim › Tumblr: uygulama bilgileri, "Tumblr'a bağlan", günlük sayılar; gönderilen / sıradaki / gönderilemeyen bloglar ve aktiviteler.
  */
 class TumblrController extends Controller
 {
@@ -30,12 +30,15 @@ class TumblrController extends Controller
             'enabled' => Tumblr::enabled(),
             'daily' => Tumblr::daily(),
             'redirectUri' => Tumblr::redirectUri(),
+            'dailyActivities' => Tumblr::dailyActivities(),
             'sentToday' => Tumblr::sentToday(),
             'queueCount' => Tumblr::queue()->count(),
             'next' => Tumblr::queue()->limit(10)->get(),
+            'activityQueueCount' => Tumblr::activityQueue()->count(),
+            'nextActivities' => Tumblr::activityQueue()->with('city')->limit(10)->get(),
             'sentCount' => TumblrPost::sent()->count(),
-            'sent' => TumblrPost::sent()->with('blog')->latest('id')->limit(50)->get(),
-            'failed' => TumblrPost::failed()->with('blog')->latest('id')->limit(20)->get(),
+            'sent' => TumblrPost::sent()->with(['blog', 'activity'])->latest('id')->limit(50)->get(),
+            'failed' => TumblrPost::failed()->with(['blog', 'activity'])->latest('id')->limit(20)->get(),
         ]);
     }
 
@@ -93,16 +96,18 @@ class TumblrController extends Controller
         $data = $request->validate([
             'blog' => ['nullable', 'string', Rule::in(Tumblr::blogs())],
             'daily' => ['required', 'integer', 'between:1,20'],
+            'daily_activities' => ['required', 'integer', 'between:0,20'],
             'enabled' => ['boolean'],
         ]);
         if (filled($data['blog'] ?? null)) {
             Setting::put('tumblr_blog', $data['blog']);
         }
         Setting::put('tumblr_daily', (string) $data['daily']);
+        Setting::put('tumblr_daily_activities', (string) $data['daily_activities']);
         Setting::put('tumblr_enabled', $request->boolean('enabled') ? '1' : '0');
 
         return back()->with('success', $request->boolean('enabled')
-            ? __('Kaydedildi. Bloglar günde :count tane gidecek.', ['count' => $data['daily']])
+            ? __('Kaydedildi. Günde :blogs blog + :activities aktivite gidecek.', ['blogs' => $data['daily'], 'activities' => $data['daily_activities']])
             : __('Kaydedildi. Otomatik gönderim kapalı.'));
     }
 
@@ -119,12 +124,25 @@ class TumblrController extends Controller
             : __('Gönderilemedi: :error', ['error' => $post->error]));
     }
 
+    /** Sırayı beklemeden bir aktiviteyi hemen gönder */
+    public function sendActivity(\App\Models\Activity $activity)
+    {
+        if (! Tumblr::connected()) {
+            return back()->with('error', __('Önce Tumblr\'a bağlan.'));
+        }
+        $post = $this->tumblr->sendActivity($activity, manual: true);
+
+        return back()->with($post->post_id ? 'success' : 'error', $post->post_id
+            ? __('Aktivite Tumblr\'a gönderildi.')
+            : __('Gönderilemedi: :error', ['error' => $post->error]));
+    }
+
     /** Gönderilemeyenlerin hata kayıtlarını siler: hemen yeniden sıraya girerler */
     public function retryFailed()
     {
-        $count = TumblrPost::failed()->distinct()->count('blog_id');
+        $count = TumblrPost::failed()->distinct()->count('blog_id') + TumblrPost::failed()->distinct()->count('activity_id');
         TumblrPost::failed()->delete();
 
-        return back()->with('success', __(':count blog tekrar sıraya alındı.', ['count' => $count]));
+        return back()->with('success', __(':count kayıt tekrar sıraya alındı.', ['count' => $count]));
     }
 }

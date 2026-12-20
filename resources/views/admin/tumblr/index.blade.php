@@ -12,7 +12,7 @@
 
 @section('header')
     <x-admin.page-header :title="__('Tumblr')" :breadcrumb="['Yönetim' => route('management.index')]"
-        :description="__('Yayındaki blog yazıları sırayla Tumblr blogumuza gider: bağlantı kartı (resim ve başlık), kısa özet, \'devamını oku\' linki ve şehir etiketleri. Yazının tamamı gitmez. Her blog bir kez gider.')">
+        :description="__('Yayındaki blog yazıları ve aktiviteler sırayla Tumblr blogumuza gider: bağlantı kartı (resim ve başlık), kısa özet, sitedeki sayfanın linki ve etiketler (ilk 5: şehir, ülke; sonra konu). Yazının tamamı gitmez. Her kayıt bir kez gider.')">
         <x-slot:icon><path d="M14 3v4h4v3h-4v6c0 1.5.8 2 2 2h2v3h-3c-3 0-5-1.5-5-5v-6H7V7c2 0 3.5-1.5 4-4z" /></x-slot:icon>
     </x-admin.page-header>
 @endsection
@@ -25,10 +25,10 @@
             <div>
                 <p class="text-xs font-bold uppercase tracking-[0.18em] text-white/60">{{ __('Toplam gönderilen') }}</p>
                 <p class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{{ $sentCount }}
-                    <span class="text-lg font-semibold text-white/80">· {{ __('bugün :sent / :daily', ['sent' => $sentToday, 'daily' => $daily]) }}</span></p>
+                    <span class="text-lg font-semibold text-white/80">· {{ __('bugün :sent / :daily', ['sent' => $sentToday, 'daily' => $daily + $dailyActivities]) }}</span></p>
                 <p class="mt-1 max-w-xl text-sm text-white/80">
                     @if ($ready)
-                        {{ __(':blog.tumblr.com blogunda, 10:00–20:00 arası. Sırada :count blog var.', ['blog' => $blog, 'count' => $queueCount]) }}
+                        {{ __(':blog.tumblr.com blogunda, günde :blogs blog + :activities aktivite, 10:00–20:00 arası.', ['blog' => $blog, 'blogs' => $daily, 'activities' => $dailyActivities]) }}
                     @elseif ($connected)
                         {{ __('Bağlı; otomatik gönderimi açınca başlar.') }}
                     @else
@@ -108,8 +108,9 @@
                             </select>
                         </label>
                     @endif
-                    <x-admin.input name="daily" type="number" :label="__('Günde kaç blog')" :value="$daily" min="1" max="20" required
-                        :hint="__('Yeni hesap spam sayılmasın diye 2 ile başla; birkaç hafta sonra artırabilirsin.')" />
+                    <x-admin.input name="daily" type="number" :label="__('Günde kaç blog')" :value="$daily" min="1" max="20" required />
+                    <x-admin.input name="daily_activities" type="number" :label="__('Günde kaç aktivite')" :value="$dailyActivities" min="0" max="20" required
+                        :hint="__('Yeni hesap spam sayılmasın diye 2 + 2 ile başla; birkaç hafta sonra artırabilirsin. 0: aktivite gitmez.')" />
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
                         <input type="hidden" name="enabled" value="0">
                         <input type="checkbox" name="enabled" value="1" @checked($enabled) class="size-4 accent-[#001935]">
@@ -133,7 +134,7 @@
             <ul class="divide-y divide-slate-100">
                 @foreach ($failed as $post)
                     <li class="px-6 py-3 text-sm">
-                        <p class="font-medium text-slate-800">{{ $post->blog?->getTranslation('title', 'en', false) }}</p>
+                        <p class="font-medium text-slate-800">{{ $post->title() }} <span class="text-xs font-normal text-slate-400">· {{ $post->activity_id ? __('Aktivite') : __('Blog') }}</span></p>
                         <p class="mt-0.5 text-xs text-red-600">{{ $post->created_at->format('d.m.Y H:i') }} · {{ $post->error }}</p>
                     </li>
                 @endforeach
@@ -143,7 +144,7 @@
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
         <x-admin.card class="overflow-hidden">
-            <h2 class="border-b border-slate-100 px-6 py-4 text-sm font-semibold text-slate-900">{{ __('Sıradakiler (:count)', ['count' => $queueCount]) }}</h2>
+            <h2 class="border-b border-slate-100 px-6 py-4 text-sm font-semibold text-slate-900">{{ __('Sıradaki bloglar (:count)', ['count' => $queueCount]) }}</h2>
             <ul class="divide-y divide-slate-100">
                 @forelse ($next as $item)
                     <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
@@ -162,13 +163,32 @@
         </x-admin.card>
 
         <x-admin.card class="overflow-hidden">
+            <h2 class="border-b border-slate-100 px-6 py-4 text-sm font-semibold text-slate-900">{{ __('Sıradaki aktiviteler (:count)', ['count' => $activityQueueCount]) }}</h2>
+            <ul class="divide-y divide-slate-100">
+                @forelse ($nextActivities as $item)
+                    <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
+                        <span class="min-w-0 truncate text-slate-800">{{ $item->getTranslation('name', 'en', false) }} <span class="text-xs text-slate-400">· {{ $item->city?->name }}</span></span>
+                        @if ($connected)
+                            <form method="POST" action="{{ route('tumblr.send-activity', $item) }}" class="shrink-0">
+                                @csrf
+                                <button type="submit" class="text-xs font-semibold text-brand-900 hover:underline">{{ __('Şimdi gönder') }}</button>
+                            </form>
+                        @endif
+                    </li>
+                @empty
+                    <li class="px-6 py-4 text-sm text-slate-500">{{ __('Sırada aktivite yok.') }}</li>
+                @endforelse
+            </ul>
+        </x-admin.card>
+
+        <x-admin.card class="overflow-hidden lg:col-span-2">
             <h2 class="border-b border-slate-100 px-6 py-4 text-sm font-semibold text-slate-900">{{ __('Gönderilenler') }}</h2>
             <ul class="divide-y divide-slate-100">
                 @forelse ($sent as $post)
                     <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
                         <span class="min-w-0">
-                            <span class="block truncate text-slate-800">{{ $post->blog?->getTranslation('title', 'en', false) }}</span>
-                            <span class="text-xs text-slate-500">{{ $post->created_at->format('d.m.Y H:i') }}{{ $post->manual ? ' · ' . __('elle') : '' }}</span>
+                            <span class="block truncate text-slate-800">{{ $post->title() }}</span>
+                            <span class="text-xs text-slate-500">{{ $post->activity_id ? __('Aktivite') : __('Blog') }} · {{ $post->created_at->format('d.m.Y H:i') }}{{ $post->manual ? ' · ' . __('elle') : '' }}</span>
                         </span>
                         @if ($post->url())
                             <a href="{{ $post->url() }}" target="_blank" rel="noopener" class="shrink-0 text-xs font-semibold text-brand-900 hover:underline">{{ __('Tumblr\'da gör ↗') }}</a>

@@ -107,10 +107,10 @@
             [
                 'key' => 'tumblr',
                 'title' => 'Tumblr',
-                'description' => 'Yayındaki blogları sırayla Tumblr blogumuza bağlantı olarak gönder.',
+                'description' => 'Yayındaki blogları ve aktiviteleri sırayla, etiketleriyle Tumblr blogumuza gönder.',
                 'url' => route('tumblr.index'),
                 'stat' => \App\Services\Tumblr::connected()
-                    ? (\App\Services\Tumblr::enabled() ? __('Açık · günde :count', ['count' => \App\Services\Tumblr::daily()]) : __('Kapalı'))
+                    ? (\App\Services\Tumblr::enabled() ? __('Açık · günde :count', ['count' => \App\Services\Tumblr::daily() + \App\Services\Tumblr::dailyActivities()]) : __('Kapalı'))
                     : __('Bağlı değil'),
                 'warn' => !\App\Services\Tumblr::connected() || !\App\Services\Tumblr::enabled(),
                 'color' => \App\Support\SectionColor::forRoute('tumblr'),

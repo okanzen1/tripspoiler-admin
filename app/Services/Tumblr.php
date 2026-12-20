@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Activity;
 use App\Models\Blog;
 use App\Models\Setting;
 use App\Models\TumblrPost;
@@ -15,7 +16,9 @@ use Illuminate\Support\Str;
  * Yazının tamamı gitmez (aynı yazı iki yerde olmasın).
  *
  * Otomatik sıra (php artisan tumblr:send, saat başı): yayında + kapaklı, daha önce gönderilmemiş bloglar, yeniden eskiye;
- * günde en fazla "tumblr_daily" (varsayılan 2: yeni hesap spam sayılmasın), 10:00–20:00 arasına yayılır.
+ * ve sitede görünen aktiviteler (popülerler önce); günde "tumblr_daily" blog + "tumblr_daily_activities" aktivite
+ * (varsayılan 2 + 2: yeni hesap spam sayılmasın), 10:00–20:00 arasına yayılır. Etiketler: ilk 5'i şehir/ülke (Tumblr
+ * aramada ilk 5'i kullanır), sonra konu (başlıktaki kelimelerden), blogun kendi etiketleri ve genel seyahat etiketleri.
  */
 class Tumblr
 {
@@ -119,23 +122,47 @@ class Tumblr
     /** Blogu Tumblr'a gönderir; sonucu (başarılı ya da hatalı) kaydeder. Bir blog yalnızca bir kez gider. */
     public function send(Blog $blog, bool $manual = false): TumblrPost
     {
-        $post = new TumblrPost(['blog_id' => $blog->id, 'manual' => $manual]);
-        try {
+        return $this->post(new TumblrPost(['blog_id' => $blog->id, 'manual' => $manual]), function () use ($blog) {
             if ($blog->tumblrPosts()->whereNotNull('post_id')->exists()) {
                 throw new \RuntimeException(__('Bu blog zaten Tumblr\'a gönderildi.'));
             }
-            $title = trim((string) $blog->getTranslation('title', 'en', false));
-            $summary = trim(strip_tags((string) ($blog->getTranslation('excerpt', 'en', false) ?: $blog->getTranslation('meta_description', 'en', false))));
-            $url = $blog->siteUrl();
+            $summary = self::plain($blog->getTranslation('excerpt', 'en', false) ?: $blog->getTranslation('meta_description', 'en', false));
 
+            return [(string) $blog->getTranslation('title', 'en', false), $summary, [], $blog->siteUrl(), 'Read the full guide on TripSpoiler →', self::blogTags($blog)];
+        });
+    }
+
+    /** Aktiviteyi (tur, bilet, şehir kartı) gönderir: ad, kısa açıklama, öne çıkanlar, sitedeki sayfası. Bir kez gider. */
+    public function sendActivity(Activity $activity, bool $manual = false): TumblrPost
+    {
+        return $this->post(new TumblrPost(['activity_id' => $activity->id, 'manual' => $manual]), function () use ($activity) {
+            if ($activity->tumblrPosts()->whereNotNull('post_id')->exists()) {
+                throw new \RuntimeException(__('Bu aktivite zaten Tumblr\'a gönderildi.'));
+            }
+            $summary = self::plain($activity->getTranslation('meta_description', 'en', false))
+                ?: Str::limit(self::plain($activity->getTranslation('description', 'en', false)), 400);
+            $highlights = collect(preg_split('/\r\n|\r|\n/', (string) $activity->getTranslation('highlights', 'en', false)))
+                ->map(fn ($l) => self::plain($l))->filter()->take(4)->values()->all();
+
+            return [(string) $activity->getTranslation('name', 'en', false), $summary, $highlights, $activity->siteUrl(), 'See details on TripSpoiler →', self::activityTags($activity)];
+        });
+    }
+
+    /** Ortak gönderim: $prepare [başlık, özet, maddeler, bağlantı, link yazısı, etiketler] verir */
+    private function post(TumblrPost $post, \Closure $prepare): TumblrPost
+    {
+        try {
+            [$title, $summary, $bullets, $url, $more, $tags] = $prepare();
             $content = [
-                // bağlantı kartı: resim ve site adı sayfanın paylaşım bilgilerinden (og:image) gelir
-                ['type' => 'link', 'url' => $url, 'title' => Str::limit($title, 137), 'description' => Str::limit($summary, 137)],
+                // bağlantı kartı: resmi sayfanın paylaşım resminden (og:image) Tumblr kendisi alır
+                ['type' => 'link', 'url' => $url, 'title' => Str::limit(trim($title), 137), 'description' => Str::limit($summary, 137)],
             ];
             if ($summary !== '') {
                 $content[] = ['type' => 'text', 'text' => Str::limit($summary, 1000)];
             }
-            $more = 'Read the full guide on TripSpoiler →';
+            foreach ($bullets as $line) {
+                $content[] = ['type' => 'text', 'subtype' => 'unordered-list-item', 'text' => Str::limit($line, 300)];
+            }
             $content[] = ['type' => 'text', 'text' => $more, 'formatting' => [
                 ['start' => 0, 'end' => mb_strlen($more), 'type' => 'link', 'url' => $url],
             ]];
@@ -143,7 +170,7 @@ class Tumblr
             $response = $this->request('post', '/blog/'.self::blogName().'.tumblr.com/posts', [
                 'content' => $content,
                 'state' => 'published',
-                'tags' => implode(',', self::tags($blog)),
+                'tags' => implode(',', $tags),
             ]);
             $post->post_id = (string) ($response['id'] ?? $response['id_string'] ?? '');
             if ($post->post_id === '') {
@@ -158,27 +185,128 @@ class Tumblr
         return $post;
     }
 
-    /** Etiketler: şehir, ülke, blogun kendi etiketleri ve genel seyahat etiketleri (en fazla 15) */
-    public static function tags(Blog $blog): array
+    private static function plain(mixed $text): string
     {
-        $tags = collect();
-        $cities = $blog->cities()->with('country')->get();
+        return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $text))));
+    }
+
+    /**
+     * Konu kelimesi → etiket (İngilizce başlıkta aranır). Tumblr aramada ilk 5 etiketi kullanır; bunlar 5'ten sonra gelir.
+     */
+    private const TOPIC_TAGS = [
+        'itinerary|days in|day in|weekend in' => ['travel itinerary', 'city break'],
+        'airport' => ['airport transfer', 'travel tips'],
+        'christmas' => ['christmas markets', 'christmas travel', 'winter travel'],
+        'new year' => ['new years eve', 'winter travel'],
+        'winter|snow|ski' => ['winter travel'],
+        'summer|beach|beaches' => ['summer travel', 'beach'],
+        'spring|cherry blossom' => ['spring travel'],
+        'autumn|fall foliage' => ['autumn travel'],
+        'food|eat|restaurant|restaurants|dishes|cuisine|cafe|cafes|coffee' => ['food travel', 'foodie', 'local food'],
+        'street food' => ['street food'],
+        'wine|beer|brewery' => ['wine and beer', 'food travel'],
+        'budget|cheap|free|save money' => ['budget travel', 'travel on a budget'],
+        'day trip|day trips|from' => ['day trip'],
+        'museum|museums|gallery|art' => ['museums', 'art'],
+        'castle|palace|cathedral|church|history|ancient|ruins' => ['history', 'architecture'],
+        'hidden gem|hidden gems|secret|secrets|off the beaten path' => ['hidden gems', 'off the beaten path'],
+        'pass|passes|city card' => ['city pass', 'sightseeing'],
+        'ticket|tickets' => ['tickets', 'sightseeing'],
+        'tour|tours' => ['tours', 'sightseeing'],
+        'cruise|boat|canal|river' => ['boat tour', 'cruise'],
+        'skip the line|skip-the-line|fast track' => ['skip the line'],
+        'transport|metro|train|bus|tram|ferry' => ['public transport', 'travel tips'],
+        'where to stay|hotel|neighbourhood|neighborhood' => ['where to stay', 'hotels'],
+        'family|kids|children' => ['family travel', 'travel with kids'],
+        'solo' => ['solo travel'],
+        'romantic|honeymoon|couple' => ['romantic getaway', 'couples travel'],
+        'nightlife|bar|bars|night' => ['nightlife'],
+        'view|views|viewpoint|sunset|rooftop' => ['views', 'sunset'],
+        'hike|hiking|nature|mountain|mountains|lake|park' => ['nature', 'hiking'],
+        'shopping|market|markets' => ['shopping', 'markets'],
+        'photo|instagram' => ['travel photography', 'instagrammable places'],
+        'safe|safety|scam|scams|tips|mistakes|etiquette|packing' => ['travel tips', 'travel advice'],
+        'worth it|vs' => ['travel advice'],
+        'zoo|aquarium|theme park|disneyland' => ['family travel', 'theme parks'],
+    ];
+
+    /** Şehir etiketleri (aramada ilk 5 sayılır): şehir, "şehir travel", "things to do in şehir", ülke */
+    private static function placeTags(iterable $cities): array
+    {
+        $first = [];
+        $more = [];
+        foreach ($cities as $i => $city) {
+            $country = $city->country?->name;
+            if ($i === 0) {
+                $first = array_filter([$city->name, $city->name.' travel', 'things to do in '.$city->name, $country]);
+                $more = array_filter([$country ? $country.' travel' : null, 'visit '.$city->name]);
+            } else {
+                $more[] = $city->name;
+                $more[] = $country;
+            }
+        }
+
+        return [$first, array_filter($more)];
+    }
+
+    private static function topicTags(string $text): array
+    {
+        $text = mb_strtolower($text);
+        $out = [];
+        foreach (self::TOPIC_TAGS as $words => $tags) {
+            // tam kelime: "skip" "ski", "Barcelona" "bar" sayılmasın
+            $pattern = '/\b(?:'.implode('|', array_map(fn ($w) => preg_quote(trim($w), '/'), explode('|', $words))).')\b/u';
+            if (preg_match($pattern, $text)) {
+                array_push($out, ...$tags);
+            }
+        }
+
+        return $out;
+    }
+
+    /** En fazla 30 etiket (Tumblr sınırı), tekrar yok; ilk 5 en önemliler */
+    private static function cleanTags(iterable $tags): array
+    {
+        return collect($tags)->map(fn ($t) => trim(str_replace([',', '#', '"'], '', (string) $t)))
+            ->filter(fn ($t) => $t !== '' && mb_strlen($t) <= 60)
+            ->unique(fn ($t) => mb_strtolower($t))->take(30)->values()->all();
+    }
+
+    public static function blogTags(Blog $blog): array
+    {
+        $cities = $blog->cities()->with('country')->orderBy('name')->get();
         if ($cities->isEmpty() && $blog->city) {
             $cities = collect([$blog->city->loadMissing('country')]);
         }
-        foreach ($cities->take(3) as $city) {
-            $tags->push($city->name, $city->name.' travel');
-            if ($city->country) {
-                $tags->push($city->country->getTranslation('name', 'en', false) ?: $city->country->name);
-            }
-        }
+        [$first, $more] = self::placeTags($cities->take(3)->values());
         $own = $blog->getTranslation('tags', 'en', false);
         $own = is_array($own) ? $own : explode(',', (string) $own);
-        $tags = $tags->concat($own)->concat(['travel', 'travel tips', 'travel guide', 'wanderlust', 'travel inspiration']);
+        $kind = $blog->kind === 'news' ? ['travel news'] : ['travel guide', 'city guide'];
 
-        return $tags->map(fn ($t) => trim(str_replace([',', '#'], '', (string) $t)))
-            ->filter(fn ($t) => $t !== '' && mb_strlen($t) <= 60)
-            ->unique(fn ($t) => mb_strtolower($t))->take(15)->values()->all();
+        return self::cleanTags(array_merge(
+            $first, ['travel'], $more, $kind,
+            self::topicTags($blog->getTranslation('title', 'en', false).' '.$blog->getTranslation('excerpt', 'en', false)),
+            $own,
+            ['travel tips', 'travel blog', 'wanderlust', 'bucket list', 'vacation', 'explore', 'travel inspiration'],
+        ));
+    }
+
+    public static function activityTags(Activity $activity): array
+    {
+        $activity->loadMissing('city.country');
+        [$first, $more] = self::placeTags($activity->city ? [$activity->city] : []);
+        $city = $activity->city?->name;
+        $type = match ($activity->type?->value) {
+            'pass' => ['city pass', 'sightseeing pass', $city ? $city.' pass' : null],
+            'package' => ['travel deals', 'combo tickets'],
+            default => [$city ? $city.' tours' : null, 'tours and activities'],
+        };
+
+        return self::cleanTags(array_merge(
+            $first, ['travel'], $more, array_filter($type),
+            self::topicTags($activity->getTranslation('name', 'en', false).' '.$activity->getTranslation('meta_description', 'en', false)),
+            ['things to do', 'sightseeing', 'travel tips', 'bucket list', 'vacation', 'wanderlust', 'explore'],
+        ));
     }
 
     /** Otomatik sıra: yayında, kapaklı (resimsiz blog sitede görünmez), hiç gönderilmemiş; yeniden eskiye */
@@ -192,12 +320,34 @@ class Tumblr
             ->orderByDesc('published_at')->orderByDesc('id');
     }
 
-    public static function sentToday(): int
+    /** Otomatik sıradaki aktiviteler: sitede görünen (resimli), hiç gönderilmemiş; popülerler önce, şehirler karışık */
+    public static function activityQueue()
     {
-        return TumblrPost::where('manual', false)->where('created_at', '>=', now()->startOfDay())->count();
+        return Activity::visible()
+            ->whereDoesntHave('tumblrPosts', fn ($q) => $q->whereNotNull('post_id'))
+            ->whereDoesntHave('tumblrPosts', fn ($q) => $q->whereNull('post_id')->where('created_at', '>', now()->subHours(self::RETRY_HOURS)))
+            ->has('tumblrPosts', '<', self::MAX_TRIES)
+            ->orderByDesc('is_popular')->orderBy('sort_order')->orderBy('id');
     }
 
-    /** Saat başı: günlük hakkı kalan saatlere bölerek gönderir. @return int denenen blog sayısı */
+    /** Günde kaç aktivite (varsayılan 2) */
+    public static function dailyActivities(): int
+    {
+        $v = Setting::get('tumblr_daily_activities');
+
+        return max(0, min(20, $v === null || $v === '' ? 2 : (int) $v));
+    }
+
+    /** Bugün otomatik giden bloglar / aktiviteler (hatalılar da sayılır) */
+    public static function sentToday(?string $kind = null): int
+    {
+        return TumblrPost::where('manual', false)->where('created_at', '>=', now()->startOfDay())
+            ->when($kind === 'blog', fn ($q) => $q->whereNotNull('blog_id'))
+            ->when($kind === 'activity', fn ($q) => $q->whereNotNull('activity_id'))
+            ->count();
+    }
+
+    /** Saat başı: blog ve aktivite günlük haklarını kalan saatlere rastgele yayarak gönderir. @return int denenen sayı */
     public function sendScheduled(): int
     {
         if (! self::enabled() || ! self::connected()) {
@@ -207,16 +357,16 @@ class Tumblr
         if ($hour < self::FIRST_HOUR || $hour > self::LAST_HOUR) {
             return 0;
         }
-        $left = self::daily() - self::sentToday();
-        if ($left <= 0) {
-            return 0;
-        }
-        // günde 2 ise rastgele saatlerde: her saat, kalan hak / kalan saat olasılığıyla gönderir
         $hoursLeft = self::LAST_HOUR - $hour + 1;
-        $now = intdiv($left, $hoursLeft) + (random_int(1, $hoursLeft) <= $left % $hoursLeft ? 1 : 0);
+        $count = fn (int $left) => $left <= 0 ? 0 : intdiv($left, $hoursLeft) + (random_int(1, $hoursLeft) <= $left % $hoursLeft ? 1 : 0);
+
         $sent = 0;
-        foreach (self::queue()->limit($now)->get() as $blog) {
+        foreach (self::queue()->limit($count(self::daily() - self::sentToday('blog')))->get() as $blog) {
             $this->send($blog);
+            $sent++;
+        }
+        foreach (self::activityQueue()->limit($count(self::dailyActivities() - self::sentToday('activity')))->get() as $activity) {
+            $this->sendActivity($activity);
             $sent++;
         }
 

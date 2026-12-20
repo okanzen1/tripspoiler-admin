@@ -110,6 +110,12 @@ class Activity extends Model
         return $this->hasMany(PinterestPin::class)->latest('id');
     }
 
+    /** Tumblr'a gönderimleri (Yönetim › Tumblr), en yenisi önce */
+    public function tumblrPosts(): HasMany
+    {
+        return $this->hasMany(TumblrPost::class)->latest('id');
+    }
+
     /** Sitedeki İngilizce adresi (Pinterest pininin bağlantısı) */
     public function siteUrl(): string
     {
