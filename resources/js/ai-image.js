@@ -4,7 +4,7 @@
 // ChatGPT'de resmi kopyalayıp panelde Ctrl+V yapınca resim, son kullanılan resim alanına yerleşir.
 import { t } from './i18n';
 import { toast } from './toast';
-import { cancelMany, countType, generate, generateMany, lane, moveType, openChatGpt, queueSize, register, setPacker, stopAll, typeOf, unpause, untried } from './chatgpt-queue';
+import { cancelMany, countType, generate, generateMany, lane, moveType, openChatGpt, queueSize, register, setPacker, stopAll, typeOf, setBuilder, unpause, untried } from './chatgpt-queue';
 import { engineName } from './image-engine';
 
 const RULES = [
@@ -300,7 +300,7 @@ function quickRow(input) {
         });
         const asJob = (entry) => {
             const fake = { dataset: { aiTitle: entry.title, aiContext: entry.context, aiSize: input.dataset.aiSize, autoUrl: entry.auto, aiVariant: entry.variant } };
-            return { key: entry.key, statusUrl: entry.key, url: 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(fake)) + '&tsauto=1' + jobFor(fake) };
+            return { key: entry.key, spec: specOf(fake) };
         };
         Object.entries(buttons).forEach(([engine, button]) => button.addEventListener('click', () => {
             active = input;
@@ -331,12 +331,12 @@ function quickRow(input) {
             saved(url) { showSaved({ url }); },
         });
     }
-    const job = () => ({ key, url: 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(input)) + '&tsauto=1' + jobFor(input), statusUrl: key });
+    const job = () => ({ key, spec: specOf(input) });
     // "Tümünü yap" düğmesi resmi olmayan satırları buradan toplar
     if (key) quickRows.push({ key, missing: () => !hasImageNow, job });
     Object.entries(buttons).forEach(([engine, button]) => button.addEventListener('click', () => {
         active = input;
-        if (!key) return openChatGpt(job().url, engine);
+        if (!key) return openChatGpt('https://chatgpt.com/?q=' + encodeURIComponent(promptFor(input)) + '&tsauto=1' + jobFor(input), engine);
         generate(job(), engine);
     }));
     paste.addEventListener('click', () => {
@@ -403,6 +403,17 @@ function quickRow(input) {
 
 }
 
+// Sıradaki iş için kısa tarif bilgisi (sıra tarayıcı hafızasında az yer tutsun); adres açılırken kurulur (setBuilder)
+function specOf(input) {
+    const { title, context } = subjectFor(input);
+    const [w, h] = sizeFor(input);
+    return { t: title || 'Travel', ...(context ? { c: context } : {}), s: `${w}x${h}`, ...(input.dataset.aiVariant ? { v: Number(input.dataset.aiVariant) } : {}) };
+}
+setBuilder((spec, auto) => {
+    const fake = { dataset: { aiTitle: spec.t, aiContext: spec.c || '', aiSize: spec.s, autoUrl: auto, ...(spec.v ? { aiVariant: String(spec.v) } : {}) } };
+    return 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(fake)) + '&tsauto=1' + jobFor(fake);
+});
+
 // ChatGPT betiğine iş: resmi nereye gönderecek, hangi boyutta (adres içinde base64)
 function jobFor(input) {
     if (!input.dataset.autoUrl) return '';
@@ -431,8 +442,8 @@ function allButton(holder) {
     window.addEventListener('ts-cover-saved', (event) => saved.add(event.detail));
     const asInput = (job) => ({ dataset: { aiTitle: job.title, aiContext: job.context, aiSize: holder.dataset.aiSize || '1600x900', autoUrl: job.auto, aiVariant: job.variant } });
     const allMissing = () => serverJobs
-        ? serverJobs.filter((job) => !saved.has(job.key)).map((job) => ({ key: job.key, statusUrl: job.key, url: () => 'https://chatgpt.com/?q=' + encodeURIComponent(promptFor(asInput(job))) + '&tsauto=1' + jobFor(asInput(job)) }))
-        : quickRows.filter((row) => row.missing()).map((row) => ({ key: row.key, statusUrl: row.key, url: () => row.job().url }));
+        ? serverJobs.filter((job) => !saved.has(job.key)).map((job) => ({ key: job.key, make: () => ({ key: job.key, spec: specOf(asInput(job)) }) }))
+        : quickRows.filter((row) => row.missing()).map((row) => ({ key: row.key, make: row.job }));
     // sıraya alınabilecekler: sırada olmayan ve 12 saatte denenmemiş eksikler (tekrar basınca aynıları alınmaz)
     const addable = () => {
         const list = allMissing();
@@ -464,7 +475,7 @@ function allButton(holder) {
             const button = event.target.closest('[data-do]');
             if (!button || button.disabled) return;
             if (button.dataset.do === 'add') {
-                const jobs = addable().map((job) => ({ key: job.key, statusUrl: job.statusUrl, url: job.url() }));
+                const jobs = addable().map((job) => job.make());
                 if (jobs.length) generateMany(jobs, !serverJobs, engine);
             } else if (button.dataset.do === 'retry') {
                 unpause(engine);

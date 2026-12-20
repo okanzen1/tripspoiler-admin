@@ -78,7 +78,7 @@ class ChatGptImageController extends Controller
         return response()->json(['message' => __('Kapak kaydedildi.'), 'url' => QuickCover::url($model)]);
     }
 
-    public function status(string $type, int $id)
+    public function status(Request $request, string $type, int $id)
     {
         $error = Cache::get(self::errorKey($type, $id));
         $alive = Cache::get(self::aliveKey($type, $id));
@@ -90,6 +90,8 @@ class ChatGptImageController extends Controller
             // saniye cinsinden "en son ne zaman haber verdi" (saat farkı sorun olmasın diye sunucuda hesaplanır)
             'alive_ago' => $alive ? round((now()->getTimestampMs() - $alive['at']) / 1000, 1) : null,
             'closed' => (bool) ($alive['closed'] ?? false),
+            // betiğin resmi göndereceği imzalı adres: sıra bunu saklamaz, açarken buradan alır (6 saat geçerli, hep taze)
+            'auto' => QuickCover::autoUrl($type, $id, $request->integer('slot') ?: null),
         ]);
     }
 

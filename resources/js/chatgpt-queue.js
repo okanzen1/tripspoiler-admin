@@ -23,6 +23,11 @@ let packed = '';
 export const setPacker = (encodedRules) => { packed = encodedRules; };
 const pack = (url) => (packed && url?.includes(packed) ? url.split(packed).join('~R~') : url);
 const unpack = (url) => (packed ? url.split('~R~').join(packed) : url);
+
+// Yeni işler adres değil sadece tarif bilgisi saklar: { t: başlık, c: şehir vb., s: '1600x900', v: galeri sırası }.
+// Adres (tarif + imzalı kayıt adresi) açılacağı an kurulur: ai-image.js setBuilder ile verir, imzalı adres durumdan gelir.
+let builder = null;
+export const setBuilder = (fn) => { builder = fn; };
 const me = Math.random().toString(36).slice(2);
 const rows = new Map(); // durum adresi → satırın düğme işlevleri { busy, queued(n), idle, failed(msg), saved(url) }
 
@@ -35,7 +40,7 @@ const load = () => {
             localStorage.removeItem(OLD_STORE); // önce sil: yer açılsın
             try {
                 const queue = JSON.parse(old);
-                ['running', 'waiting'].forEach((list) => queue[list]?.forEach((entry) => { entry.url = pack(entry.url); }));
+                ['running', 'waiting'].forEach((list) => queue[list]?.forEach((entry) => { if (entry.url) entry.url = pack(entry.url); }));
                 localStorage.setItem(STORE, JSON.stringify(queue));
             } catch {
                 localStorage.setItem(OLD_STORE, old); // taşınamadı: eskisi kalsın
@@ -83,7 +88,10 @@ const paint = (queue = load()) => rows.forEach((row, key) => {
 
 // Kaydedilemezse (hafıza doldu) false döner ve uyarı çıkar; sessizce kaybolmaz
 const save = (queue) => {
-    ['running', 'waiting'].forEach((list) => queue[list].forEach((entry) => { entry.url = pack(entry.url); }));
+    ['running', 'waiting'].forEach((list) => queue[list].forEach((entry) => {
+        if (entry.url) entry.url = pack(entry.url);
+        if (entry.statusUrl === entry.key) delete entry.statusUrl; // aynısı: iki kez saklanmasın
+    }));
     try {
         localStorage.setItem(STORE, JSON.stringify(queue));
     } catch {
@@ -113,7 +121,7 @@ async function statusOf(url) {
         if (!response.ok) return null;
         const data = await response.json();
         const aliveAt = data.alive_ago == null ? null : Date.now() - data.alive_ago * 1000;
-        return { url: data.url ?? '', errorAt: data.error_at ?? null, error: data.error ?? '', aliveAt, closed: !!data.closed };
+        return { url: data.url ?? '', errorAt: data.error_at ?? null, error: data.error ?? '', aliveAt, closed: !!data.closed, auto: data.auto ?? '' };
     } catch {
         return null;
     }
@@ -141,7 +149,7 @@ async function pump() {
         const queue = load();
         // biten ya da takılanlar: yer boşalsın
         for (const entry of [...queue.running]) {
-            const status = await statusOf(entry.statusUrl);
+            const status = await statusOf(entry.statusUrl || entry.key);
             const done = status !== null && entry.baseline !== undefined && status.url !== entry.baseline && status.url !== '';
             const failed = !done && status?.errorAt && status.errorAt !== entry.baselineError;
             const late = Date.now() - entry.startedAt > SLOT_MS;
@@ -183,11 +191,17 @@ async function pump() {
             const next = queue.waiting.findIndex((entry) => engineOf(entry) === engine && (!entry.notBefore || entry.notBefore <= Date.now()));
             if (next === -1) continue;
             const [entry] = queue.waiting.splice(next, 1);
-            const baseline = await statusOf(entry.statusUrl);
-            queue.running.push({ key: entry.key, url: entry.url, statusUrl: entry.statusUrl, engine, retries: entry.retries || 0, baseline: baseline?.url ?? '', baselineError: baseline?.errorAt ?? null, startedAt: Date.now() });
+            const baseline = await statusOf(entry.statusUrl || entry.key);
+            if (!baseline || (entry.spec && (!builder || !baseline.auto))) {
+                // panele ulaşılamadı (ya da sayfa henüz hazır değil): iş sırada kalsın, az sonra yeniden denensin
+                queue.waiting.splice(next, 0, entry);
+                continue;
+            }
+            const url = entry.spec ? builder(entry.spec, baseline.auto) : entry.url;
+            queue.running.push({ key: entry.key, spec: entry.spec, url: entry.spec ? undefined : entry.url, engine, retries: entry.retries || 0, baseline: baseline.url ?? '', baselineError: baseline.errorAt ?? null, startedAt: Date.now() });
             queue.tried[entry.key] = Date.now(); // "Eksik resimleri üret" bunu bir daha almasın
             save(queue); // önce kaydet: başka sekme aynısını açmasın
-            openChatGpt(entry.url, engine);
+            openChatGpt(url, engine);
         }
         save(queue);
     } finally {
@@ -312,6 +326,7 @@ export function switchEngine(key) {
 
 // İşin başlığı (betiğe giden tsup içinde)
 function titleOf(entry) {
+    if (entry.spec?.t) return entry.spec.t;
     try {
         const tsup = new URL(entry.url).searchParams.get('tsup');
         return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(tsup), (c) => c.charCodeAt(0)))).t || '';
