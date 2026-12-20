@@ -10,61 +10,93 @@ document.querySelectorAll('[data-image-upload]').forEach((box) => {
     const chooseLabel = box.querySelector('[data-choose-label]');
     const focusInput = box.querySelector('[data-image-focus]');
 
-    // Dik resim (16:9'dan uzun, sadece geniş alan): sol-sağ yerine üst-alt odak; sunucu kaydederken o noktadan keser
+    // Kapağı 16:9'a yerleştirme (ImageUploader::cropWide ile aynı hesap): Tamamı-Yakın, Sol-Sağ, Üst-Alt.
+    // Blog kapağında (data-compose) her resimde; diğer geniş alanlarda sadece dik resimde.
     const focusY = box.querySelector('[data-image-focus-y]');
-    const isTall = () => !!focusY && !preview.classList.contains('hidden') && preview.naturalWidth > 0
-        && preview.naturalHeight / preview.naturalWidth > (9 / 16) * 1.02;
-
     const zoom = box.querySelector('[data-image-zoom]');
     const previewBg = box.querySelector('[data-preview-bg]');
-    const tallStyle = ['left', 'top', 'width', 'height', 'transform', 'inset'];
+    const changed = box.querySelector('[data-crop-changed]');
+    const always = box.dataset.compose !== undefined;
+    const hasImage = () => !preview.classList.contains('hidden') && preview.naturalWidth > 0;
+    const isTall = () => hasImage() && preview.naturalHeight / preview.naturalWidth > (9 / 16) * 1.02;
+    const composeMode = () => !!focusY && hasImage() && (always || isTall());
+    let fresh = false; // yeni seçilen resim: varsayılanlar (dik → Tamamı, yatay → Yakın)
+
+    // resmin 16:9 kutudaki yeri (yüzde)
+    const placed = () => {
+        const iw = preview.naturalWidth, ih = preview.naturalHeight;
+        const fit = Math.min(16 / iw, 9 / ih), fill = Math.max(16 / iw, 9 / ih);
+        const s = fit + (fill - fit) * (zoom ? zoom.value / 100 : 1);
+        const w = iw * s / 16 * 100, h = ih * s / 9 * 100;
+        const x = focusInput ? focusInput.value : 50;
+        return { w, h, left: (100 - w) * x / 100, top: (100 - h) * focusY.value / 100 };
+    };
 
     const applyFocus = () => {
-        const tall = isTall();
+        const compose = composeMode();
         if (focusY) {
-            box.querySelector('[data-focus-y]').classList.toggle('hidden', !tall);
-            focusY.disabled = !tall;
-            if (zoom) zoom.disabled = !tall;
+            box.querySelector('[data-focus-y]').classList.toggle('hidden', !compose);
+            focusY.disabled = !compose;
+            if (zoom) zoom.disabled = !compose;
         }
-        previewBg?.classList.toggle('hidden', !tall);
-        tallStyle.forEach((p) => preview.style.removeProperty(p));
-        if (tall) {
-            // ImageUploader::cropWide ile aynı hesap: genişlik "tamamı" ile "doldur" arası, konum Sol-Sağ ve Üst-Alt odağına göre
-            const ratio = preview.naturalHeight / preview.naturalWidth;
-            const fitW = 100 * (9 / 16) / ratio;
-            const w = fitW + (100 - fitW) * (zoom ? zoom.value / 100 : 1);
-            const h = w * (16 / 9) * ratio;
+        previewBg?.classList.toggle('hidden', !compose);
+        ['left', 'top', 'width', 'height', 'inset'].forEach((p) => preview.style.removeProperty(p));
+        let filler = false;
+        if (compose) {
+            const p = placed();
+            filler = p.w < 99.4 || p.h < 99.4;
             Object.assign(preview.style, {
-                inset: 'auto', left: ((100 - w) * (focusInput ? focusInput.value : 50) / 100) + '%', top: ((100 - h) * focusY.value / 100) + '%',
-                width: w + '%', height: h + '%', objectPosition: 'center',
+                inset: 'auto', left: p.left + '%', top: p.top + '%', width: p.w + '%', height: p.h + '%', objectPosition: 'center',
             });
             if (previewBg && previewBg.src !== preview.src) previewBg.src = preview.src;
         } else if (focusInput) preview.style.objectPosition = focusInput.value + '% center';
-        drawBand(tall);
+        drawBand(compose, filler);
     };
 
-    // Sitedeki blog üst alanı önizlemesi (x-admin.image-upload band): dik ya da "tamamı" kapak ortada 16:9 kutuda, yanlar bulanık;
-    // sıradan yatay kapak şeridi doldurur (üstü/altı kesilir)
+    // Sitedeki blog üst alanı önizlemesi (x-admin.image-upload band): bulanık dolgulu kapak ortada 16:9 kutuda tamamı görünür;
+    // alanı dolduran kapak şeridi doldurur (üstü/altı kesilir)
     const band = box.querySelector('[data-band]');
-    function drawBand(tall) {
+    function drawBand(compose, filler) {
         if (!band) return;
         const src = preview.classList.contains('hidden') ? '' : preview.src;
         band.classList.toggle('hidden', !src);
         if (!src) return;
-        const contain = tall || box.dataset.contain !== undefined;
+        // ayara dokunulduysa hesaba göre, dokunulmadıysa kayıtlı işarete göre (sitede şu an nasıl görünüyorsa)
+        const contain = changed?.value === '1' ? filler : box.dataset.contain !== undefined;
         const [bg, full, frame, frameBg, img] = ['bg', 'full', 'frame', 'frame-bg', 'img'].map((k) => band.querySelector('[data-band-' + k + ']'));
         [bg, full, frameBg, img].forEach((el) => { if (el.src !== src) el.src = src; });
         bg.classList.toggle('hidden', !contain);
         frame.classList.toggle('hidden', !contain);
         full.classList.toggle('hidden', contain);
-        frameBg.classList.toggle('hidden', !tall);
-        img.style.cssText = tall ? preview.style.cssText : '';
-        if (!contain && focusInput) full.style.objectPosition = focusInput.value + '% center';
+        frameBg.classList.toggle('hidden', !compose);
+        img.style.cssText = compose ? preview.style.cssText : '';
+        if (!contain) {
+            // alanı dolduran kapak: sitede şeridin ortası görünür
+            if (compose) {
+                // 16:9 kapak şerit genişliğinde, dikey ortası görünür (sitede object-cover); resim kapakta p kadar yer kaplar
+                const p = placed();
+                const k = (9 / 16) * (9 / 2); // kapak yüksekliği / şerit yüksekliği
+                full.style.cssText = `inset:auto;object-fit:fill;left:${p.left}%;width:${p.w}%;top:${(1 - k) * 50 + p.top * k}%;height:${p.h * k}%;`;
+            } else {
+                full.style.cssText = '';
+                if (focusInput) full.style.objectPosition = focusInput.value + '% center';
+            }
+        }
     }
-    if (zoom) zoom.addEventListener('input', applyFocus);
-    if (focusInput) focusInput.addEventListener('input', applyFocus);
-    if (focusY) focusY.addEventListener('input', applyFocus);
-    preview.addEventListener('load', applyFocus);
+    const touched = () => { if (changed) changed.value = '1'; applyFocus(); };
+    if (zoom) zoom.addEventListener('input', touched);
+    if (focusInput) focusInput.addEventListener('input', touched);
+    if (focusY) focusY.addEventListener('input', touched);
+    preview.addEventListener('load', () => {
+        // yeni resmin boyutu ancak yüklenince belli: varsayılanlar burada
+        if (fresh) {
+            fresh = false;
+            if (zoom) zoom.value = isTall() ? 0 : 100;
+            if (focusY) focusY.value = 50;
+            if (focusInput) focusInput.value = 50;
+        }
+        applyFocus();
+    });
     applyFocus();
 
     const show = (src) => {
@@ -81,7 +113,9 @@ document.querySelectorAll('[data-image-upload]').forEach((box) => {
         const file = input.files[0];
         if (!file) return;
         flag.value = '0';
-        delete box.dataset.contain; // yeni resim: dikse yine "tamamı", değilse şeridi doldurur
+        delete box.dataset.contain; // yeni resim: dikse "Tamamı", yatayse "Yakın" ile başlar
+        fresh = true;
+        if (changed) changed.value = '1';
         show(URL.createObjectURL(file));
     });
 

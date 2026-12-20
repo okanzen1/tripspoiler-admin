@@ -3,7 +3,7 @@
 {{-- Resim yükleme: seçilen dosya anında önizlenir (resources/js/image-upload.js). "Kaldır" → remove_{name}=1
      shape="wide": büyük yatay önizleme (kapak görselleri); resim üstüne sürüklenip bırakılabilir --}}
 @if ($shape === 'wide')
-<div data-image-upload @if ($contain) data-contain @endif>
+<div data-image-upload @if ($contain) data-contain @endif @if ($band) data-compose @endif>
     <span class="block text-sm font-medium text-slate-700">{{ __($label) }}</span>
     {{-- önerilen boyut gibi kalıcı not (resim seçiliyken de görünür) --}}
     @if ($note)<span class="mt-1 block text-xs text-slate-500">{{ $note }}</span>@endif
@@ -63,10 +63,15 @@
                     </div>
                     <div class="mt-3 flex items-center gap-3">
                         <span class="text-[11px] font-semibold text-slate-500">{{ __('Tamamı') }}</span>
-                        <input type="range" name="{{ $name }}_zoom" min="0" max="100" step="5" value="{{ $crop['zoom'] ?? 0 }}" class="w-full accent-brand-900" disabled data-image-zoom>
+                        <input type="range" name="{{ $name }}_zoom" min="0" max="100" step="5" value="{{ $crop['zoom'] ?? ($band ? 100 : 0) }}" class="w-full accent-brand-900" disabled data-image-zoom>
                         <span class="text-[11px] font-semibold text-slate-500">{{ __('Yakın') }}</span>
                     </div>
+                    <input type="hidden" name="{{ $name }}_crop_changed" value="0" data-crop-changed>
+                    @if ($band)
+                    <p class="mt-2 text-[11px] leading-relaxed text-slate-500">{{ __('Tamamı-Yakın: resmin ne kadarı görünsün. Sol-Sağ, Üst-Alt: nerede dursun. Alttaki kutu blog sayfasında nasıl görüneceğini gösterir.') }}</p>
+                    @else
                     <p class="mt-2 text-[11px] leading-relaxed text-amber-700">{{ __('Resim dik. Tamamı-Yakın ile ne kadar sığsın, Sol-Sağ ve Üst-Alt ile nerede dursun seç; kaydedince çerçevede gördüğün kapak olur.') }}</p>
+                    @endif
                 </div>
             </div>
             <button type="button" data-remove @class([

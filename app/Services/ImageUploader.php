@@ -84,24 +84,23 @@ class ImageUploader
     public function cover(UploadedFile|string $file, ?string $replace = null, ?int $focusY = null, ?int $zoom = null, ?int $focusX = null): string
     {
         $original = $this->images->read($file);
-        $tall = $focusY !== null && self::isTall($original);
         $path = $this->save('blogs', self::cropWide(clone $original, $focusY, $zoom, $focusX)->scaleDown(1600, 1200), 82, $replace, small: true)['path'];
-        if ($tall) {
-            // dik orijinal saklanır: panelde tekrar açınca ayarlar (Tamamı-Yakın, Üst-Alt) yine çalışsın, kesim ondan yapılsın
-            Storage::disk('media')->put(self::variant($path, 'orig'), (string) $original->scaleDown(1600, 2400)->toWebp(85));
+        if ($focusY !== null) {
+            // orijinal saklanır: panelde tekrar açınca ayarlar (Tamamı-Yakın, Sol-Sağ, Üst-Alt) yine çalışsın, kesim ondan yapılsın
+            Storage::disk('media')->put(self::variant($path, 'orig'), (string) $original->scaleDown(2400, 2400)->toWebp(85));
         }
 
         return $path;
     }
 
-    /** Kapağın saklanan dik orijinali (yoksa null) */
+    /** Kapağın saklanan orijinali (yoksa null) */
     public static function originalOf(?string $path): ?string
     {
         return $path && Storage::disk('media')->exists($orig = self::variant($path, 'orig')) ? $orig : null;
     }
 
     /**
-     * Kapağı yeniden keser (dik resimde odak/uzaklık değişince): kaynak saklanan dik orijinal. Yeni yol döner.
+     * Kapağı ayarlara göre yeniden yapar: kaynak saklanan orijinal (yoksa kapağın kendisi). Yeni yol döner.
      */
     public function recropCover(string $path, int $focusY, ?int $zoom = null, ?int $focusX = null): string
     {
@@ -120,28 +119,46 @@ class ImageUploader
     }
 
     /**
-     * Dik (16:9'dan uzun) resmi 16:9 yatay kapağa çevirir.
-     * $zoom: 100 = alanı doldurur (üstü/altı kesilir), 0 = resmin tamamı görünür (yanlarda aynı resmin bulanık hali).
-     * $focusY: kesilen kısımda hangi yükseklik görünsün (0 = üst, 100 = alt).
-     * $focusX: uzaklaştırılınca resim yatayda nerede dursun (0 = sol, 100 = sağ).
-     * Önizleme aynı hesabı yapar (resources/js/image-upload.js).
+     * 16:9 kapakta resmin kapladığı boyut (px, 1600x900 tuval üzerinde).
+     * $zoom: 0 = resmin tamamı görünür (sığdır), 100 = alanı doldurur (taşan kısım kesilir).
+     *
+     * @return array{0: int, 1: int}
+     */
+    public static function placedSize(int $w, int $h, int $zoom): array
+    {
+        $fit = min(1600 / $w, 900 / $h);
+        $fill = max(1600 / $w, 900 / $h);
+        $scale = $fit + ($fill - $fit) * max(0, min(100, $zoom)) / 100;
+
+        return [(int) round($w * $scale), (int) round($h * $scale)];
+    }
+
+    /** Kapakta bulanık dolgu var mı (resim alanı doldurmuyor): sitede blog üstünde kapağın tamamı gösterilir */
+    public static function hasFiller(string $originalPath, int $zoom): bool
+    {
+        [$w, $h] = @getimagesize(Storage::disk('media')->path($originalPath)) ?: [0, 0];
+        if (!$w || !$h) {
+            return false;
+        }
+        [$dw, $dh] = self::placedSize($w, $h, $zoom);
+
+        return $dw < 1590 || $dh < 895;
+    }
+
+    /**
+     * Resmi 16:9 (1600x900) kapağa yerleştirir; boş kalan yerleri aynı resmin bulanık hali doldurur.
+     * $zoom: 0 = tamamı görünür, 100 = alanı doldurur. $focusX / $focusY: resim nerede dursun (0 = sol/üst, 100 = sağ/alt).
+     * $focusY null ise resim olduğu gibi kalır (eski davranış). Önizleme aynı hesabı yapar (resources/js/image-upload.js).
      */
     public static function cropWide(ImageInterface $image, ?int $focusY, ?int $zoom = null, ?int $focusX = null): ImageInterface
     {
-        $w = $image->width();
-        $h = $image->height();
-        if ($focusY === null || !self::isTall($image)) {
+        if ($focusY === null) {
             return $image;
         }
         $focusY = max(0, min(100, $focusY));
-        $zoom = max(0, min(100, $zoom ?? 0));
         $focusX = max(0, min(100, $focusX ?? 50));
-
-        // Hedef 1600x900. Resmin genişliği: tamamı (yüksekliğe sığar) ile doldur (genişliğe sığar) arası
         [$cw, $ch] = [1600, 900];
-        $fitW = $ch * $w / $h;
-        $dispW = (int) round($fitW + ($cw - $fitW) * $zoom / 100);
-        $dispH = (int) round($dispW * $h / $w);
+        [$dispW, $dispH] = self::placedSize($image->width(), $image->height(), $zoom ?? (self::isTall($image) ? 0 : 100));
 
         $front = (clone $image)->resize($dispW, $dispH);
         // bulanık arka plan: küçültüp bulanıklaştırıp büyütmek hem hızlı hem yumuşak

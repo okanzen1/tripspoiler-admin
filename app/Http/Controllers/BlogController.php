@@ -332,24 +332,24 @@ class BlogController extends Controller
         $focusY = $request->filled('cover_focus_y') ? (int) $request->input('cover_focus_y') : null;
         $zoom = $request->filled('cover_zoom') ? (int) $request->input('cover_zoom') : null;
         $focusX = $request->filled('cover_focus') ? (int) $request->input('cover_focus') : null;
-        $crop = $focusY !== null ? ['x' => $focusX ?? 50, 'y' => $focusY, 'zoom' => $zoom ?? 0] : null;
+        $crop = $focusY !== null ? ['x' => $focusX ?? 50, 'y' => $focusY, 'zoom' => $zoom ?? 100] : null;
         $changed = true;
         if ($request->hasFile('cover')) {
             $blog->cover_path = $this->uploader->cover($request->file('cover'), replace: $blog->cover_path, focusY: $focusY, zoom: $zoom, focusX: $focusX);
-        } elseif ($crop && $blog->cover_path && !$request->boolean('remove_cover') && $crop != $blog->cover_crop) {
-            // sadece ayar değiştiyse yeniden kesilir (her kayıtta resim yeniden yazılmasın)
+        } elseif ($crop && $blog->cover_path && !$request->boolean('remove_cover') && $request->boolean('cover_crop_changed')) {
+            // sadece kaydırıcılara dokunulduysa yeniden yapılır (her kayıtta resim yeniden yazılmasın)
             $blog->cover_path = $this->uploader->recropCover($blog->cover_path, $focusY, $zoom, $focusX);
         } elseif ($request->boolean('remove_cover')) {
             $this->uploader->delete($blog->cover_path);
             $blog->cover_path = null;
         } else {
-            $changed = false; // resim değişmedi: "tamamı görünsün" işareti olduğu gibi kalır
+            $changed = false; // resim değişmedi: işaret ve ayarlar olduğu gibi kalır
         }
         if ($changed) {
-            // dik orijinali olan kapak: sitede tamamı gösterilir, panelde ayarlar geri gelir
-            $tall = (bool) ImageUploader::originalOf($blog->cover_path);
-            $blog->cover_contain = $tall;
-            $blog->cover_crop = $tall ? $crop : null;
+            $orig = ImageUploader::originalOf($blog->cover_path);
+            // resim alanı doldurmuyorsa (yanlarda/üstte bulanık dolgu) sitede blog üstünde kapağın tamamı gösterilir
+            $blog->cover_contain = $orig && $crop && ImageUploader::hasFiller($orig, $crop['zoom']);
+            $blog->cover_crop = $orig ? $crop : null;
         }
 
         if ($request->has('cover_focus')) {
