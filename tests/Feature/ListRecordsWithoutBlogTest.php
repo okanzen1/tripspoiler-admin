@@ -25,6 +25,8 @@ class ListRecordsWithoutBlogTest extends TestCase
 
         TripSpoilerServer::tool(Tools\ListRecords::class, ['type' => 'activity', 'without_blog' => true])
             ->assertOk()->assertSee('Vatican')->assertDontSee('Colosseum');
+        TripSpoilerServer::tool(Tools\ListRecords::class, ['type' => 'activity', 'where' => ['without_blog' => true]])
+            ->assertOk()->assertSee('Vatican')->assertDontSee('Colosseum');
         TripSpoilerServer::tool(Tools\ListRecords::class, ['type' => 'blog', 'without_blog' => true])->assertHasErrors();
     }
 }

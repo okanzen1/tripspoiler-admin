@@ -17,7 +17,7 @@ class ListRecords extends PanelTool
         return [
             'type' => $schema->string()->required()->description('Content type, e.g. "faq"'),
             'search' => $schema->string()->description('Words to look for in the title/name'),
-            'where' => $schema->object()->description('Exact filters, e.g. {"active": true, "city_id": 3, "page_key": "home"}'),
+            'where' => $schema->object()->description('Exact filters, e.g. {"active": true, "city_id": 3, "page_key": "home"}; for activities also {"without_blog": true}'),
             'limit' => $schema->integer()->description('Default 30, max 200'),
             'offset' => $schema->integer(),
             'without_blog' => $schema->boolean()->description('Activities only: true = only activities not linked to any blog post (no blog lists them as a related tour)'),
@@ -45,14 +45,17 @@ class ListRecords extends PanelTool
                 }
             });
         }
-        foreach ((array) $request->get('where', []) as $field => $value) {
+        $where = (array) $request->get('where', []);
+        $withoutBlog = $request->get('without_blog') === true || ($where['without_blog'] ?? null) === true;
+        unset($where['without_blog']);
+        foreach ($where as $field => $value) {
             if (!in_array($field, $model->getFillable(), true) || in_array($field, $spec['hidden'] ?? [], true)) {
                 throw new \RuntimeException("Cannot filter by \"{$field}\".");
             }
             is_bool($value) ? $query->where($field, $value) : ($value === null ? $query->whereNull($field) : $query->where($field, $value));
         }
 
-        if ($request->get('without_blog') === true) {
+        if ($withoutBlog) {
             if (!method_exists($model, 'blogs')) {
                 throw new \RuntimeException('"without_blog" only works for activities.');
             }
