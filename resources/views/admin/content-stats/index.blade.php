@@ -10,6 +10,8 @@
     $period = array_filter(['range' => $filters['custom'] ? null : ($filters['range'] !== 30 ? $filters['range'] : null),
         'from' => $filters['custom'] ? $filters['from'] : null, 'to' => $filters['custom'] ? $filters['to'] : null, 'device' => $filters['device']]);
     $listQuery = array_filter($period + ['type' => $filters['type'], 'q' => $filters['q']]);
+    // sitedeki adres (İngilizce): "sitede görüntüle" düğmesi
+    $sitePath = fn ($r) => 'en/' . ContentStats::TYPES[$r->type]['segment'] . '/' . $r->slug;
     $detail = fn ($r) => $r->id ? route('content-stats.show', [$r->type, $r->id] + $period) : null;
     $metrics = [
         'views' => ['label' => 'Görüntüleme', 'hint' => 'İçerik sayfası açılışı', 'format' => $fmt,
@@ -43,6 +45,22 @@
 
 @section('content')
     @include('admin.content-stats._filters', ['action' => route('content-stats.index'), 'withList' => true])
+
+    {{-- ARAMA: yazdıkça liste açılır (içeriğe git); Enter = aşağıdaki tabloyu süz --}}
+    <form method="GET" action="{{ route('content-stats.index') }}" data-no-ajax data-content-search
+        data-url="{{ route('content-stats.search', $period) }}" class="relative z-10 -mt-2 mb-6">
+        @foreach (array_filter($period + ['type' => $filters['type'], 'sort' => $filters['sort'] !== 'views' ? $filters['sort'] : null]) as $name => $value)
+            <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+        @endforeach
+        <label class="relative block">
+            <svg class="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-violet-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <input type="search" name="q" value="{{ $filters['q'] }}" autocomplete="off" data-search-input
+                placeholder="{{ __('Blog, aktivite, yer ya da şehir yaz… listeden seç, ya da Enter ile tabloyu süz') }}"
+                class="h-14 w-full rounded-2xl border border-violet-200 bg-white pl-12 pr-4 text-base text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-violet-500 focus:ring-4 focus:ring-violet-100">
+        </label>
+        <div data-search-list hidden
+            class="absolute inset-x-0 top-full mt-2 max-h-[26rem] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"></div>
+    </form>
 
     {{-- KARTLAR: ilk dördü grafiği değiştirir; süre ve kaydırma bilgi kartı --}}
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6" role="tablist" aria-label="{{ __('Metrik') }}">
@@ -157,8 +175,8 @@
                     <ol class="space-y-1 px-3 pb-4">
                         @foreach ($items as $i => $r)
                             @php($url = $detail($r))
-                            <li>
-                                <a @if ($url) href="{{ $url }}" @endif class="group flex items-center gap-3 rounded-xl px-3 py-2 transition hover:bg-slate-50">
+                            <li class="flex items-center gap-1.5">
+                                <a @if ($url) href="{{ $url }}" @endif class="group flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2 transition hover:bg-slate-50">
                                     <span @class(['grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold tabular-nums',
                                         'bg-amber-400 text-white' => $i === 0, 'bg-slate-300 text-white' => $i === 1, 'bg-orange-300 text-white' => $i === 2, 'bg-slate-100 text-slate-500' => $i > 2])>{{ $i + 1 }}</span>
                                     <span class="min-w-0 flex-1">
@@ -169,6 +187,7 @@
                                     </span>
                                     <span class="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{{ $field === 'duration' ? ContentStats::duration($r->duration) : $fmt($r->{$field}) }}</span>
                                 </a>
+                                <x-admin.site-link :path="$sitePath($r)" class="mr-1" />
                             </li>
                         @endforeach
                     </ol>
@@ -220,7 +239,7 @@
                         <tr @class(['transition hover:bg-violet-50/40', 'cursor-pointer' => $url]) @if ($url) onclick="if (!event.target.closest('a')) location.href='{{ $url }}'" @endif>
                             <td class="px-4 py-3 text-right text-xs tabular-nums text-slate-400">{{ ($rows->currentPage() - 1) * $rows->perPage() + $i + 1 }}</td>
                             <td class="max-w-lg px-4 py-3">
-                                <div class="flex items-center gap-2.5">
+                                <div class="flex items-center gap-2.5 pr-2">
                                     <span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {{ ContentStats::TONES[$r->type] }}">{{ __($r->label) }}</span>
                                     <div class="min-w-0">
                                         @if ($url)
@@ -230,6 +249,7 @@
                                         @endif
                                         <span class="block truncate text-xs text-slate-400">{{ $r->city ? $r->city . ' · ' : '' }}/{{ $r->slug }}</span>
                                     </div>
+                                    <x-admin.site-link :path="$sitePath($r)" class="ml-auto" />
                                 </div>
                             </td>
                             <td class="px-4 py-3 text-right">
@@ -265,3 +285,68 @@
         {{ __('Botlar sayılmaz. Aynı içeriğin bütün dilleri tek satırda toplanır. Aktivitede tıklama: ürüne giden bütün partner tıklamaları (blogdan, şehir sayfasından… nereden olursa); diğerlerinde o sayfadan partnere giden tıklamalar. Okuma süresi en fazla 30 dk sayılır.') }}
     </p>
 @endsection
+
+@push('scripts')
+    <script>
+        // Arama listesi: yazdıkça (250 ms bekleyip) eşleşen içerikler gelir; ok tuşları + Enter ya da tıkla → içeriğin sayfası
+        (() => {
+            const form = document.querySelector('[data-content-search]');
+            if (!form) return;
+            const input = form.querySelector('[data-search-input]');
+            const list = form.querySelector('[data-search-list]');
+            const tones = @json(\App\Services\ContentStats::TONES);
+            const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            let items = [], active = -1, timer, last = '';
+
+            const render = () => {
+                if (!items.length) {
+                    list.innerHTML = `<p class="px-3 py-4 text-sm text-slate-400">{{ __('Eşleşen içerik yok') }}</p>`;
+                } else {
+                    list.innerHTML = items.map((it, i) => `
+                        <a href="${esc(it.url)}" data-i="${i}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition ${i === active ? 'bg-violet-50' : 'hover:bg-slate-50'}">
+                            <span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${tones[it.type]}">${esc(it.label)}</span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate text-sm font-medium text-slate-800">${esc(it.title)}</span>
+                                ${it.city ? `<span class="block truncate text-xs text-slate-400">${esc(it.city)}</span>` : ''}
+                            </span>
+                            <span class="shrink-0 text-right text-xs tabular-nums text-slate-500">${it.views !== null ? `<b class="text-slate-900">${it.views}</b> {{ __('görüntüleme') }} · <b class="text-amber-700">${it.clicks}</b> {{ __('tıklama') }}` : `<span class="text-slate-300">{{ __('bu dönemde yok') }}</span>`}</span>
+                        </a>`).join('');
+                }
+                list.hidden = false;
+            };
+
+            const load = async () => {
+                const q = input.value.trim();
+                if (q === last) return;
+                last = q;
+                if (q.length < 2) { list.hidden = true; items = []; return; }
+                const url = new URL(form.dataset.url, location.origin);
+                url.searchParams.set('q', q);
+                try {
+                    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+                    if (input.value.trim() !== q) return;
+                    items = await res.json();
+                    active = -1;
+                    render();
+                } catch (e) { /* bağlantı yoksa liste açılmaz */ }
+            };
+
+            input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+            input.addEventListener('focus', () => { if (items.length || last.length >= 2) list.hidden = false; });
+            input.addEventListener('keydown', (e) => {
+                if (list.hidden || !items.length) return;
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+                    render();
+                } else if (e.key === 'Enter' && active >= 0) {
+                    e.preventDefault();
+                    location.href = items[active].url;
+                } else if (e.key === 'Escape') {
+                    list.hidden = true;
+                }
+            });
+            document.addEventListener('click', (e) => { if (!form.contains(e.target)) list.hidden = true; });
+        })();
+    </script>
+@endpush

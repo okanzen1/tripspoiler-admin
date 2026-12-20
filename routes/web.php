@@ -61,6 +61,7 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::post('/analitik/sayilmayan-ip', [AnalyticsController::class, 'ignoreIp'])->name('analytics.ignore-ip');
     // İçerik performansı: blog / aktivite / yer / şehir sayfaları tek tek
     Route::get('/analitik/icerik', [\App\Http\Controllers\ContentStatsController::class, 'index'])->name('content-stats.index');
+    Route::get('/analitik/icerik/ara', [\App\Http\Controllers\ContentStatsController::class, 'search'])->name('content-stats.search');
     Route::get('/analitik/icerik/{type}/{id}', [\App\Http\Controllers\ContentStatsController::class, 'show'])->whereIn('type', ['blog', 'activity', 'attraction', 'city'])->whereNumber('id')->name('content-stats.show');
     Route::get('/analitik/ziyaretci/{who}', [AnalyticsController::class, 'visitor'])->where('who', '[A-Za-z0-9:.%_-]+')->name('analytics.visitor');
     Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');

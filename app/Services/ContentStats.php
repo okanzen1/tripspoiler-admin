@@ -307,15 +307,22 @@ class ContentStats
         return ['type' => null, 'id' => null, 'title' => $path, 'path' => $path];
     }
 
-    /** Başlıkta arama için (hızlı arama kutusu): eşleşen içerikler */
-    public function search(string $term, int $limit = 8): Collection
+    /** Arama listesi: başlıkta / adreste / şehirde geçen içerikler; başı uyanlar önce */
+    public function search(string $term, int $limit = 12): Collection
     {
-        $term = Str::lower(Str::ascii($term));
+        $term = Str::lower(Str::ascii(trim($term)));
+        if ($term === '') {
+            return collect();
+        }
 
         return collect(self::TYPES)->keys()->flatMap(fn ($type) => collect($this->catalog($type)['ids'])
-            ->filter(fn ($m) => str_contains(Str::lower(Str::ascii($m['title'])), $term) || str_contains($m['slug'], $term))
-            ->map(fn ($m, $id) => ['type' => $type, 'id' => $id, 'title' => $m['title'], 'label' => __(self::TYPES[$type]['label']), 'city' => $m['city']])
-            ->take($limit))->take($limit)->values();
+            ->map(fn ($m, $id) => ['type' => $type, 'id' => (int) $id, 'title' => $m['title'], 'city' => $m['city'],
+                'hay' => Str::lower(Str::ascii($m['title'])), 'slug' => $m['slug']])
+            ->filter(fn ($m) => str_contains($m['hay'], $term) || str_contains($m['slug'], $term) || str_contains(Str::lower(Str::ascii((string) $m['city'])), $term)))
+            ->sortBy([fn ($a, $b) => (int) !str_starts_with($a['hay'], $term) <=> (int) !str_starts_with($b['hay'], $term),
+                fn ($a, $b) => (int) !str_contains($a['hay'], $term) <=> (int) !str_contains($b['hay'], $term),
+                fn ($a, $b) => mb_strlen($a['title']) <=> mb_strlen($b['title'])])
+            ->take($limit)->values();
     }
 
     /** Süre: 75 → "1 dk 15 sn" */

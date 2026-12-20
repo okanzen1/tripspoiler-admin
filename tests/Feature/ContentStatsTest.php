@@ -97,13 +97,21 @@ class ContentStatsTest extends TestCase
 
         $this->actingAs($admin)->get(route('content-stats.index'))->assertOk()
             ->assertSee('Istanbul in 2 Days')->assertSee('Bosphorus Cruise')->assertSee('En çok okunan bloglar');
+        // tablo: en çok görüntülenen üstte (blog 2 > aktivite 1); tıklamaya göre sıralanınca aktivite (2) üstte; yanında sitede görüntüle
+        $this->get(route('content-stats.index', ['type' => 'blog']))->assertSee('en/blog/istanbul-in-2-days', false);
+        $this->get(route('content-stats.index', ['sort' => 'clicks']))->assertSeeInOrder(['Bütün içerikler', 'Bosphorus Cruise', 'Istanbul in 2 Days']);
         $this->get(route('content-stats.index', ['q' => 'bosphorus', 'type' => 'activity', 'sort' => 'clicks']))->assertOk()
-            ->assertSee('Bosphorus Cruise')->assertDontSee('/istanbul-in-2-days');
+            ->assertSee('Bosphorus Cruise')->assertDontSee('Istanbul · /istanbul-in-2-days');
 
         $this->get(route('content-stats.show', ['blog', $this->blog->id]))->assertOk()
             ->assertSee('Istanbul in 2 Days')->assertSee('Bosphorus Cruise')->assertSee('Ne kadar okundu?');
         $this->get(route('content-stats.show', ['activity', $this->activity->id, 'range' => 7]))->assertOk()
             ->assertSee('Tıklamalar hangi sayfadan geldi?')->assertSee('Istanbul in 2 Days');
         $this->get(route('content-stats.show', ['blog', 999]))->assertNotFound();
+
+        // arama listesi: yazdıkça eşleşenler (dönemde verisi olmasa da), görüntüleme sayısıyla
+        $this->getJson(route('content-stats.search', ['q' => 'istan']))->assertOk()
+            ->assertJsonPath('0.title', 'Istanbul')->assertJsonFragment(['title' => 'Istanbul in 2 Days', 'views' => '2']);
+        $this->getJson(route('content-stats.search', ['q' => 'cruise']))->assertJsonCount(1)->assertJsonPath('0.type', 'activity');
     }
 }

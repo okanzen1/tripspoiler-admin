@@ -56,7 +56,7 @@ class ContentStatsController extends Controller
         $needle = Str::lower(Str::ascii($q));
         $list = $scoped
             ->when($q !== '', fn ($c) => $c->filter(fn ($r) => str_contains(Str::lower(Str::ascii($r->title . ' ' . $r->slug . ' ' . $r->city)), $needle)))
-            ->sortBy([[fn ($r) => $r->{$sort} ?? -1, 'desc'], ['views', 'desc']])->values();
+            ->sortBy([fn ($a, $b) => ($b->{$sort} ?? -1) <=> ($a->{$sort} ?? -1), fn ($a, $b) => $b->views <=> $a->views])->values();
         $perPage = 50;
         $page = max(1, (int) $request->query('page', 1));
         $paginator = new LengthAwarePaginator($list->forPage($page, $perPage)->values(), $list->count(), $perPage, $page, [
@@ -68,6 +68,29 @@ class ContentStatsController extends Controller
             'stats' => $stats, 'filters' => $filters + ['type' => $type, 'sort' => $sort, 'q' => $q],
             'rows' => $paginator, 'leaders' => $leaders, 'byType' => $byType, 'maxViews' => $maxViews, ...$data,
         ]);
+    }
+
+    /** Arama listesi (JSON): eşleşen içerikler + seçili dönemdeki görüntüleme / tıklama */
+    public function search(Request $request)
+    {
+        [$stats, $filters] = $this->resolve($request);
+        $q = mb_substr(trim((string) $request->query('q')), 0, 100);
+        $rows = Cache::remember($this->cacheKey($filters) . ':rows', self::CACHE_SECONDS, fn () => $stats->rows())
+            ->filter(fn ($r) => $r->id)->keyBy(fn ($r) => $r->type . ':' . $r->id);
+        $period = array_filter(['range' => $filters['custom'] ? null : ($filters['range'] !== 30 ? $filters['range'] : null),
+            'from' => $filters['custom'] ? $filters['from'] : null, 'to' => $filters['custom'] ? $filters['to'] : null, 'device' => $filters['device']]);
+
+        return response()->json($stats->search($q)->map(function ($m) use ($rows, $period) {
+            $row = $rows[$m['type'] . ':' . $m['id']] ?? null;
+
+            return [
+                'type' => $m['type'], 'title' => $m['title'], 'city' => $m['city'],
+                'label' => __(ContentStats::TYPES[$m['type']]['label']),
+                'views' => $row ? number_format($row->views, 0, ',', '.') : null,
+                'clicks' => $row ? number_format($row->clicks, 0, ',', '.') : null,
+                'url' => route('content-stats.show', [$m['type'], $m['id']] + $period),
+            ];
+        }));
     }
 
     public function show(Request $request, string $type, int $id)

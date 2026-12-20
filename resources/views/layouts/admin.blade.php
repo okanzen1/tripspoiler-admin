@@ -69,20 +69,54 @@
         </div>
 
         <nav data-side-nav class="flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-4 pb-6 text-sm lg:collapsed:space-y-1.5 lg:collapsed:px-3 lg:collapsed:[scrollbar-width:none]">
-            <x-admin.nav-link route="analytics.index" :label="__('Analitik')">
-                <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-            </x-admin.nav-link>
-            {{-- İçerik performansı: blog / aktivite / yer / şehir tek tek (App\Services\ContentStats) --}}
-            <x-admin.nav-link route="content-stats.index" :match="['content-stats.*']" :label="__('İçerik performansı')">
-                <path d="M4 5h16M4 10h10M4 15h16M4 20h7" /><path d="m17 17 2 2 3-4" />
-            </x-admin.nav-link>
-            @can('admin')
-                {{-- Google Search Console: Google'daki görünürlük ve fırsatlar (App\Services\SearchConsole) --}}
-                <x-admin.nav-link route="search-console.index" :match="['search-console.*']" :label="__('Search Console')"
-                    :badge="\App\Services\SearchConsole::reminderDue() ? 1 : 0" :badge-title="__('hatırlatma: Claude\'a Search Console aracını kurdur')">
-                    <circle cx="10.5" cy="10.5" r="6.5" /><path d="m20 20-4.8-4.8M8 12.5v-2M10.5 12.5V8.5M13 12.5v-3" />
-                </x-admin.nav-link>
-            @endcan
+            {{-- ANALİTİK grubu: Genel bakış, İçerik performansı, Search Console. Bu sayfalardayken açık; seçim tarayıcıda hatırlanır.
+                 Dar menüde başlık gizlenir, alt menüler ikon olarak görünür --}}
+            @php($analyticsOpen = request()->routeIs('analytics.*', 'content-stats.*', 'search-console.*'))
+            <div data-nav-group="analytics" @if ($analyticsOpen) data-open @endif class="group/nav">
+                <button type="button" data-nav-group-toggle aria-expanded="{{ $analyticsOpen ? 'true' : 'false' }}"
+                    class="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 font-medium text-white/80 transition hover:bg-white/10 hover:text-white lg:collapsed:hidden">
+                    <span class="grid size-8 shrink-0 place-items-center rounded-lg {{ \App\Support\SectionColor::classes('sky', 'nav') }}">
+                        <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+                    </span>
+                    <span class="flex-1 truncate text-left">{{ __('Analitik') }}</span>
+                    @can('admin')
+                        @if (\App\Services\SearchConsole::reminderDue())
+                            <span class="size-2 rounded-full bg-rose-500 group-data-[open]/nav:hidden" title="{{ __('Search Console hatırlatması') }}"></span>
+                        @endif
+                    @endcan
+                    <svg class="size-4 text-white/50 transition-transform group-data-[open]/nav:rotate-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                </button>
+                <div class="mt-1 hidden space-y-1 border-l border-white/10 pl-2 ml-6 group-data-[open]/nav:block lg:collapsed:ml-0 lg:collapsed:block lg:collapsed:space-y-1.5 lg:collapsed:border-0 lg:collapsed:pl-0">
+                    <x-admin.nav-link route="analytics.index" :match="['analytics.*']" :label="__('Genel bakış')">
+                        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+                    </x-admin.nav-link>
+                    {{-- İçerik performansı: blog / aktivite / yer / şehir tek tek (App\Services\ContentStats) --}}
+                    <x-admin.nav-link route="content-stats.index" :match="['content-stats.*']" :label="__('İçerik performansı')">
+                        <path d="M4 5h16M4 10h10M4 15h16M4 20h7" /><path d="m17 17 2 2 3-4" />
+                    </x-admin.nav-link>
+                    @can('admin')
+                        {{-- Google Search Console: Google'daki görünürlük ve fırsatlar (App\Services\SearchConsole) --}}
+                        <x-admin.nav-link route="search-console.index" :match="['search-console.*']" :label="__('Search Console')"
+                            :badge="\App\Services\SearchConsole::reminderDue() ? 1 : 0" :badge-title="__('hatırlatma: Claude\'a Search Console aracını kurdur')">
+                            <circle cx="10.5" cy="10.5" r="6.5" /><path d="m20 20-4.8-4.8M8 12.5v-2M10.5 12.5V8.5M13 12.5v-3" />
+                        </x-admin.nav-link>
+                    @endcan
+                </div>
+            </div>
+            <script>
+                // Analitik grubu: aç / kapa (tarayıcıda hatırlanır; grubun bir sayfasındayken hep açık)
+                (() => {
+                    const group = document.currentScript.previousElementSibling;
+                    const button = group.querySelector('[data-nav-group-toggle]');
+                    const set = (open) => { group.toggleAttribute('data-open', open); button.setAttribute('aria-expanded', String(open)); };
+                    try { if (!group.hasAttribute('data-open') && localStorage.getItem('nav-group:analytics') === '1') set(true); } catch (e) {}
+                    button.addEventListener('click', () => {
+                        const open = !group.hasAttribute('data-open');
+                        set(open);
+                        try { localStorage.setItem('nav-group:analytics', open ? '1' : '0'); } catch (e) {}
+                    });
+                })();
+            </script>
 
             <x-admin.nav-link route="activities.index" :todo="\App\Support\TranslationTodo::area('activities')" :seo="\App\Support\ContentTodo::area('activities')" :match="['activities.*']" :label="__('Aktiviteler')" :badge="\App\Support\MissingImages::activities() + \App\Support\MissingImages::partnerLinks()" :badge-title="__('resmi eksik aktivite / partner kartı')"
                 :link="\App\Support\LinkTodo::activitiesWithoutBlog()" :link-title="__('ürünün blogu yok')">

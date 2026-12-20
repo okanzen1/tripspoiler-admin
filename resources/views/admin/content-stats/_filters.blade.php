@@ -53,11 +53,8 @@
                 @endforeach
             </div>
 
-            <label class="relative min-w-[14rem] flex-1">
-                <svg class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-white/70" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-                <input type="search" name="q" value="{{ $filters['q'] }}" placeholder="{{ __('Blog, aktivite, yer, şehir ara… (Enter)') }}" autocomplete="off"
-                    class="h-10 w-full rounded-xl border-0 bg-white/15 pl-9 pr-3 text-sm text-white outline-none ring-1 ring-white/20 transition placeholder:text-white/60 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-white focus:placeholder:text-slate-400">
-            </label>
+            {{-- arama kutusu çubuğun altında (index); dönem değişince arama korunur --}}
+            <input type="hidden" name="q" value="{{ $filters['q'] }}">
             <input type="hidden" name="sort" value="{{ $filters['sort'] !== 'views' ? $filters['sort'] : '' }}">
 
             @if ($filters['q'] || $filters['type'] || $filters['device'] || $filters['custom'] || $filters['range'] !== 30 || $filters['sort'] !== 'views')
