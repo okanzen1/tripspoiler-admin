@@ -4,7 +4,7 @@
 // ChatGPT'de resmi kopyalayıp panelde Ctrl+V yapınca resim, son kullanılan resim alanına yerleşir.
 import { t } from './i18n';
 import { toast } from './toast';
-import { cancelMany, generate, generateMany, lane, openChatGpt, queueSize, register, stopAll, untried } from './chatgpt-queue';
+import { cancelMany, countType, generate, generateMany, lane, moveType, openChatGpt, queueSize, register, stopAll, typeOf, untried } from './chatgpt-queue';
 import { current, engineName, engineSwitch, modeName, onModeChange } from './image-engine';
 
 const RULES = [
@@ -432,7 +432,10 @@ function allButton(holder) {
         chatgpt: { icon: 'from-emerald-500 to-emerald-700', ring: 'ring-emerald-200', num: 'text-emerald-600', add: 'bg-emerald-600 hover:bg-emerald-700', soft: 'text-emerald-700 ring-emerald-200 hover:bg-emerald-50' },
         gemini: { icon: 'from-blue-500 to-indigo-600', ring: 'ring-blue-200', num: 'text-blue-600', add: 'bg-blue-600 hover:bg-blue-700', soft: 'text-blue-700 ring-blue-200 hover:bg-blue-50' },
     };
-    const scope = holder.dataset.aiScope || (serverJobs ? t('bütün sayfalardaki') : t('bu sayfadaki'));
+    // Bu sayfanın türü (blog, rehber alanı, yer…): düğme yazıları "850 blog resmini ekle" gibi açık olsun
+    const TYPE_NAMES = { blog: t('blog'), section: t('rehber'), attraction: t('yer'), activity: t('aktivite'), partner_link: t('partner linki') };
+    const pageType = typeOf(serverJobs?.[0]?.key ?? quickRows[0]?.key);
+    const typeName = TYPE_NAMES[pageType] ?? t('eksik');
 
     const cards = Object.fromEntries(ENGINE_LIST.map((engine) => {
         const card = document.createElement('div');
@@ -443,6 +446,9 @@ function allButton(holder) {
             if (button.dataset.do === 'add') {
                 const jobs = addable().map((job) => ({ key: job.key, statusUrl: job.statusUrl, url: job.url() }));
                 if (jobs.length) generateMany(jobs, !serverJobs, engine);
+            } else if (button.dataset.do === 'take') {
+                const moved = moveType(pageType, engine);
+                toast(t(':n :type resmi :engine sırasına alındı.', { n: moved, type: typeName, engine: engineName(engine) }));
             } else stopAll(engine);
             render();
         });
@@ -460,9 +466,15 @@ function allButton(holder) {
         const status = info.running ? t('Şimdi: :title', { title: info.running })
             : info.pausedUntil ? t('Günlük sınır dolu · saat :time\'de devam eder', { time: info.pausedUntil })
             : left ? t('Sıradakini açıyor…') : t('Boş · eksikleri ekleyince başlar');
-        const addLabel = more ? t(':n eksiği ekle', { n: more }) : t('Eklenecek eksik yok');
-        const addTip = more ? t(':scope :n eksik resmi :engine sırasına ekler; onları sadece :engine yapar', { scope, n: more, engine: name }) : t('Eksiklerin hepsi ya sırada ya da az önce denendi');
-        const key = [left, status, more, info.running ? 1 : 0, info.pausedUntil].join('|');
+        const addLabel = more ? t(':n :type resmini ekle', { n: more, type: typeName }) : t('Eklenecek :type resmi yok', { type: typeName });
+        const addTip = more ? t('Resmi olmayan :n :type, :engine sırasına eklenir. Onları sadece :engine yapar; öbür sıraya dokunulmaz.', { n: more, type: typeName, engine: name }) : t('Resmi olmayan :type kalmadı ya da hepsi zaten bir sırada.', { type: typeName });
+        // bu türden kaçı bu sırada, kaçı öbür sırada (ör. blog sayfasında: "ChatGPT'deki 300 blogu buraya al")
+        const otherEngine = engine === 'chatgpt' ? 'gemini' : 'chatgpt';
+        const mineOfType = pageType ? countType(engine, pageType) : 0;
+        const otherOfType = pageType ? countType(otherEngine, pageType) : 0;
+        const typeLine = pageType && left ? t('Sıradaki :all resmin :n tanesi :type', { all: left, n: mineOfType, type: typeName }) : '';
+        const takeLabel = t(':other sırasındaki :n :type resmini buraya al', { other: engineName(otherEngine), n: otherOfType, type: typeName });
+        const key = [left, status, more, info.running ? 1 : 0, info.pausedUntil, mineOfType, otherOfType].join('|');
         if (card.dataset.key === key) return;
         card.dataset.key = key;
         const busy = !!info.running;
@@ -472,16 +484,20 @@ function allButton(holder) {
                 + `<span class="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-sm ${c.icon}">${svg(busy ? SPIN : LOGO[engine], 'size-5' + (busy ? ' animate-spin' : ''))}</span>`
                 + `<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-slate-900">${esc(t(':engine sırası', { engine: name }))}</span><span class="block truncate text-xs ${info.pausedUntil ? 'text-orange-700' : 'text-slate-500'}" title="${esc(status)}">${esc(status)}</span></span>`
                 + `<span class="shrink-0 text-right"><b class="block text-2xl font-bold leading-none tabular-nums ${left ? c.num : 'text-slate-300'}">${left}</b><span class="text-[10px] text-slate-400">${esc(t('sırada'))}</span></span>`
-                + '</div><div class="flex gap-2">'
+                + '</div>'
+                + (typeLine ? `<p class="-mt-1 text-[11px] text-slate-500">${esc(typeLine)}</p>` : '')
+                + '<div class="flex gap-2">'
                 + `<button type="button" data-do="add" ${more ? '' : 'disabled'} data-tip="${esc(addTip)}" class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white shadow-sm transition disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none ${c.add}">${svg(PLUS, 'size-3.5')}<span>${esc(addLabel)}</span></button>`
                 + (left ? `<button type="button" data-do="stop" data-tip="${esc(t('Sadece :engine sırası durur; öbür sıra devam eder', { engine: name }))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-50">${svg(STOP, 'size-3')}<span>${esc(t('Durdur'))}</span></button>` : '')
-                + '</div>';
+                + '</div>'
+                + (otherOfType ? `<button type="button" data-do="take" data-tip="${esc(t('Öbür sırada bekleyen :type resimleri bu sıraya geçer (o an üretilen biter)', { type: typeName }))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ring-1 transition ${c.soft}">${svg('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 'size-3.5')}<span>${esc(takeLabel)}</span></button>` : '');
         } else {
             // başlık (şehir rehberi): yan yana küçük grup — "ChatGPT sırası [12] · + ekle · ■ durdur"
             card.className = `inline-flex items-center gap-1 rounded-xl bg-white p-1 pl-3 ring-1 ${left ? c.ring : 'ring-slate-200'}`;
             card.innerHTML = `<span class="inline-flex items-center gap-1.5 text-sm font-semibold ${c.num}">${svg(busy ? SPIN : LOGO[engine], 'size-4' + (busy ? ' animate-spin' : ''))}${esc(name)}</span>`
                 + (left ? `<span class="ml-1 rounded-full bg-slate-100 px-1.5 text-xs font-semibold tabular-nums text-slate-600" data-tip="${esc(status)}">${esc(t(':n sırada', { n: left }))}</span>` : '')
-                + `<button type="button" data-do="add" ${more ? '' : 'disabled'} data-tip="${esc(addTip)}" class="ml-1 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-400 ${c.add}">${svg(PLUS, 'size-3.5')}${esc(more ? t('Ekle (:n)', { n: more }) : t('Eksik yok'))}</button>`
+                + `<button type="button" data-do="add" ${more ? '' : 'disabled'} data-tip="${esc(addTip)}" class="ml-1 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-400 ${c.add}">${svg(PLUS, 'size-3.5')}${esc(more ? t(':n eksiği ekle', { n: more }) : t('Eksik yok'))}</button>`
+                + (otherOfType ? `<button type="button" data-do="take" data-tip="${esc(takeLabel)}" class="ml-1 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold ring-1 transition ${c.soft}">${svg('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 'size-3.5')}${esc(t(':n tanesini buraya al', { n: otherOfType }))}</button>` : '')
                 + (left ? `<button type="button" data-do="stop" data-tip="${esc(t('Sadece :engine sırası durur', { engine: name }))}" class="grid size-8 place-items-center rounded-lg text-rose-600 transition hover:bg-rose-50">${svg(STOP, 'size-3')}</button>` : '');
         }
     };

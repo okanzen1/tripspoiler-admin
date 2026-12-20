@@ -343,3 +343,26 @@ window.addEventListener('pagehide', () => {
 });
 setInterval(pump, 4000);
 if (load().running.length || load().waiting.length) pump();
+
+/** İşin türü (blog, section, attraction, activity, partner_link): durum adresinden (/chatgpt-resim/{tür}/{id}/durum) */
+export const typeOf = (key) => /\/chatgpt-resim\/([a-z_]+)\//.exec(key || '')?.[1] ?? null;
+
+/** Bir sırada bu türden kaç iş var (üretilen + bekleyen) */
+export function countType(engine, type) {
+    const queue = load();
+    return [...queue.running, ...queue.waiting].filter((entry) => engineOf(entry) === engine && typeOf(entry.key) === type).length;
+}
+
+/** Bu türden bekleyenlerin hepsini öbür sıraya geçir (ör. ChatGPT sırasındaki bloglar → Gemini) */
+export function moveType(type, to) {
+    const queue = load();
+    let moved = 0;
+    queue.waiting = queue.waiting.map((entry) => {
+        if (typeOf(entry.key) !== type || engineOf(entry) === to) return entry;
+        moved++;
+        return { ...entry, engine: to };
+    });
+    save(queue);
+    pump();
+    return moved;
+}
