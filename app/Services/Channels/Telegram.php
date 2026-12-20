@@ -82,7 +82,8 @@ class Telegram extends Channel
 
     protected function publish(Payload $payload): array
     {
-        $e = fn (string $s) => htmlspecialchars($s, ENT_QUOTES | ENT_HTML5);
+        // Telegram HTML yalnızca &lt; &gt; &amp; &quot; ve sayısal karakterleri tanır (&apos; olduğu gibi görünür)
+        $e = fn (string $s) => htmlspecialchars($s, ENT_QUOTES | ENT_HTML401);
         $tags = implode(' ', array_map(fn ($t) => '#'.$t, $payload->hashtags(5)));
         $build = function (int $summaryLimit) use ($payload, $e, $tags) {
             $text = '<b>'.$e(self::fit($payload->title, 200)).'</b>';
