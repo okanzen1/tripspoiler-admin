@@ -150,8 +150,8 @@ class Tumblr
 
     /**
      * Ortak gönderim: $prepare [başlık, özet, maddeler, bağlantı, link yazısı, etiketler, resim] verir.
-     * Resim, bağlantı kartının resmi olur (tıklayan sitemize gelir). Tumblr kartta resmi kabul etmezse resim ayrı blok
-     * olarak, o da olmazsa resimsiz denenir.
+     * Resim ayrı blok olarak en üste gider (kartın resmi yapılırsa Tumblr başlığı resmin üstüne yazıyor), altında
+     * resimsiz bağlantı kartı. Tumblr resmi kabul etmezse resimsiz denenir.
      */
     private function post(TumblrPost $post, \Closure $prepare): TumblrPost
     {
@@ -174,7 +174,6 @@ class Tumblr
             ]];
 
             $variants = $media ? [
-                array_merge([$card + ['poster' => $media]], $rest),
                 array_merge([['type' => 'image', 'media' => $media, 'alt_text' => $title], $card], $rest),
                 array_merge([$card], $rest),
             ] : [array_merge([$card], $rest)];
