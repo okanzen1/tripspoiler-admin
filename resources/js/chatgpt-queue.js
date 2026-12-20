@@ -41,6 +41,8 @@ const load = () => {
                 localStorage.setItem(OLD_STORE, old); // taşınamadı: eskisi kalsın
             }
         }
+        // yenilenmemiş eski bir panel sekmesi eski kaydı yeniden yazdıysa sil: eski sekme boş sıra görüp durur
+        if (localStorage.getItem(STORE) && localStorage.getItem(OLD_STORE)) localStorage.removeItem(OLD_STORE);
         const queue = JSON.parse(localStorage.getItem(STORE));
         if (queue?.running && queue?.waiting) {
             const out = { tried: {}, paused: {}, done: {}, ...queue, failed: {} }; // kırmızı (hata) durumu artık yok
