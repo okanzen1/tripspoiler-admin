@@ -311,6 +311,20 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
         Route::delete('/gonderi/{post}', 'destroy')->name('destroy');
         Route::post('/aktivite/{activity}', 'sendActivity')->middleware('throttle:20,1,tumblr-send')->name('send-activity');
     });
+    // Paylaşım kanalları: Bluesky, Mastodon, Telegram, Facebook sayfası, Threads (App\Services\Channels)
+    Route::controller(\App\Http\Controllers\ChannelController::class)->prefix('kanal/{channel}')->name('channels.')
+        ->whereIn('channel', array_keys(\App\Services\Channels\Channels::ALL))->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::put('/baglanti', 'saveCredentials')->middleware('throttle:10,1,channel-credentials')->name('credentials');
+            Route::get('/connect', 'connect')->name('connect');
+            Route::get('/callback', 'callback')->name('callback');
+            Route::delete('/baglanti', 'disconnect')->name('disconnect');
+            Route::put('/ayarlar', 'saveSettings')->name('settings');
+            Route::post('/tekrar-dene', 'retryFailed')->name('retry');
+            Route::post('/blog/{blog}', 'sendBlog')->middleware('throttle:20,1,channel-send')->name('send-blog');
+            Route::post('/aktivite/{activity}', 'sendActivity')->middleware('throttle:20,1,channel-send')->name('send-activity');
+            Route::delete('/gonderi/{post}', 'destroy')->name('destroy');
+        });
     // Instagram: sitedeki sosyal medya bölümünde hesabın son paylaşımları (App\Services\Instagram)
     // throttle'ların 3. değeri ayrı sayaç: yoksa kullanıcının tüm sınırlı istekleri (açık sekmelerin arka plan istekleri) aynı sayacı doldurur
     Route::controller(\App\Http\Controllers\InstagramController::class)->prefix('instagram')->name('instagram.')->group(function () {

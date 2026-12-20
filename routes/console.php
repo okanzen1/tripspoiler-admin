@@ -37,6 +37,9 @@ Schedule::command('pinterest:send')->hourlyAt(7)->withoutOverlapping(10);
 // Tumblr: yayındaki bloglar sırayla, günde en fazla Yönetim › Tumblr'daki sayı (10–20 arası saat başı, güne yayılır)
 Schedule::command('tumblr:send')->hourlyAt(17)->withoutOverlapping(10);
 
+// Paylaşım kanalları (Bluesky, Mastodon, Telegram, Facebook sayfası, Threads): bağlı olanlara sıradakiler, günlük sayıyla
+Schedule::command('channels:send')->hourlyAt(27)->withoutOverlapping(15);
+
 // IndexNow: site haritasındaki yeni / değişen sayfalar saatte bir Bing, Yandex… arama motorlarına bildirilir
 Schedule::command('indexnow:sync')->hourlyAt(37)->withoutOverlapping(15);
 

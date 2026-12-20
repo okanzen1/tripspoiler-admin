@@ -34,6 +34,7 @@ class SectionColor
         'social-media' => 'pink',
         'tiktok' => 'indigo',
         'tumblr' => 'blue',
+        'channels' => 'sky',
         'indexnow' => 'sky',
         'search-console' => 'emerald',
         'locations' => 'cyan',
