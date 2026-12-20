@@ -207,20 +207,20 @@
         }
         // Kutular: anahtar → içindeki bölümler. Hiçbir kutuda olmayan yeni bölüm "Diğer"e düşer.
         $boxes = [
-            'management_site_order' => ['title' => __('Site düzeni'), 'keys' => ['pages', 'site-settings']],
-            'management_places_order' => ['title' => __('Şehirler ve partnerler'), 'keys' => ['locations', 'partners']],
-            'management_seo_order' => ['title' => __('SEO ve diller'), 'keys' => ['translations', 'redirects', 'indexnow']],
-            'management_social_order' => ['title' => __('Sosyal medya'), 'keys' => ['pinterest', 'instagram', 'tiktok', 'social-media']],
-            'management_image_order' => ['title' => __('Resim işlemleri'), 'keys' => ['chatgpt-script', 'media-trash']],
-            'management_users_order' => ['title' => __('Kullanıcılar ve güvenlik'), 'keys' => ['users', 'roles', 'activity-logs']],
-            'management_system_order' => ['title' => __('Sistem'), 'keys' => ['analytics-settings', 'queue']],
+            'management_site_order' => ['title' => __('Site düzeni'), 'color' => 'fuchsia', 'icon' => '<rect x="3" y="4" width="18" height="7" rx="1.5" /><rect x="3" y="14" width="8" height="6" rx="1.5" /><rect x="14" y="14" width="7" height="6" rx="1.5" />', 'keys' => ['pages', 'site-settings']],
+            'management_places_order' => ['title' => __('Şehirler ve partnerler'), 'color' => 'cyan', 'icon' => '<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />', 'keys' => ['locations', 'partners']],
+            'management_seo_order' => ['title' => __('SEO ve diller'), 'color' => 'purple', 'icon' => '<path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6" />', 'keys' => ['translations', 'redirects', 'indexnow']],
+            'management_social_order' => ['title' => __('Sosyal medya'), 'color' => 'pink', 'icon' => '<rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.5h.01" />', 'keys' => ['pinterest', 'instagram', 'tiktok', 'social-media']],
+            'management_image_order' => ['title' => __('Resim işlemleri'), 'color' => 'emerald', 'icon' => '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />', 'keys' => ['chatgpt-script', 'media-trash']],
+            'management_users_order' => ['title' => __('Kullanıcılar ve güvenlik'), 'color' => 'indigo', 'icon' => '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" />', 'keys' => ['users', 'roles', 'activity-logs']],
+            'management_system_order' => ['title' => __('Sistem'), 'color' => 'orange', 'icon' => '<path d="M4 6h16M4 12h10M4 18h7" /><circle cx="18" cy="16" r="3" /><path d="M18 14.5V16l1 1" />', 'keys' => ['analytics-settings', 'queue']],
         ];
         $boxed = array_merge(...array_column($boxes, 'keys'));
         $groups = [];
         foreach ($boxes as $boxKey => $box) {
-            $groups[] = ['key' => $boxKey, 'title' => $box['title'], 'cards' => \App\Http\Controllers\ManagementController::sorted(array_values(array_filter($cards, fn ($c) => in_array($c['key'], $box['keys']))), $boxKey)];
+            $groups[] = ['key' => $boxKey, 'title' => $box['title'], 'color' => $box['color'], 'icon' => $box['icon'], 'cards' => \App\Http\Controllers\ManagementController::sorted(array_values(array_filter($cards, fn ($c) => in_array($c['key'], $box['keys']))), $boxKey)];
         }
-        $groups[] = ['key' => 'management_order', 'title' => __('Diğer'), 'cards' => \App\Http\Controllers\ManagementController::sorted(array_values(array_filter($cards, fn ($c) => !in_array($c['key'], $boxed))), 'management_order')];
+        $groups[] = ['key' => 'management_order', 'title' => __('Diğer'), 'color' => 'brand', 'icon' => '<circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" />', 'cards' => \App\Http\Controllers\ManagementController::sorted(array_values(array_filter($cards, fn ($c) => !in_array($c['key'], $boxed))), 'management_order')];
         $groups = array_values(array_filter($groups, fn ($g) => $g['cards']));
     @endphp
 
@@ -241,18 +241,33 @@
     </div>
 
     {{-- ETİKETLER: tıklanan kategori tek başına kalır; "Tümü" hepsini gösterir. Seçim tarayıcıda hatırlanır. --}}
+    @php
+        $tags = array_merge(
+            [['key' => '', 'title' => __('Tümü'), 'color' => 'brand', 'count' => count($cards), 'icon' => '<rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />']],
+            array_map(fn ($g) => $g + ['count' => count($g['cards'])], $groups),
+        );
+    @endphp
     <div class="mb-6 flex flex-wrap gap-2" data-box-filter>
-        <button type="button" data-box-tag="" class="rounded-full px-3.5 py-1.5 text-sm font-semibold transition">{{ __('Tümü') }}</button>
-        @foreach ($groups as $group)
-            <button type="button" data-box-tag="{{ $group['key'] }}" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition">
-                {{ $group['title'] }}<span class="text-xs opacity-60">{{ count($group['cards']) }}</span>
+        @foreach ($tags as $tag)
+            <button type="button" data-box-tag="{{ $tag['key'] }}"
+                data-on="{{ \App\Support\SectionColor::classes($tag['color'], 'solid') }} shadow-md ring-0"
+                data-off="{{ \App\Support\SectionColor::classes($tag['color'], 'soft') }} ring-1 ring-inset ring-current/15 hover:shadow-sm"
+                class="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition">
+                <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $tag['icon'] !!}</svg>
+                {{ $tag['title'] }}
+                <span class="rounded-full bg-current/15 px-1.5 text-xs leading-5">{{ $tag['count'] }}</span>
             </button>
         @endforeach
     </div>
 
     @foreach ($groups as $group)
     <section class="mb-6" data-box="{{ $group['key'] }}" data-card-section="{{ $group['key'] }}">
-    <h2 class="mb-2 px-1 text-xs font-bold uppercase tracking-wide text-slate-500">{{ $group['title'] }}</h2>
+    <h2 class="mb-2 flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wide {{ \App\Support\SectionColor::classes($group['color'], 'text') }}">
+        <span class="grid size-6 place-items-center rounded-lg {{ \App\Support\SectionColor::classes($group['color'], 'solid') }}">
+            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $group['icon'] !!}</svg>
+        </span>
+        {{ $group['title'] }}
+    </h2>
     <x-admin.card class="overflow-hidden">
     <div class="divide-y divide-slate-200/70" data-sortable-grid data-sortable-list data-order-key="{{ $group['key'] }}" data-order-url="{{ route('cards.order') }}">
         @foreach ($group['cards'] as $card)
@@ -298,15 +313,14 @@
             (() => {
                 const bar = document.querySelector('[data-box-filter]');
                 if (!bar) return;
-                const on = ['bg-brand-900', 'text-white', 'shadow-sm'];
-                const off = ['bg-white', 'text-slate-600', 'ring-1', 'ring-slate-200', 'hover:bg-slate-50'];
+                const list = (tag, name) => (tag.dataset[name] ?? '').split(/\s+/).filter(Boolean);
                 const store = 'management_box_filter';
                 const pick = (key) => {
                     if (key && !document.querySelector(`[data-box="${key}"]`)) key = '';
                     bar.querySelectorAll('[data-box-tag]').forEach((tag) => {
                         const active = tag.dataset.boxTag === key;
-                        tag.classList.remove(...on, ...off);
-                        tag.classList.add(...(active ? on : off));
+                        tag.classList.remove(...list(tag, 'on'), ...list(tag, 'off'));
+                        tag.classList.add(...list(tag, active ? 'on' : 'off'));
                         tag.setAttribute('aria-pressed', active);
                     });
                     // Arama kutusu bölümleri .hidden ile gizler; etiket ayrı (style) gizler, ikisi çakışmaz
