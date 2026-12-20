@@ -240,8 +240,18 @@
         </p>
     </div>
 
+    {{-- ETİKETLER: tıklanan kategori tek başına kalır; "Tümü" hepsini gösterir. Seçim tarayıcıda hatırlanır. --}}
+    <div class="mb-6 flex flex-wrap gap-2" data-box-filter>
+        <button type="button" data-box-tag="" class="rounded-full px-3.5 py-1.5 text-sm font-semibold transition">{{ __('Tümü') }}</button>
+        @foreach ($groups as $group)
+            <button type="button" data-box-tag="{{ $group['key'] }}" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition">
+                {{ $group['title'] }}<span class="text-xs opacity-60">{{ count($group['cards']) }}</span>
+            </button>
+        @endforeach
+    </div>
+
     @foreach ($groups as $group)
-    <section class="mb-6" data-card-section="{{ $group['key'] }}">
+    <section class="mb-6" data-box="{{ $group['key'] }}" data-card-section="{{ $group['key'] }}">
     <h2 class="mb-2 px-1 text-xs font-bold uppercase tracking-wide text-slate-500">{{ $group['title'] }}</h2>
     <x-admin.card class="overflow-hidden">
     <div class="divide-y divide-slate-200/70" data-sortable-grid data-sortable-list data-order-key="{{ $group['key'] }}" data-order-url="{{ route('cards.order') }}">
@@ -282,4 +292,34 @@
     </section>
     @endforeach
     <p class="hidden py-12 text-center text-sm text-slate-500" data-card-empty="{{ $groups[0]['key'] }}">{{ __('Aramana uyan bölüm yok.') }}</p>
+
+    @push('scripts')
+        <script>
+            (() => {
+                const bar = document.querySelector('[data-box-filter]');
+                if (!bar) return;
+                const on = ['bg-brand-900', 'text-white', 'shadow-sm'];
+                const off = ['bg-white', 'text-slate-600', 'ring-1', 'ring-slate-200', 'hover:bg-slate-50'];
+                const store = 'management_box_filter';
+                const pick = (key) => {
+                    if (key && !document.querySelector(`[data-box="${key}"]`)) key = '';
+                    bar.querySelectorAll('[data-box-tag]').forEach((tag) => {
+                        const active = tag.dataset.boxTag === key;
+                        tag.classList.remove(...on, ...off);
+                        tag.classList.add(...(active ? on : off));
+                        tag.setAttribute('aria-pressed', active);
+                    });
+                    // Arama kutusu bölümleri .hidden ile gizler; etiket ayrı (style) gizler, ikisi çakışmaz
+                    document.querySelectorAll('[data-box]').forEach((box) => { box.style.display = key && box.dataset.box !== key ? 'none' : ''; });
+                    try { localStorage.setItem(store, key); } catch (e) {}
+                };
+                bar.addEventListener('click', (e) => { const tag = e.target.closest('[data-box-tag]'); if (tag) pick(tag.dataset.boxTag); });
+                // Arama her şeyde arasın: yazmaya başlayınca "Tümü"ne dön
+                document.querySelector('[data-card-search]')?.addEventListener('input', (e) => { if (e.target.value) pick(''); });
+                let saved = '';
+                try { saved = localStorage.getItem(store) ?? ''; } catch (e) {}
+                pick(saved);
+            })();
+        </script>
+    @endpush
 @endsection
