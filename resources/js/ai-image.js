@@ -4,8 +4,8 @@
 // ChatGPT'de resmi kopyalayıp panelde Ctrl+V yapınca resim, son kullanılan resim alanına yerleşir.
 import { t } from './i18n';
 import { toast } from './toast';
-import { cancelMany, generate, generateMany, lane, openChatGpt, queueSize, register, stopAll, unpause, untried } from './chatgpt-queue';
-import { engineName, engineSwitch, engines, modeName, onModeChange, setMode } from './image-engine';
+import { cancelMany, generate, generateMany, lane, openChatGpt, queueSize, register, stopAll, untried } from './chatgpt-queue';
+import { current, engineName, engineSwitch, modeName, onModeChange } from './image-engine';
 
 const RULES = [
     'This is a brand-new, independent request: ignore all earlier conversations, saved memories and previously created images. Never reuse, copy or imitate an earlier image; start completely from scratch.',
@@ -234,7 +234,7 @@ function quickRow(input) {
     paste.setAttribute('aria-label', t('Kopyaladığın resmi kaydet'));
     pasteIdle();
     paint(input.dataset.aiHasImage !== undefined);
-    slot.append(open, paste, engineSwitch('small')); // 3. düğme: ChatGPT / Gemini / ikisi birden
+    slot.append(open, paste, engineSwitch('small')); // 3. düğme: bu satırın resim düğmesi ChatGPT mi Gemini mi sırasına eklesin
 
     ['pointerenter', 'click'].forEach((type) => row.addEventListener(type, () => (active = input)));
     const setOpen = (icon, tip, next) => { open.innerHTML = icon; open.dataset.tip = tip; state = next; paint(); };
@@ -257,15 +257,15 @@ function quickRow(input) {
                 const first = Math.min(...queued.map((entry) => entry.n));
                 const resumeAt = queued.find((entry) => entry.resumeAt)?.resumeAt;
                 setOpen(ICON_WAIT, resumeAt
-                    ? t('Sırada (:n resim) · günlük sınır dolu, saat :time\'de kendiliğinden başlar · basınca sıradan çıkar', { n: left, time: resumeAt })
-                    : t('Sırada (:n resim, ilki :first.) · basınca sıradan çıkar', { n: left, first }), 'queued');
+                    ? t(':engine sırasında (:n resim) · günlük sınır dolu, saat :time\'de kendiliğinden başlar · basınca sıradan çıkar', { engine: engineName(queued[0].engine), n: left, time: resumeAt })
+                    : t(':engine sırasında (:n resim, ilki :first.) · basınca sıradan çıkar', { engine: engineName(queued[0].engine), n: left, first }), 'queued');
             } else setOpen(ICON_OPEN, input.dataset.aiTip || openTip(), 'idle');
         };
         rowJobs.forEach((entry) => {
             states.set(entry.key, { state: 'idle' });
             register(entry.key, {
                 busy() { states.set(entry.key, { state: 'busy' }); show(); },
-                queued(n, resumeAt) { states.set(entry.key, { state: 'queued', n, resumeAt }); show(); },
+                queued(n, resumeAt, engine) { states.set(entry.key, { state: 'queued', n, resumeAt, engine }); show(); },
                 idle() { states.set(entry.key, { state: 'idle' }); show(); },
                 failed() { states.set(entry.key, { state: 'idle' }); show(); },
                 saved(url) {
@@ -299,10 +299,11 @@ function quickRow(input) {
     if (key) {
         register(key, {
             busy() { setOpen(ICON_BUSY, t('Üretiliyor… · basınca iptal edilir'), 'busy'); },
-            queued(n, resumeAt) {
+            queued(n, resumeAt, engine) {
+                const name = engineName(engine);
                 setOpen(ICON_WAIT, resumeAt
-                    ? t('Sırada (:n.) · günlük sınır dolu, saat :time\'de kendiliğinden başlar · tekrar basınca sıradan çıkar', { n, time: resumeAt })
-                    : t('Sırada (:n.) · tekrar basınca sıradan çıkar', { n }), 'queued');
+                    ? t(':engine sırasında :n. · günlük sınır dolu, saat :time\'de kendiliğinden başlar · tekrar basınca sıradan çıkar', { engine: name, n, time: resumeAt })
+                    : t(':engine sırasında :n. · tekrar basınca sıradan çıkar', { engine: name, n }), 'queued');
             },
             idle() { setOpen(ICON_OPEN, openTip(), 'idle'); },
             failed(message) { setOpen(ICON_FAIL, t('Hata verdi: :m · tekrar basınca yeniden dener', { m: message }), 'failed'); },
@@ -390,11 +391,10 @@ function jobFor(input) {
     return '&tsup=' + encodeURIComponent(btoa(String.fromCharCode(...new TextEncoder().encode(json))));
 }
 
-// Liste başındaki toplu üretim: "Eksik resimleri ChatGPT'de üret" (sıraya al) + üretim sürerken "Durdur".
-// Üretim sürerken de eklenecek yeni eksik varsa "Kalanları da sıraya ekle" görünür (iki düğme yan yana).
+// Liste başındaki toplu üretim: iki ayrı sıra. "ChatGPT sırasına ekle" / "Gemini sırasına ekle" (eksik resimleri o sıraya alır)
+// ve her sıranın kendi "durdur" düğmesi (sadece o sıra durur).
 function allButton(holder) {
     const svg = (paths, size) => `<svg class="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-    const SPARK = '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>';
     const PLUS = '<path d="M12 5v14M5 12h14"/>';
     const STOP = '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>';
     const tile = holder.dataset.aiAll === 'tile'; // blog, yerler: toplu iş kartı; şehir rehberi: başlık düğmesi
@@ -420,111 +420,76 @@ function allButton(holder) {
         return list.filter((job) => keys.has(job.key));
     };
 
-    const make = () => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        holder.append(button);
-        return button;
+    // İki ayrı sıra, her biri kendi kartında: başlık + durum + kalan sayısı, altta "eksikleri ekle" ve "durdur" düğmeleri.
+    // ChatGPT yeşil, Gemini mavi. Bir sıraya eklenen resmi sadece o araç yapar.
+    const ENGINE_LIST = ['chatgpt', 'gemini'];
+    const LOGO = {
+        chatgpt: '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/>',
+        gemini: '<path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/>',
     };
-    const add = make();
-    const stop = make();
-    // Araç kartları: kart görünümünde "ChatGPT sırası" + "Gemini sırası" (basınca açılır/kapanır); başlıkta tek seçme düğmesi
-    const lanes = tile ? ['chatgpt', 'gemini'].map((engine) => ({ engine, button: make() })) : [];
-    if (!tile) holder.append(engineSwitch('header'));
-    const toggle = (engine) => {
-        const on = new Set(engines());
-        if (on.has(engine) && on.size === 1) return toast(t('En az bir araç açık kalmalı. Önce diğerini aç.'), true);
-        on.has(engine) ? on.delete(engine) : on.add(engine);
-        setMode(on.size === 2 ? 'both' : [...on][0]);
+    const SPIN = '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>';
+    const TONE = {
+        chatgpt: { icon: 'from-emerald-500 to-emerald-700', ring: 'ring-emerald-200', num: 'text-emerald-600', add: 'bg-emerald-600 hover:bg-emerald-700', soft: 'text-emerald-700 ring-emerald-200 hover:bg-emerald-50' },
+        gemini: { icon: 'from-blue-500 to-indigo-600', ring: 'ring-blue-200', num: 'text-blue-600', add: 'bg-blue-600 hover:bg-blue-700', soft: 'text-blue-700 ring-blue-200 hover:bg-blue-50' },
     };
-    lanes.forEach(({ engine, button }) => button.addEventListener('click', () => {
-        const info = lane(engine);
-        if (info.on && info.pausedUntil && !info.running) return unpause(engine) || toast(t(':engine sınır beklemesi kaldırıldı, hemen dener.', { engine: engineName(engine) }));
-        toggle(engine);
+    const scope = holder.dataset.aiScope || (serverJobs ? t('bütün sayfalardaki') : t('bu sayfadaki'));
+
+    const cards = Object.fromEntries(ENGINE_LIST.map((engine) => {
+        const card = document.createElement('div');
+        holder.append(card);
+        card.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-do]');
+            if (!button || button.disabled) return;
+            if (button.dataset.do === 'add') {
+                const jobs = addable().map((job) => ({ key: job.key, statusUrl: job.statusUrl, url: job.url() }));
+                if (jobs.length) generateMany(jobs, !serverJobs, engine);
+            } else stopAll(engine);
+            render();
+        });
+        return [engine, card];
     }));
 
-    const scope = holder.dataset.aiScope || (serverJobs ? t('Bütün sayfalardakiler, sırayla tek tek') : t('Bu sayfadakiler, sırayla tek tek'));
+    const esc = (text) => String(text ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-    // kart / başlık düğmesi çizimi; renk: mor (üret), kırmızı (durdur)
-    const draw = (button, { tone, icon, title, sub, count, disabled, tip }) => {
-        const key = [tone, title, sub, count, disabled].join('|');
-        button.hidden = false;
-        if (button.dataset.key === key) return;
-        button.dataset.key = key;
-        button.disabled = disabled;
-        button.dataset.tip = tip;
-        const red = tone === 'red';
-        if (tile) {
-            button.className = 'group flex h-full min-h-[4.5rem] w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-md disabled:pointer-events-none disabled:opacity-60 '
-                + (red ? 'ring-rose-200 hover:ring-rose-300' : 'ring-slate-200/70 hover:ring-violet-200');
-            button.innerHTML = `<span class="grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-sm ${red ? 'bg-gradient-to-br from-rose-500 to-red-600' : 'bg-gradient-to-br from-violet-500 to-fuchsia-500'}">${svg(icon, 'size-5')}</span>`
-                + '<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-slate-900"></span><span class="block text-xs text-slate-500"></span></span>'
-                + `<b class="text-2xl font-bold tabular-nums ${red ? 'text-rose-600' : 'text-violet-600'}"></b>`;
-            const [titleEl, subEl] = button.querySelectorAll('.flex-1 > span');
-            titleEl.textContent = title;
-            subEl.textContent = sub;
-        } else {
-            button.className = 'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ring-1 transition disabled:cursor-default disabled:text-slate-400 disabled:ring-slate-200 disabled:hover:bg-transparent '
-                + (red ? 'text-rose-700 ring-rose-200 hover:bg-rose-50' : 'text-violet-700 ring-violet-200 hover:bg-violet-50');
-            button.innerHTML = `${svg(icon, 'size-4')}<span></span><b class="rounded-full px-1.5 text-xs font-semibold tabular-nums ${red ? 'bg-rose-50' : 'bg-violet-50'}"></b>`;
-            button.querySelector('span').textContent = title;
-        }
-        const badge = button.querySelector('b');
-        badge.textContent = count || '';
-        badge.hidden = !count;
-    };
-
-    const drawLane = ({ engine, button }) => {
-        const info = lane(engine);
+    const drawCard = (engine, more) => {
+        const card = cards[engine];
+        const c = TONE[engine];
         const name = engineName(engine);
-        const green = engine === 'chatgpt';
-        const sub = !info.on ? t('Kapalı · açmak için bas')
-            : info.running ? t('Üretiyor: :title', { title: info.running })
+        const left = queueSize(engine);
+        const info = lane(engine);
+        const status = info.running ? t('Şimdi: :title', { title: info.running })
             : info.pausedUntil ? t('Günlük sınır dolu · saat :time\'de devam eder', { time: info.pausedUntil })
-            : info.waiting ? t('Sıradakini alıyor…') : t('Açık · sıra boş');
-        const key = [info.on, sub, info.done].join('|');
-        if (button.dataset.key === key) return;
-        button.dataset.key = key;
-        button.dataset.tip = info.on ? t(':engine açık: sıradaki resimleri tek tek yapar. Kapatmak için bas (üretmekte olduğu resim biter).', { engine: name }) : t(':engine kapalı. Açınca sıradaki resimleri o da yapar (ikisi aynı anda çalışır).', { engine: name });
-        const tone = !info.on ? 'bg-slate-300' : info.pausedUntil && !info.running ? 'bg-gradient-to-br from-amber-400 to-orange-500' : green ? 'bg-gradient-to-br from-emerald-500 to-emerald-700' : 'bg-gradient-to-br from-blue-500 to-indigo-600';
-        button.className = 'group flex h-full min-h-[4.5rem] w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-md '
-            + (info.on ? (green ? 'ring-emerald-200 hover:ring-emerald-300' : 'ring-blue-200 hover:ring-blue-300') : 'ring-slate-200/70 opacity-70 hover:opacity-100');
-        const logo = green ? '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/>' : '<path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/>';
-        const icon = info.running ? '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>' : logo;
-        button.innerHTML = `<span class="grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-sm ${tone}">${svg(icon, 'size-5' + (info.running ? ' animate-spin' : ''))}</span>`
-            + '<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-slate-900"></span><span class="block truncate text-xs text-slate-500"></span></span>'
-            + `<span class="text-right"><b class="block text-2xl font-bold tabular-nums ${info.on ? (green ? 'text-emerald-600' : 'text-blue-600') : 'text-slate-400'}"></b><span class="block text-[10px] text-slate-400"></span></span>`;
-        const [titleEl, subEl] = button.querySelectorAll('.flex-1 > span');
-        titleEl.textContent = t(':engine sırası', { engine: name }) + (info.on ? '' : ' · ' + t('kapalı'));
-        subEl.textContent = sub;
-        button.querySelector('b').textContent = info.done;
-        button.querySelector('b + span').textContent = t('bugün');
+            : left ? t('Sıradakini açıyor…') : t('Boş · eksikleri ekleyince başlar');
+        const addLabel = more ? t(':n eksiği ekle', { n: more }) : t('Eklenecek eksik yok');
+        const addTip = more ? t(':scope :n eksik resmi :engine sırasına ekler; onları sadece :engine yapar', { scope, n: more, engine: name }) : t('Eksiklerin hepsi ya sırada ya da az önce denendi');
+        const key = [left, status, more, info.running ? 1 : 0, info.pausedUntil].join('|');
+        if (card.dataset.key === key) return;
+        card.dataset.key = key;
+        const busy = !!info.running;
+        if (tile) {
+            card.className = `flex h-full flex-col justify-between gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ${left ? c.ring : 'ring-slate-200/70'}`;
+            card.innerHTML = '<div class="flex items-center gap-3">'
+                + `<span class="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-sm ${c.icon}">${svg(busy ? SPIN : LOGO[engine], 'size-5' + (busy ? ' animate-spin' : ''))}</span>`
+                + `<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-slate-900">${esc(t(':engine sırası', { engine: name }))}</span><span class="block truncate text-xs ${info.pausedUntil ? 'text-orange-700' : 'text-slate-500'}" title="${esc(status)}">${esc(status)}</span></span>`
+                + `<span class="shrink-0 text-right"><b class="block text-2xl font-bold leading-none tabular-nums ${left ? c.num : 'text-slate-300'}">${left}</b><span class="text-[10px] text-slate-400">${esc(t('sırada'))}</span></span>`
+                + '</div><div class="flex gap-2">'
+                + `<button type="button" data-do="add" ${more ? '' : 'disabled'} data-tip="${esc(addTip)}" class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white shadow-sm transition disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none ${c.add}">${svg(PLUS, 'size-3.5')}<span>${esc(addLabel)}</span></button>`
+                + (left ? `<button type="button" data-do="stop" data-tip="${esc(t('Sadece :engine sırası durur; öbür sıra devam eder', { engine: name }))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-50">${svg(STOP, 'size-3')}<span>${esc(t('Durdur'))}</span></button>` : '')
+                + '</div>';
+        } else {
+            // başlık (şehir rehberi): yan yana küçük grup — "ChatGPT sırası [12] · + ekle · ■ durdur"
+            card.className = `inline-flex items-center gap-1 rounded-xl bg-white p-1 pl-3 ring-1 ${left ? c.ring : 'ring-slate-200'}`;
+            card.innerHTML = `<span class="inline-flex items-center gap-1.5 text-sm font-semibold ${c.num}">${svg(busy ? SPIN : LOGO[engine], 'size-4' + (busy ? ' animate-spin' : ''))}${esc(name)}</span>`
+                + (left ? `<span class="ml-1 rounded-full bg-slate-100 px-1.5 text-xs font-semibold tabular-nums text-slate-600" data-tip="${esc(status)}">${esc(t(':n sırada', { n: left }))}</span>` : '')
+                + `<button type="button" data-do="add" ${more ? '' : 'disabled'} data-tip="${esc(addTip)}" class="ml-1 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-400 ${c.add}">${svg(PLUS, 'size-3.5')}${esc(more ? t('Ekle (:n)', { n: more }) : t('Eksik yok'))}</button>`
+                + (left ? `<button type="button" data-do="stop" data-tip="${esc(t('Sadece :engine sırası durur', { engine: name }))}" class="grid size-8 place-items-center rounded-lg text-rose-600 transition hover:bg-rose-50">${svg(STOP, 'size-3')}</button>` : '');
+        }
     };
 
     const render = () => {
-        lanes.forEach(drawLane);
-        const left = queueSize(); // sırada + üretilen (bütün panel)
         const more = addable().length;
-        if (left) {
-            draw(stop, { tone: 'red', icon: STOP, title: t('Üretim sürüyor · durdur'), sub: t('Kalan :n resim. Basınca hepsi durur', { n: left }), count: left, disabled: false, tip: t('Sıradaki ve üretilen bütün resimleri durdurur') });
-            if (more) draw(add, { tone: 'violet', icon: PLUS, title: t('Kalanları da sıraya ekle'), sub: t(':n eksik daha var, sıranın sonuna eklenir', { n: more }), count: more, disabled: false, tip: t('Henüz sırada olmayan eksik resimleri de sıraya ekler') });
-            else add.hidden = true;
-        } else {
-            stop.hidden = true;
-            draw(add, more
-                ? { tone: 'violet', icon: SPARK, title: t('Eksik resimleri :engine ile üret', { engine: modeName() }), sub: scope, count: more, disabled: false, tip: t('Resmi olmayanların hepsi tek tek üretilir, bitince kendiliğinden kaydedilir') }
-                : { tone: 'violet', icon: SPARK, title: t('Eksik resim yok'), sub: allMissing().length ? t('Kalanlar az önce denendi; tek tek satırdan deneyebilirsin') : t('Hepsinin resmi var'), count: 0, disabled: true, tip: '' });
-        }
+        ENGINE_LIST.forEach((engine) => drawCard(engine, more));
     };
-    add.addEventListener('click', () => {
-        const jobs = addable().map((job) => ({ key: job.key, statusUrl: job.statusUrl, url: job.url() }));
-        if (jobs.length) generateMany(jobs, !serverJobs);
-        render();
-    });
-    stop.addEventListener('click', () => {
-        stopAll();
-        render();
-    });
     render();
     setInterval(render, 1000); // sıra ve resimler değiştikçe
 }
@@ -549,7 +514,7 @@ inputs.forEach((input) => {
         </button>`;
     const open = buttons.content.querySelector('[data-ai-open]');
     const paste = buttons.content.querySelector('[data-ai-paste]');
-    const openLabel = () => (tiles ? t(':engine ile üret', { engine: engineName(engines()[0]) }) : t(':engine ile resim üret', { engine: engineName(engines()[0]) }));
+    const openLabel = () => (tiles ? t(':engine ile üret', { engine: engineName(current()) }) : t(':engine ile resim üret', { engine: engineName(current()) }));
     paste.querySelector('span').textContent = t('Kopyaladığın resmi yapıştır');
     paste.title = t('ChatGPT\'de / Gemini\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
 
@@ -605,8 +570,8 @@ inputs.forEach((input) => {
         active = input;
         const prompt = promptFor(input);
         navigator.clipboard?.writeText(prompt).catch(() => {}); // açılmazsa elle yapıştırılabilsin
-        openChatGpt('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1', engines()[0]);
-        toast(t(':engine açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Ctrl+V yap.', { engine: engineName(engines()[0]) }));
+        openChatGpt('https://chatgpt.com/?q=' + encodeURIComponent(prompt) + '&tsauto=1', current());
+        toast(t(':engine açıldı. Beğendiğin resmi kopyala, bu sayfaya dönüp Ctrl+V yap.', { engine: engineName(current()) }));
     });
 
     paste.addEventListener('click', () => {
