@@ -51,10 +51,12 @@ function init() {
     const source = document.getElementById('analytics-data');
     if (!canvas || !source) return;
 
-    let { daily, labels } = JSON.parse(source.textContent);
+    const initial = JSON.parse(source.textContent);
+    let { daily, labels } = initial;
     const title = document.querySelector('[data-chart-title]');
     const tabs = () => [...document.querySelectorAll('[data-metric]')];
-    let metric = 'clicks';
+    // ilk gösterilen metrik: veride verilmişse o (İçerik performansı: görüntüleme), yoksa tıklama
+    let metric = initial.metric || 'clicks';
 
     const gradient = (ctx) => {
         const { chartArea } = ctx.chart;

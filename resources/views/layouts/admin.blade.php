@@ -72,6 +72,10 @@
             <x-admin.nav-link route="analytics.index" :label="__('Analitik')">
                 <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
             </x-admin.nav-link>
+            {{-- İçerik performansı: blog / aktivite / yer / şehir tek tek (App\Services\ContentStats) --}}
+            <x-admin.nav-link route="content-stats.index" :match="['content-stats.*']" :label="__('İçerik performansı')">
+                <path d="M4 5h16M4 10h10M4 15h16M4 20h7" /><path d="m17 17 2 2 3-4" />
+            </x-admin.nav-link>
             @can('admin')
                 {{-- Google Search Console: Google'daki görünürlük ve fırsatlar (App\Services\SearchConsole) --}}
                 <x-admin.nav-link route="search-console.index" :match="['search-console.*']" :label="__('Search Console')"

@@ -12,6 +12,7 @@ class SectionColor
     private const ROUTES = [
         'analytics-settings' => 'sky',
         'analytics' => 'sky',
+        'content-stats' => 'indigo',
         'activities' => 'emerald',
         'partner-links' => 'emerald',
         'shop-products' => 'fuchsia',
