@@ -293,18 +293,19 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::post('/pinterest/blog/{blog}', [\App\Http\Controllers\PinterestController::class, 'send'])->middleware('throttle:20,1')->name('pinterest.send');
     Route::post('/pinterest/aktivite/{activity}', [\App\Http\Controllers\PinterestController::class, 'sendActivity'])->middleware('throttle:20,1')->name('pinterest.send-activity');
     // Instagram: sitedeki sosyal medya bölümünde hesabın son paylaşımları (App\Services\Instagram)
+    // throttle'ların 3. değeri ayrı sayaç: yoksa kullanıcının tüm sınırlı istekleri (açık sekmelerin arka plan istekleri) aynı sayacı doldurur
     Route::controller(\App\Http\Controllers\InstagramController::class)->prefix('instagram')->name('instagram.')->group(function () {
         Route::get('/', 'index')->name('index');
-        Route::put('/anahtar', 'saveToken')->middleware('throttle:10,1')->name('token');
+        Route::put('/anahtar', 'saveToken')->middleware('throttle:10,1,instagram-token')->name('token');
         Route::delete('/baglanti', 'disconnect')->name('disconnect');
-        Route::post('/yenile', 'sync')->middleware('throttle:10,1')->name('sync');
+        Route::post('/yenile', 'sync')->middleware('throttle:10,1,instagram-sync')->name('sync');
         Route::put('/sitede', 'toggle')->name('toggle');
     });
     // TikTok: planlı TikTok paylaşımlarını panel kendisi gönderir (App\Services\TikTok)
     Route::controller(\App\Http\Controllers\TikTokController::class)->prefix('tiktok')->name('tiktok.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::put('/uygulama', 'saveApp')->name('app');
-        Route::post('/dogrulama', 'saveVerifyFile')->middleware('throttle:10,1')->name('verify');
+        Route::post('/dogrulama', 'saveVerifyFile')->middleware('throttle:10,1,tiktok-verify')->name('verify');
         Route::get('/connect', 'connect')->name('connect');
         Route::get('/callback', 'callback')->name('callback');
         Route::delete('/baglanti', 'disconnect')->name('disconnect');
@@ -312,7 +313,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     // Social Media: ChatGPT bağlantısının (/mcp/social) planladığı Instagram / TikTok paylaşımları; saatinde panel gönderir
     Route::get('/sosyal-medya', [\App\Http\Controllers\SocialMediaController::class, 'index'])->name('social-media.index');
     Route::patch('/sosyal-medya/{post}', [\App\Http\Controllers\SocialMediaController::class, 'update'])->whereNumber('post')->name('social-media.update');
-    Route::post('/sosyal-medya/{post}/simdi', [\App\Http\Controllers\SocialMediaController::class, 'publishNow'])->whereNumber('post')->middleware('throttle:10,1')->name('social-media.publish');
+    Route::post('/sosyal-medya/{post}/simdi', [\App\Http\Controllers\SocialMediaController::class, 'publishNow'])->whereNumber('post')->middleware('throttle:10,1,social-publish')->name('social-media.publish');
     Route::get('/islem-kaydi', [\App\Http\Controllers\ActivityLogController::class, 'index'])->name('activity-logs.index');
     // Silinen resimler (çöp kutusu, 30 gün)
     // Banner resim geçmişi: önceki resmi geri kullan (hiçbir dosya silinmez)
