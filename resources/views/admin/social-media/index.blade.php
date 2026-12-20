@@ -20,7 +20,7 @@
 @section('header')
     <x-admin.page-header :title="__('Social Media')" :breadcrumb="['Yönetim' => route('management.index')]"
         :description="__('ChatGPT bağlantısının planladığı Instagram ve TikTok paylaşımları. Planlanan saat gelince panel kendisi paylaşır ve durumu kendisi yazar; gönderilemezse 30 dakika arayla 3 kez dener.')">
-        <x-slot:icon><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.5h.01" /></x-slot:icon>
+        <x-slot:icon><rect x="3" y="4.5" width="14" height="14" rx="2.5" /><path d="M3 9h14M7 3v3M13 3v3" /><path d="m21.5 13.5-7.5 3 3 1.2 1.2 3z" /></x-slot:icon>
         <a href="{{ request()->fullUrl() }}" class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-900 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
             {{ __('Yenile') }}

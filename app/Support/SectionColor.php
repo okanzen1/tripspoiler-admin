@@ -31,7 +31,7 @@ class SectionColor
         'management' => 'orange',
         'pinterest' => 'rose',
         'instagram' => 'pink',
-        'social-media' => 'pink',
+        'social-media' => 'violet',
         'tiktok' => 'indigo',
         'tumblr' => 'blue',
         'channels' => 'sky',
