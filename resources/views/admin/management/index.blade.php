@@ -217,50 +217,46 @@
         </div>
         <p class="inline-flex items-center gap-1.5 text-xs text-slate-500">
             <svg class="size-4 text-slate-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
-            {{ __('Sırayı değiştirmek için kartı soldaki tutamaçtan tutup sürükle.') }}
+            {{ __('Sırayı değiştirmek için satırı soldaki tutamaçtan tutup sürükle.') }}
             <span class="hidden font-semibold text-emerald-700" data-order-saved="management_order">✓ {{ __('Sıra kaydedildi') }}</span>
         </p>
     </div>
 
-    <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4" data-sortable-grid data-order-key="management_order" data-order-url="{{ route('cards.order') }}">
+    <x-admin.card class="overflow-hidden">
+    <div class="divide-y divide-slate-200/70" data-sortable-grid data-sortable-list data-order-key="management_order" data-order-url="{{ route('cards.order') }}">
         @foreach ($cards as $card)
-            <a href="{{ $card['url'] }}" @if ($card['external'] ?? false) target="_blank" rel="noopener" @endif class="group relative block focus-visible:outline-none" data-card="{{ $card['key'] }}"
+            <a href="{{ $card['url'] }}" @if ($card['external'] ?? false) target="_blank" rel="noopener" @endif
+                class="group flex items-center gap-3 px-3 py-3.5 transition hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none sm:gap-4 sm:px-4" data-card="{{ $card['key'] }}"
                 data-search="{{ mb_strtolower(__($card['title']) . ' ' . __($card['description'])) }}">
-                <x-admin.card class="flex h-full flex-col p-6 transition group-hover:-translate-y-1 group-hover:shadow-xl group-hover:ring-brand-200 group-focus-visible:ring-2 group-focus-visible:ring-brand-500">
-                    <div class="flex items-start justify-between">
-                        <span class="flex items-center gap-2">
-                        {{-- sürükleme tutamacı --}}
-                        <span data-drag-handle draggable="true" title="{{ __('Sürükleyerek sırala') }}" aria-label="{{ __('Sürükleyerek sırala') }}"
-                            class="-ml-2 grid h-12 w-6 cursor-grab place-items-center rounded-lg text-slate-300 transition hover:bg-slate-100 hover:text-slate-500 active:cursor-grabbing">
-                            <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+                {{-- sürükleme tutamacı --}}
+                <span data-drag-handle draggable="true" title="{{ __('Sürükleyerek sırala') }}" aria-label="{{ __('Sürükleyerek sırala') }}"
+                    class="grid h-10 w-6 shrink-0 cursor-grab place-items-center rounded-lg text-slate-300 transition hover:bg-slate-100 hover:text-slate-500 active:cursor-grabbing">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+                </span>
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl shadow-sm {{ \App\Support\SectionColor::classes($card['color'], 'solid') }}">
+                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $card['icon'] !!}</svg>
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="block font-semibold text-slate-900">{{ __($card['title']) }}</span>
+                    <span class="block truncate text-sm text-slate-500">{{ __($card['description']) }}</span>
+                </span>
+                <span class="hidden shrink-0 flex-wrap justify-end gap-1.5 sm:flex">
+                    {{-- mor: bu bölümde çevirisi unutulan kayıt sayısı --}}
+                    @if ($card['todo'] ?? 0)
+                        <span class="inline-flex items-center gap-1 rounded-full bg-purple-500 px-2.5 py-1 text-xs font-semibold text-white" title="{{ __(':count kaydın çevirisi eksik', ['count' => $card['todo']]) }}">
+                            <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M22 22l-5-10-5 10M14 18h6" /></svg>{{ __(':count çeviri eksik', ['count' => $card['todo']]) }}
                         </span>
-                        <span class="grid size-12 place-items-center rounded-2xl shadow-sm {{ \App\Support\SectionColor::classes($card['color'], 'solid') }}">
-                            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $card['icon'] !!}</svg>
-                        </span>
-                        </span>
-                        <span class="flex flex-wrap justify-end gap-1.5">
-                            {{-- mor: bu bölümde çevirisi unutulan kayıt sayısı --}}
-                            @if ($card['todo'] ?? 0)
-                                <span class="inline-flex items-center gap-1 rounded-full bg-purple-500 px-2.5 py-1 text-xs font-semibold text-white" title="{{ __(':count kaydın çevirisi eksik', ['count' => $card['todo']]) }}">
-                                    <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M22 22l-5-10-5 10M14 18h6" /></svg>{{ __(':count çeviri eksik', ['count' => $card['todo']]) }}
-                                </span>
-                            @endif
-                            @if ($card['missing'] ?? 0)
-                                <span class="rounded-full bg-rose-500 px-2.5 py-1 text-xs font-semibold text-white">{{ __(':count resim eksik', ['count' => $card['missing']]) }}</span>
-                            @endif
-                            {{-- durum: yeşil = her şey yolunda; kırmızı sadece uyarıda (eksik, kapalı, hata) --}}
-                            <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ ($card['warn'] ?? false) ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700' }}">{{ $card['stat'] }}</span>
-                        </span>
-                    </div>
-                    <h2 class="mt-5 text-lg font-semibold text-slate-900">{{ __($card['title']) }}</h2>
-                    <p class="mt-1 flex-1 text-sm text-slate-500">{{ __($card['description']) }}</p>
-                    <span class="mt-5 inline-flex items-center gap-1 text-sm font-semibold {{ \App\Support\SectionColor::classes($card['color'], 'text') }}">
-                        {{ __('Aç') }}
-                        <svg class="size-4 transition group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                    </span>
-                </x-admin.card>
+                    @endif
+                    @if ($card['missing'] ?? 0)
+                        <span class="rounded-full bg-rose-500 px-2.5 py-1 text-xs font-semibold text-white">{{ __(':count resim eksik', ['count' => $card['missing']]) }}</span>
+                    @endif
+                    {{-- durum: yeşil = her şey yolunda; kırmızı sadece uyarıda (eksik, kapalı, hata) --}}
+                    <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ ($card['warn'] ?? false) ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700' }}">{{ $card['stat'] }}</span>
+                </span>
+                <svg class="size-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
             </a>
         @endforeach
     </div>
+    </x-admin.card>
     <p class="hidden py-12 text-center text-sm text-slate-500" data-card-empty="management_order">{{ __('Aramana uyan bölüm yok.') }}</p>
 @endsection
