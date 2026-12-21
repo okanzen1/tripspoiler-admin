@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 /**
  * Misskey (Japonya'nın büyük açık ağı; misskey.io). Giriş MiAuth ile: "Misskey'e bağlan" › izin ver; anahtarın süresi
- * dolmaz. Gönderiler JAPONCA (sitedeki Japonca çeviri ve /ja/ sayfası; çeviri yoksa İngilizce). Hesap bot olarak
+ * dolmaz. Gönderiler JAPONCA (sitedeki Japonca çeviri ve /ja/ sayfası); Japoncası olmayan kayıt gönderilmez. Hesap bot olarak
  * işaretlenir ve gönderiler "home" görünürlüğüyle gider (profilde ve takipçilerde görünür, yerel/genel akışı doldurmaz).
  */
 class Misskey extends Channel
@@ -38,6 +38,32 @@ class Misskey extends Channel
     public function locale(): string
     {
         return 'ja';
+    }
+
+    /** Yalnızca Japonca çevirisi olan bloglar (İngilizce gönderi Japon hesabında iyi durmaz) */
+    public function queue()
+    {
+        return parent::queue()->whereNotNull('title->ja')->where('title->ja', '!=', '');
+    }
+
+    /** Yalnızca Japonca çevirisi olan aktiviteler */
+    public function activityQueue()
+    {
+        return parent::activityQueue()->whereNotNull('name->ja')->where('name->ja', '!=', '');
+    }
+
+    /** Elle gönderimde de Japoncası olmayan gitmez */
+    public function send(\App\Models\Blog|\App\Models\Activity $item, bool $manual = false): \App\Models\ChannelPost
+    {
+        $field = $item instanceof \App\Models\Blog ? 'title' : 'name';
+        if (blank($item->getTranslation($field, 'ja', false))) {
+            $post = new \App\Models\ChannelPost(['channel' => $this->key(), 'manual' => $manual]);
+            $post->error = __('Bu kaydın Japonca çevirisi yok; Misskey\'e yalnızca Japonca gönderilir.');
+
+            return $post;
+        }
+
+        return parent::send($item, $manual);
     }
 
     public function usesOAuth(): bool
