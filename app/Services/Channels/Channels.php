@@ -14,6 +14,7 @@ class Channels
         'blogger' => Blogger::class,
         'nostr' => Nostr::class,
         'pixelfed' => Pixelfed::class,
+        'misskey' => Misskey::class,
     ];
 
     /** @return array<string, Channel> */

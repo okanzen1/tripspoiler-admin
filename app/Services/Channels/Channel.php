@@ -56,6 +56,12 @@ abstract class Channel
 
     abstract protected function remove(ChannelPost $post): void;
 
+    /** Gönderilerin dili (ör. Misskey: ja); o dilde çeviri yoksa İngilizce */
+    public function locale(): string
+    {
+        return 'en';
+    }
+
     /** OAuth ile bağlanan kanallar (Threads) "Bağlan" düğmesi gösterir */
     public function usesOAuth(): bool
     {
@@ -247,7 +253,7 @@ abstract class Channel
             if (ChannelPost::where('channel', $this->key())->where($column, $item->id)->whereNotNull('remote_id')->exists()) {
                 throw new \RuntimeException(__('Bu kayıt zaten :name kanalına gönderildi.', ['name' => $this->name()]));
             }
-            [$post->remote_id, $url] = $this->publish(Payload::from($item));
+            [$post->remote_id, $url] = $this->publish(Payload::from($item, $this->locale()));
             $post->url = self::safeUrl($url);
             if (blank($post->remote_id)) {
                 throw new \RuntimeException(__(':name gönderi numarası dönmedi.', ['name' => $this->name()]));

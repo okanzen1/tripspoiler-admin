@@ -71,6 +71,10 @@ class ChannelController extends Controller
         if (! $state || ! hash_equals($state, (string) $request->query('state'))) {
             return $back->with('error', __('Bağlantı doğrulanamadı, tekrar dene.'));
         }
+        // Misskey (MiAuth) kodu "session" adıyla döndürür
+        if ($request->filled('session') && ! $request->filled('code')) {
+            $request->query->set('code', (string) $request->query('session'));
+        }
         if (! $request->filled('code')) {
             return $back->with('error', __('İzin verilmedi.'));
         }

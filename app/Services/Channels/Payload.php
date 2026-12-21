@@ -28,35 +28,59 @@ class Payload
         public string $cta,
     ) {}
 
-    public static function from(Blog|Activity $item): self
+    /** Dile göre "devamını oku" yazıları (yoksa İngilizce) */
+    private const CTA = [
+        'en' => ['Read the full guide', 'See details'],
+        'ja' => ['続きを読む', '詳細を見る'],
+    ];
+
+    /** Dile göre başa eklenen genel etiketler (o dildeki kitle arasın diye) */
+    private const LOCAL_TAGS = [
+        'ja' => ['旅行', '海外旅行', '旅行好き'],
+    ];
+
+    /**
+     * $locale: gönderinin dili (ör. Misskey için "ja"). O dilde başlık çevirisi yoksa İngilizce gider; adres de o dilin
+     * sayfasıdır (/ja/blog/… — Japoncada adres İngilizce kalır, yalnızca dil kısmı değişir).
+     */
+    public static function from(Blog|Activity $item, string $locale = 'en'): self
     {
+        $titleField = $item instanceof Blog ? 'title' : 'name';
+        if ($locale !== 'en' && blank($item->getTranslation($titleField, $locale, false))) {
+            $locale = 'en';
+        }
+        $t = fn (string $field) => $item->getTranslation($field, $locale, false) ?: $item->getTranslation($field, 'en', false);
+        $url = $locale === 'en' ? $item->siteUrl() : preg_replace('#/en/#', '/'.$locale.'/', $item->siteUrl(), 1);
+        [$readMore, $details] = self::CTA[$locale] ?? self::CTA['en'];
+        $localTags = self::LOCAL_TAGS[$locale] ?? [];
+
         if ($item instanceof Blog) {
             return new self(
                 'blog',
-                trim((string) $item->getTranslation('title', 'en', false)),
-                self::plain($item->getTranslation('excerpt', 'en', false) ?: $item->getTranslation('meta_description', 'en', false)),
+                trim((string) $t('title')),
+                self::plain($t('excerpt') ?: $t('meta_description')),
                 [],
-                $item->siteUrl(),
+                $url,
                 $item->coverUrl(),
-                Tumblr::blogTags($item),
-                'Read the full guide',
+                array_merge($localTags, Tumblr::blogTags($item)),
+                $readMore,
             );
         }
 
-        $summary = self::plain($item->getTranslation('meta_description', 'en', false))
-            ?: Str::limit(self::plain($item->getTranslation('description', 'en', false)), 400);
-        $bullets = collect(preg_split('/\r\n|\r|\n/', (string) $item->getTranslation('highlights', 'en', false)))
+        $summary = self::plain($t('meta_description'))
+            ?: Str::limit(self::plain($t('description')), 400);
+        $bullets = collect(preg_split('/\r\n|\r|\n/', (string) $t('highlights')))
             ->map(fn ($l) => self::plain($l))->filter()->take(4)->values()->all();
 
         return new self(
             'activity',
-            trim((string) $item->getTranslation('name', 'en', false)),
+            trim((string) $t('name')),
             $summary,
             $bullets,
-            $item->siteUrl(),
+            $url,
             $item->cover?->url(),
-            Tumblr::activityTags($item),
-            'See details',
+            array_merge($localTags, Tumblr::activityTags($item)),
+            $details,
         );
     }
 
