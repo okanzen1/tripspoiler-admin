@@ -311,7 +311,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
         Route::delete('/gonderi/{post}', 'destroy')->name('destroy');
         Route::post('/aktivite/{activity}', 'sendActivity')->middleware('throttle:20,1,tumblr-send')->name('send-activity');
     });
-    // Paylaşım kanalları: Bluesky, Mastodon, Telegram, Facebook sayfası, Threads (App\Services\Channels)
+    // Paylaşım kanalları: Bluesky, Mastodon, Telegram, Facebook sayfası, Threads, Blogger (App\Services\Channels)
     Route::controller(\App\Http\Controllers\ChannelController::class)->prefix('kanal/{channel}')->name('channels.')
         ->whereIn('channel', array_keys(\App\Services\Channels\Channels::ALL))->group(function () {
             Route::get('/', 'index')->name('index');

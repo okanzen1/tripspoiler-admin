@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
- * Yönetim › Bluesky / Mastodon / Telegram / Facebook sayfası / Threads: bağlantı bilgileri, günlük sayılar,
+ * Yönetim › Bluesky / Mastodon / Telegram / Facebook sayfası / Threads / Blogger: bağlantı bilgileri, günlük sayılar,
  * sıradakiler, gönderilenler (sil), gönderilemeyenler (App\Services\Channels).
  */
 class ChannelController extends Controller

@@ -96,7 +96,7 @@
                     </form>
                 @elseif ($ch->usesOAuth())
                     @if ($ch->hasCredentials())
-                        <a href="{{ route('channels.connect', $key) }}" class="mt-4 {{ $btn }}" style="background: {{ $ch->color() }}">{{ __(':name\'e bağlan', ['name' => $ch->name()]) }}</a>
+                        <a href="{{ route('channels.connect', $key) }}" class="mt-4 {{ $btn }}" style="background: {{ $ch->color() }}">{{ $ch->connectLabel() }}</a>
                     @else
                         <p class="mt-3 text-xs font-medium text-amber-700">{{ __('Önce 1. adımdaki bilgileri kaydet.') }}</p>
                     @endif

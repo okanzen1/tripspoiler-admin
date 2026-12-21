@@ -11,6 +11,7 @@ class Channels
         'telegram' => Telegram::class,
         'facebook' => FacebookPage::class,
         'threads' => Threads::class,
+        'blogger' => Blogger::class,
     ];
 
     /** @return array<string, Channel> */

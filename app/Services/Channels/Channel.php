@@ -62,6 +62,12 @@ abstract class Channel
         return false;
     }
 
+    /** OAuth düğmesinin yazısı (Türkçe ek kanala göre değişir) */
+    public function connectLabel(): string
+    {
+        return __(':name\'e bağlan', ['name' => $this->name()]);
+    }
+
     /** Saat başı çalışmadan önce (ör. anahtar yenileme) */
     public function maintain(): void {}
 
