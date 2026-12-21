@@ -29,7 +29,8 @@ export function urlFor(url, engine) {
     if ((engine !== 'gemini' && engine !== 'flow') || !url.startsWith('https://chatgpt.com/')) return url;
     const params = new URL(url).searchParams;
     const out = new URLSearchParams();
-    out.set('tsq', params.get('q') || '');
+    // Flow varsayılan olarak her tarifte 2 resim yapar; biz 1 tanesini kullanıyoruz: 1 resim istenir (daha hızlı biter)
+    out.set('tsq', (params.get('q') || '') + (engine === 'flow' ? ' Generate exactly 1 image (1x), not 2.' : ''));
     out.set('tsauto', '1');
     if (params.get('tsup')) out.set('tsup', params.get('tsup'));
     return (engine === 'flow' ? 'https://flow.google.com/?' : 'https://gemini.google.com/app?') + out.toString();
