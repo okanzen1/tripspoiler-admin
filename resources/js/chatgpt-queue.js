@@ -106,12 +106,21 @@ const save = (queue) => {
     return true;
 };
 
+// Bu sekmedeki betik bu aracı açabilir mi (Gemini 5.0'dan, Flow 6.0'dan beri). Betik yoksa ChatGPT/Gemini yeni sekmede açılır;
+// Flow betiksiz işe yaramaz (Enter sonrası resmi panele betik gönderir).
+export const MIN_HELPER = { chatgpt: 0, gemini: 5, flow: 6 };
+export function helperKnows(engine) {
+    const helper = document.documentElement.dataset.tsHelper;
+    if (!helper) return engine !== 'flow';
+    return parseFloat(helper) >= (MIN_HELPER[engine] ?? 0);
+}
+
 // ChatGPT'yi / Gemini'yi aç: Tampermonkey betiği kuruluysa arka sekmede (panel önde kalır), değilse yeni sekmede.
 // Gemini'yi arka sekmede açmayı betik 5.0'dan beri bilir.
 export function openChatGpt(url, engine = current()) {
     url = urlFor(unpack(url), engine);
     const helper = document.documentElement.dataset.tsHelper;
-    if (helper && (engine === 'chatgpt' || parseFloat(helper) >= (engine === 'flow' ? 6 : 5))) {
+    if (helper && helperKnows(engine)) {
         document.dispatchEvent(new CustomEvent('tripspoiler-open', { detail: url }));
         return;
     }
@@ -199,6 +208,9 @@ async function pump() {
         // her sıra kendi sıradakini açar (sınırda olan sıra bekler; bekleme süresi dolmamış işler atlanır)
         for (const engine of ENGINES) {
             if (pausedFor(queue, engine) || queue.running.some((entry) => engineOf(entry) === engine)) continue;
+            // Bu sekmedeki betik bu aracı açmayı bilmiyor (sekme betik güncellenmeden önce açılmış): iş yanmasın, sırada beklesin.
+            // Sayfa yenilenince betiğin yeni sürümü gelir ve açılır.
+            if (!helperKnows(engine)) continue;
             const next = queue.waiting.findIndex((entry) => engineOf(entry) === engine && (!entry.notBefore || entry.notBefore <= Date.now()));
             if (next === -1) continue;
             const [entry] = queue.waiting.splice(next, 1);
@@ -358,6 +370,7 @@ export function lane(engine) {
         pauseText: pausedFor(queue, engine) ? (queue.pauseText?.[engine] || '') : '',
         done: queue.done[engine] || 0,
         waiting: queue.waiting.filter((entry) => engineOf(entry) === engine).length,
+        stale: !helperKnows(engine), // bu sekmede betik eski: sayfa yenilenmeli
     };
 }
 

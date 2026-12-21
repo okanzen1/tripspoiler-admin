@@ -504,7 +504,8 @@ function allButton(holder) {
         const name = engineName(engine);
         const left = queueSize(engine);
         const info = lane(engine);
-        const status = info.running ? t('Şimdi: :title', { title: info.running })
+        const status = info.stale && !info.running ? t('Betik güncellendi: bu sayfayı yenile (F5), sonra başlar')
+            : info.running ? t('Şimdi: :title', { title: info.running })
             : info.pausedUntil ? t('Sınır dedi · saat :time\'de tekrar dener', { time: info.pausedUntil })
             : left ? t('Sıradakini açıyor…') : t('Boş · eksikleri ekleyince başlar');
         const addLabel = more ? t(':n :type resmini ekle', { n: more, type: typeName }) : t('Eklenecek :type resmi yok', { type: typeName });

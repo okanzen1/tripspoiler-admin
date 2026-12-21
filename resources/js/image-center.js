@@ -76,9 +76,10 @@ if (root) {
         const slow = running && Date.now() - running.startedAt > 4 * 60 * 1000;
         const left = waiting.length + (running ? 1 : 0);
         const state = running ? (slow ? [t('Takılmış olabilir'), 'bg-amber-100 text-amber-800'] : [engine === 'flow' ? t('Enter bekliyor / üretiyor') : t('Üretiyor'), BADGE[engine]])
+            : info.stale ? [t('Sayfayı yenile'), 'bg-amber-100 text-amber-800']
             : info.pausedUntil ? [t('Sınır dolu'), 'bg-orange-100 text-orange-800']
             : left ? [t('Açılıyor'), 'bg-slate-100 text-slate-600'] : [t('Boş'), 'bg-slate-100 text-slate-500'];
-        const key = JSON.stringify([running?.key, running && Math.floor((Date.now() - running.startedAt) / 5000), waiting.slice(0, SHOW).map((w) => w.key), waiting.length, info.pausedUntil, info.done]);
+        const key = JSON.stringify([info.stale, running?.key, running && Math.floor((Date.now() - running.startedAt) / 5000), waiting.slice(0, SHOW).map((w) => w.key), waiting.length, info.pausedUntil, info.done]);
         if (panel.dataset.key === key) return;
         panel.dataset.key = key;
 
