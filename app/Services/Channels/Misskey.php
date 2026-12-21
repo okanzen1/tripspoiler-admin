@@ -40,30 +40,10 @@ class Misskey extends Channel
         return 'ja';
     }
 
-    /** Yalnızca Japonca çevirisi olan bloglar (İngilizce gönderi Japon hesabında iyi durmaz) */
-    public function queue()
+    /** Yalnızca Japonca çevirisi olan kayıtlar gider */
+    public function strictLocale(): bool
     {
-        return parent::queue()->whereNotNull('title->ja')->where('title->ja', '!=', '');
-    }
-
-    /** Yalnızca Japonca çevirisi olan aktiviteler */
-    public function activityQueue()
-    {
-        return parent::activityQueue()->whereNotNull('name->ja')->where('name->ja', '!=', '');
-    }
-
-    /** Elle gönderimde de Japoncası olmayan gitmez */
-    public function send(\App\Models\Blog|\App\Models\Activity $item, bool $manual = false): \App\Models\ChannelPost
-    {
-        $field = $item instanceof \App\Models\Blog ? 'title' : 'name';
-        if (blank($item->getTranslation($field, 'ja', false))) {
-            $post = new \App\Models\ChannelPost(['channel' => $this->key(), 'manual' => $manual]);
-            $post->error = __('Bu kaydın Japonca çevirisi yok; Misskey\'e yalnızca Japonca gönderilir.');
-
-            return $post;
-        }
-
-        return parent::send($item, $manual);
+        return true;
     }
 
     public function usesOAuth(): bool

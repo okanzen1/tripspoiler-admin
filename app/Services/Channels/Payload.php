@@ -26,6 +26,7 @@ class Payload
         public ?string $image,
         public array $tags,
         public string $cta,
+        public array $intro = [],
     ) {}
 
     /** Dile göre "devamını oku" yazıları (yoksa İngilizce) */
@@ -64,6 +65,7 @@ class Payload
                 $item->coverUrl(),
                 array_merge($localTags, Tumblr::blogTags($item)),
                 $readMore,
+                self::paragraphs($t('content'), 900),
             );
         }
 
@@ -81,6 +83,7 @@ class Payload
             $item->cover?->url(),
             array_merge($localTags, Tumblr::activityTags($item)),
             $details,
+            self::paragraphs($t('description'), 700),
         );
     }
 
@@ -91,6 +94,30 @@ class Payload
             ->map(fn ($t) => preg_replace('/[^\p{L}\p{N}]/u', '', Str::of($t)->title()->toString()))
             ->filter(fn ($t) => $t !== '' && ! ctype_digit($t))
             ->unique(fn ($t) => mb_strtolower($t))->take($limit)->values()->all();
+    }
+
+    /** Metnin ilk paragrafları (düz metin), toplam en fazla $max karakter; başlıklar ve listeler atlanır */
+    private static function paragraphs(mixed $html, int $max): array
+    {
+        preg_match_all('#<p[^>]*>(.*?)</p>#is', (string) $html, $m);
+        $out = [];
+        $len = 0;
+        foreach ($m[1] as $p) {
+            $p = self::plain($p);
+            if (mb_strlen($p) < 40) {
+                continue;
+            }
+            if ($len + mb_strlen($p) > $max) {
+                if (! $out) {
+                    $out[] = Str::limit($p, $max);
+                }
+                break;
+            }
+            $out[] = $p;
+            $len += mb_strlen($p);
+        }
+
+        return $out;
     }
 
     private static function plain(mixed $text): string

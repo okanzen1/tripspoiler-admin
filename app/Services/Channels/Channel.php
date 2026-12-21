@@ -62,6 +62,17 @@ abstract class Channel
         return 'en';
     }
 
+    /** true: yalnızca locale() dilinde çevirisi olan kayıtlar gider (İngilizceye düşmez) */
+    public function strictLocale(): bool
+    {
+        return false;
+    }
+
+    private function strictField(Blog|Activity|string $item): string
+    {
+        return ($item === Blog::class || $item instanceof Blog) ? 'title' : 'name';
+    }
+
     /** OAuth ile bağlanan kanallar (Threads) "Bağlan" düğmesi gösterir */
     public function usesOAuth(): bool
     {
@@ -198,6 +209,7 @@ abstract class Channel
         return Blog::where('active', true)->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()))
             ->whereNotNull('cover_path')
             ->whereNotIn('id', $this->doneIds('blog_id'))
+            ->when($this->strictLocale(), fn ($q) => $q->whereNotNull('title->'.$this->locale())->where('title->'.$this->locale(), '!=', ''))
             ->orderByDesc('published_at')->orderByDesc('id');
     }
 
@@ -205,6 +217,7 @@ abstract class Channel
     {
         return Activity::visible()
             ->whereNotIn('id', $this->doneIds('activity_id'))
+            ->when($this->strictLocale(), fn ($q) => $q->whereNotNull('name->'.$this->locale())->where('name->'.$this->locale(), '!=', ''))
             ->orderByDesc('is_popular')->orderBy('sort_order')->orderBy('id');
     }
 
@@ -232,6 +245,11 @@ abstract class Channel
     {
         $column = $item instanceof Blog ? 'blog_id' : 'activity_id';
         $post = new ChannelPost(['channel' => $this->key(), $column => $item->id, 'manual' => $manual]);
+        if ($this->strictLocale() && blank($item->getTranslation($this->strictField($item), $this->locale(), false))) {
+            $post->error = __(':name kanalına yalnızca :lang çevirisi olan kayıtlar gider.', ['name' => $this->name(), 'lang' => strtoupper($this->locale())]);
+
+            return $post;
+        }
         // aynı kayıt aynı kanala aynı anda iki kez gitmesin (çift tıklama ya da elle + otomatik aynı anda)
         $lock = \Illuminate\Support\Facades\Cache::lock('channel-send:'.$this->key().':'.$column.':'.$item->id, 180);
         if (! $lock->get()) {
