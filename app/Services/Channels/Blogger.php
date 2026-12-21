@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Http;
  * "Web uygulaması" OAuth istemcisi (kimlik + gizli anahtar) ve "Blogger'a bağlan". Google uygulaması "Test"
  * durumundaysa bağlantı 7 günde kopar → kurulumda "Üretime al" adımı var. Erişim anahtarı 1 saatlik; yenileme
  * anahtarıyla (extra, şifreli) kendiliğinden yenilenir. Gönderi: resim, kısa açıklama, öne çıkanlar,
- * "devamını oku" linki ve etiketler (hesaptaki ilk blog; numarası user_id'de).
+ * "devamını oku" linki ve etiketler (hesaptaki adı/adresi tripspoiler olan blog; numarası user_id'de).
  */
 class Blogger extends Channel
 {
@@ -110,11 +110,18 @@ class Blogger extends Channel
         $this->put('enabled', '1');
     }
 
-    /** Hesaptaki ilk blogu seçer */
+    /**
+     * Hesapta adı ya da adresi "tripspoiler" olan blogu seçer (hesapta başka bloglar da olabilir: onlara asla gönderilmez).
+     */
     protected function verify(): void
     {
-        $blog = $this->get('/users/self/blogs')['items'][0]
-            ?? throw new \RuntimeException(__('Bu Google hesabında blog yok; önce blogger.com\'da blog aç.'));
+        $blogs = collect($this->get('/users/self/blogs')['items'] ?? []);
+        $blog = $blogs->first(fn ($b) => str_contains(mb_strtolower(($b['name'] ?? '').' '.($b['url'] ?? '')), 'tripspoiler'));
+        if (! $blog) {
+            throw new \RuntimeException($blogs->isEmpty()
+                ? __('Bu Google hesabında blog yok; önce blogger.com\'da "TripSpoiler" adlı blog aç.')
+                : __('Bu hesapta TripSpoiler blogu yok (bulunanlar: :names). blogger.com\'da "TripSpoiler" adlı blog aç, sonra tekrar bağlan.', ['names' => $blogs->pluck('name')->implode(', ')]));
+        }
         $this->put('user_id', (string) $blog['id']);
         $this->put('account', $blog['name'] ?? 'Blogger');
         $this->put('account_url', $blog['url'] ?? null);

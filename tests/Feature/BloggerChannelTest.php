@@ -19,7 +19,7 @@ class BloggerChannelTest extends TestCase
             'oauth2.googleapis.com/token' => Http::sequence()
                 ->push(['access_token' => 'a1', 'expires_in' => 3600, 'refresh_token' => 'r1'])
                 ->push(['access_token' => 'a2', 'expires_in' => 3600]),
-            'www.googleapis.com/blogger/v3/users/self/blogs' => Http::response(['items' => [['id' => '777', 'name' => 'TripSpoiler', 'url' => 'https://tripspoiler.blogspot.com/']]]),
+            'www.googleapis.com/blogger/v3/users/self/blogs' => Http::response(['items' => [['id' => '111', 'name' => 'agkonaklilar fm', 'url' => 'https://agkonaklilar.blogspot.com/'], ['id' => '777', 'name' => 'TripSpoiler', 'url' => 'https://tripspoiler.blogspot.com/']]]),
             'www.googleapis.com/blogger/v3/blogs/777/posts/' => Http::response(['id' => '555', 'url' => 'https://tripspoiler.blogspot.com/2026/12/rome.html']),
         ]);
 
