@@ -15,7 +15,6 @@ class Channels
         'nostr' => Nostr::class,
         'pixelfed' => Pixelfed::class,
         'misskey' => Misskey::class,
-        'hatena' => Hatena::class,
         'wordpress' => WordPressCom::class,
     ];
 
