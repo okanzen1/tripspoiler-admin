@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      5.2
+// @version      5.3
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://admin.tripspoiler.com/*
@@ -411,7 +411,10 @@
     setInterval(() => {
         if (Date.now() - job.at > 6 * 3600 * 1000 || uploading || failing) return;
         if (!inChat()) return;
-        if (busy()) {
+        // Gemini bazen resim bittikten sonra da "çalışıyor" görünüyor (sayfada gizli bir "Durdur" kalıyor): resim ekrandaysa beklemeyi bırak
+        const geminiReady = gemini && images().length > 0;
+        if (geminiReady) seenBusy = true;
+        if (busy() && !geminiReady) {
             busySince = busySince || Date.now();
             // ChatGPT takıldı (4 dk'dır düşünüyor, resim yok): hata say, sohbeti sil, sekmeyi kapat
             if (Date.now() - busySince > 4 * 60 * 1000 && !images().length) {
