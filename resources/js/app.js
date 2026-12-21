@@ -33,9 +33,6 @@ if (document.querySelector('[data-rich-editor]')) {
 if (document.querySelector('[data-heatmap]')) {
     import('./heatmap');
 }
-if (document.querySelector('[data-replay]')) {
-    import('./replay');
-}
 // Analitik sayfası canlı yenilenir (sayılar döner, yeni ziyaretçi kayarak gelir)
 if (document.querySelector('[data-live-analytics]')) {
     import('./analytics-live');

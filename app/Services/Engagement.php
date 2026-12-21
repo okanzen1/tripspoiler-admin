@@ -225,14 +225,32 @@ class Engagement
             'verdict' => $verdict,
             'events' => $events,
             'session' => $session,
+            'clickList' => $clicks->values(),
             'map' => [
-                'points' => $clicks->values()->map(fn ($c, $i) => [(int) $c->x, (int) $c->y, (int) $c->vw, (int) $c->ph, $i + 1, (int) $c->rage, (int) $c->dead, (string) $c->label])->all(),
-                'scroll' => $visit->scroll,
+                // heatmap.js biçimi: [x, y, ekran genişliği, sayfa boyu, sinirli, boşa, sıra]
+                'points' => $clicks->values()->map(fn ($c, $i) => [(int) $c->x, (int) $c->y, (int) $c->vw, (int) $c->ph, (int) $c->rage, (int) $c->dead, $i + 1])->all(),
+                // bu kişi sayfanın %scroll kadarını gördü: oraya kadar 100, sonrası 0
+                'reach' => (object) ($visit->scroll !== null ? array_map(fn ($p) => $p <= $visit->scroll ? 100 : 0, range(0, 100)) : []),
                 'fold' => max(480, min(1100, (int) ($visit->viewport_h ?: ($mobile ? 740 : 820)))),
                 'width' => $mobile ? 390 : 1440,
                 'device' => $mobile ? 'mobile' : 'desktop',
+                'all' => self::everyone($visit),
             ],
         ];
+    }
+
+    /** Aynı sayfada aynı cihazdan son 30 günde gelen herkesin tıklamaları ve kaydırması (kişi sayfasındaki "Herkes" görünümü) */
+    private static function everyone(Visit $visit): array
+    {
+        $device = $visit->device === 'mobile' ? 'mobile' : 'desktop';
+        $end = CarbonImmutable::now()->endOfDay();
+        $key = 'engagement:everyone:' . \Illuminate\Support\Facades\Cache::get('analytics:version', 0) . ":{$device}:" . sha1($visit->path);
+
+        return \Illuminate\Support\Facades\Cache::remember($key, 300, function () use ($visit, $device, $end) {
+            $page = (new self($end->subDays(29)->startOfDay(), $end, $device))->page($visit->path);
+
+            return ['points' => $page['points'], 'reach' => (object) $page['reach'], 'visitors' => $page['visitors']];
+        });
     }
 
     /** Karnedeki kısa uyarılar (yeterli ölçüm varsa) */

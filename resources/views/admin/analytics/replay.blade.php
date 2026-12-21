@@ -48,7 +48,7 @@
                 <span class="absolute bottom-6 left-[2.15rem] top-6 w-px bg-slate-200"></span>
                 @foreach ($events as [$second, $kind, $text, $number])
                     @php [$dot, $sign] = $eventTone[$kind]; @endphp
-                    <li class="relative flex gap-3 py-2 {{ $number ? 'cursor-pointer rounded-lg hover:bg-violet-50' : '' }}" @if ($number) data-replay-jump="{{ $number }}" title="{{ __('Sayfada göster') }}" @endif>
+                    <li class="relative flex gap-3 py-2 {{ $number ? 'cursor-pointer rounded-lg hover:bg-violet-50' : '' }}" @if ($number) data-heatmap-jump="{{ $clickList[$number - 1]->y }}" data-ph="{{ $clickList[$number - 1]->ph ?? 0 }}" title="{{ __('Sayfada göster') }}" @endif>
                         <span class="relative z-10 grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold text-white ring-4 ring-white {{ $dot }}">{{ $number ?? $sign }}</span>
                         <span class="min-w-0 pt-0.5">
                             <span class="block text-[11px] font-semibold tabular-nums text-slate-400">{{ $time($second) }}</span>
@@ -62,34 +62,61 @@
             @endif
         </x-admin.card>
 
-        {{-- Sayfanın üstünde: nereye tıkladı, nereye kadar indi --}}
+        {{-- Sıcaklık haritası: bu kişi / herkes --}}
         <x-admin.card class="overflow-hidden">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
-                <h2 class="text-sm font-semibold text-slate-900">{{ __('Sayfada nereye tıkladı, nereye kadar indi') }}</h2>
-                <div class="flex items-center gap-3 text-[11px] font-medium text-slate-500">
-                    <span class="flex items-center gap-1.5"><span class="grid size-4 place-items-center rounded-full bg-violet-600 text-[9px] font-bold text-white">1</span>{{ __('tıkladığı yer (sırası)') }}</span>
-                    <span class="flex items-center gap-1.5"><span class="h-3 w-5 rounded bg-slate-900/45"></span>{{ __('hiç görmediği kısım') }}</span>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+                <div class="inline-flex rounded-xl bg-slate-100 p-1" role="group" aria-label="{{ __('Görünüm') }}">
+                    @foreach (['person' => 'Bu kişi', 'all-clicks' => 'Herkes: tıklama', 'all-scroll' => 'Herkes: kaydırma'] as $mode => $label)
+                        <button type="button" data-heatmap-mode="{{ $mode }}" aria-pressed="{{ $mode === 'person' ? 'true' : 'false' }}"
+                            class="rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-500 transition hover:text-slate-900 aria-pressed:bg-white aria-pressed:text-rose-700 aria-pressed:shadow-sm">{{ __($label) }}</button>
+                    @endforeach
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-500">
+                    <span data-heatmap-legend="person" class="flex items-center gap-3">
+                        <span class="flex items-center gap-1.5"><span class="h-2.5 w-10 rounded-full bg-gradient-to-r from-red-500 to-yellow-400"></span>{{ __('gördüğü kısım') }}</span>
+                        <span class="flex items-center gap-1.5"><span class="h-2.5 w-6 rounded-full bg-blue-600"></span>{{ __('hiç görmediği') }}</span>
+                        <span class="flex items-center gap-1.5"><span class="grid size-4 place-items-center rounded-full bg-violet-700 text-[9px] font-bold text-white">1</span>{{ __('tıkladığı yer') }}</span>
+                    </span>
+                    <span data-heatmap-legend="all-clicks" class="flex hidden items-center gap-2">{{ __('az') }} <span class="h-2 w-28 rounded-full bg-gradient-to-r from-blue-600 via-green-500 via-60% to-red-500"></span> {{ __('çok tıklanan') }} · {{ __(':n kişi, son 30 gün', ['n' => $map['all']['visitors']]) }}</span>
+                    <span data-heatmap-legend="all-scroll" class="flex hidden items-center gap-2">{{ __('az kişi') }} <span class="h-2 w-28 rounded-full bg-gradient-to-r from-blue-600 via-green-500 via-60% to-red-500"></span> {{ __('herkes gördü') }} · {{ __(':n kişi, son 30 gün', ['n' => $map['all']['visitors']]) }}</span>
                     <x-admin.site-link :path="$visit->path" />
                 </div>
             </div>
-            <div data-replay class="flex justify-center gap-4 bg-[radial-gradient(circle_at_1px_1px,rgb(148_163_184/0.35)_1px,transparent_0)] bg-[length:16px_16px] p-4"
-                data-unseen-label="{{ __('Buradan aşağısını hiç görmedi') }}"
+
+            @if ($visit->scroll === null || $clickList->isEmpty())
+                <p class="border-b border-slate-100 bg-slate-50 px-5 py-2 text-xs text-slate-500">
+                    {{ $visit->scroll === null ? __('Bu ziyarette kaydırma ölçülmemiş (sayfa kapanırken bilgi gelmedi).') : '' }}
+                    {{ $clickList->isEmpty() ? __('Bu kişi sayfada hiçbir yere tıklamadı.') : '' }}
+                </p>
+            @endif
+
+            <div data-heatmap class="flex justify-center gap-4 bg-[radial-gradient(circle_at_1px_1px,rgb(148_163_184/0.35)_1px,transparent_0)] bg-[length:16px_16px] p-4"
                 data-fold-label="{{ __('Açılınca gördüğü ekran burada biter') }}"
+                data-unseen-label="{{ __('Buradan aşağısını hiç görmedi') }}"
+                data-reach-label="{{ __('Ziyaretçilerin %:p kadarı buraya kadar indi') }}"
+                data-rage-label="{{ __('Sinirli tıklama') }}" data-dead-label="{{ __('Boşa tıklama') }}"
                 data-fail-label="{{ __('Sayfa açılamadı.') }}">
-                <div data-replay-viewport class="relative shrink-0 overflow-hidden rounded-xl bg-white shadow-[0_20px_50px_-20px_rgba(15,23,42,0.45)] ring-1 ring-slate-300">
-                    <div data-replay-scale class="absolute left-0 top-0 origin-top-left" style="width: {{ $map['width'] }}px; height: {{ $map['fold'] }}px">
-                        <iframe data-replay-frame src="{{ $siteUrl . $visit->path }}?ts-heatmap=1" title="{{ $visit->path }}" width="{{ $map['width'] }}" height="{{ $map['fold'] }}"
+                <div data-heatmap-viewport class="relative shrink-0 overflow-hidden rounded-xl bg-white shadow-[0_20px_50px_-20px_rgba(15,23,42,0.45)] ring-1 ring-slate-300">
+                    <div data-heatmap-scale class="absolute left-0 top-0 origin-top-left" style="width: {{ $map['width'] }}px; height: {{ $map['fold'] }}px">
+                        <iframe data-heatmap-frame src="{{ $siteUrl . $visit->path }}?ts-heatmap=1" title="{{ $visit->path }}" width="{{ $map['width'] }}" height="{{ $map['fold'] }}"
                             sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" class="block border-0 bg-white"></iframe>
                         <div class="pointer-events-none absolute inset-0 overflow-hidden">
-                            <div data-replay-layer class="absolute left-0 top-0 will-change-transform" style="width: {{ $map['width'] }}px"></div>
+                            <div data-heatmap-layer class="absolute left-0 top-0 will-change-transform" style="width: {{ $map['width'] }}px">
+                                <canvas data-heatmap-canvas class="absolute inset-0 size-full"></canvas>
+                                <div data-heatmap-marks class="absolute inset-0"></div>
+                            </div>
                         </div>
                     </div>
-                    <div data-replay-loading class="absolute inset-0 grid place-items-center bg-white/90">
-                        <p class="text-sm font-medium text-slate-500" data-replay-loading-text>{{ __('Sayfa açılıyor…') }}</p>
+                    <div data-heatmap-loading class="absolute inset-0 grid place-items-center bg-white/90">
+                        <p class="text-sm font-medium text-slate-500"><span data-heatmap-loading-text>{{ __('Sayfa açılıyor…') }}</span></p>
                     </div>
                 </div>
+                <div data-heatmap-minimap title="{{ __('Bütün sayfa: tıkla ya da sürükle') }}" class="relative w-12 shrink-0 cursor-pointer touch-none overflow-hidden rounded-lg bg-white ring-1 ring-slate-300">
+                    <canvas class="absolute inset-0 size-full"></canvas>
+                    <span data-heatmap-window class="pointer-events-none absolute inset-x-0 rounded border-2 border-slate-900/70 bg-slate-900/10"></span>
+                </div>
             </div>
-            <p class="border-t border-slate-100 px-5 py-2.5 text-[11px] text-slate-400">{{ __('Sayfa bu kişinin ekran boyunda açılır; içinde kaydırabilirsin. Soldaki numaralar sayfadaki numaralarla aynı.') }}</p>
+            <p class="border-t border-slate-100 px-5 py-2.5 text-[11px] text-slate-400">{{ __('Sayfa bu kişinin ekran boyunda açılır; içinde ya da sağdaki şeritte kaydır. Soldaki numaraya tıklayınca sayfada o yere gider.') }}</p>
         </x-admin.card>
     </div>
 
@@ -110,5 +137,5 @@
         </x-admin.card>
     @endif
 
-    <script type="application/json" id="replay-data">{!! json_encode($map, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
+    <script type="application/json" id="heatmap-data">{!! json_encode($map, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
 @endsection

@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-Dq7OwGKQ.css",
+    "file": "assets/app-Cp2PQxCK.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -15,7 +15,7 @@
     "isDynamicEntry": true
   },
   "resources/js/analytics-live.js": {
-    "file": "assets/analytics-live-BFOH1m8w.js",
+    "file": "assets/analytics-live-BqIcu1Mc.js",
     "name": "analytics-live",
     "src": "resources/js/analytics-live.js",
     "isDynamicEntry": true,
@@ -24,33 +24,26 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-GgeGmM5v.js",
+    "file": "assets/app-DyfTZcUb.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "dynamicImports": [
       "resources/js/rich-editor.js",
       "resources/js/heatmap.js",
-      "resources/js/replay.js",
       "resources/js/analytics-live.js",
       "resources/js/analytics-chart.js",
       "resources/js/social-media.js"
     ]
   },
   "resources/js/heatmap.js": {
-    "file": "assets/heatmap-B15NNGNy.js",
+    "file": "assets/heatmap-GnWzQ7mD.js",
     "name": "heatmap",
     "src": "resources/js/heatmap.js",
     "isDynamicEntry": true
   },
-  "resources/js/replay.js": {
-    "file": "assets/replay-Bfzwm7eK.js",
-    "name": "replay",
-    "src": "resources/js/replay.js",
-    "isDynamicEntry": true
-  },
   "resources/js/rich-editor.js": {
-    "file": "assets/rich-editor-MDo2JVrL.js",
+    "file": "assets/rich-editor-BQ4bG9q1.js",
     "name": "rich-editor",
     "src": "resources/js/rich-editor.js",
     "isDynamicEntry": true,
