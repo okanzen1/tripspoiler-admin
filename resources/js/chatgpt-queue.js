@@ -147,8 +147,12 @@ function isLeader() {
     } catch {
         // yok say
     }
-    if (!leader || leader.id === me || Date.now() - leader.at > 8000) {
-        localStorage.setItem(LEADER, JSON.stringify({ id: me, at: Date.now() }));
+    // Sırayı yürüten sekme eski (betik güncellenmeden / panel güncellenmeden önce açılmış): yeni sekme yönetimi alır.
+    // Eski sekme liderlik kaydında sürüm yazmaz; kendi kaydı silinince yürütmeyi bırakır.
+    const mine = parseFloat(document.documentElement.dataset.tsHelper || '0');
+    const stale = leader && leader.id !== me && (leader.v === undefined || leader.v < mine);
+    if (!leader || leader.id === me || stale || Date.now() - leader.at > 8000) {
+        localStorage.setItem(LEADER, JSON.stringify({ id: me, at: Date.now(), v: mine }));
         return true;
     }
     return false;
