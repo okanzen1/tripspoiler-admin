@@ -33,11 +33,13 @@ class Payload
     private const CTA = [
         'en' => ['Read the full guide', 'See details'],
         'ja' => ['続きを読む', '詳細を見る'],
+        'zh' => ['阅读全文', '查看详情'],
     ];
 
     /** Dile göre başa eklenen genel etiketler (o dildeki kitle arasın diye) */
     private const LOCAL_TAGS = [
         'ja' => ['旅行', '海外旅行', '旅行好き'],
+        'zh' => ['旅行', '自由行', '旅游攻略'],
     ];
 
     /**
