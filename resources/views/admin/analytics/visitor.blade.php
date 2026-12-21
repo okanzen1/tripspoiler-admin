@@ -101,7 +101,7 @@
                                     @if ($item->scroll !== null)
                                         <span class="shrink-0 rounded-full bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-cyan-700" title="{{ __('Sayfanın ne kadarını gördü') }}">↓ %{{ $item->scroll }}</span>
                                     @endif
-                                    <a href="{{ route('analytics.heatmap', ['page' => $item->path, 'device' => $item->device === 'mobile' ? 'mobile' : 'desktop']) }}" class="shrink-0 text-[11px] font-semibold text-rose-600 hover:underline">{{ __('harita') }}</a>
+                                    <a href="{{ route('analytics.replay', $item->id) }}" class="shrink-0 text-[11px] font-semibold text-rose-600 hover:underline">{{ __('ne yaptı?') }}</a>
                                 </span>
                                 @if ($item->utm_source || $item->referrer_host)
                                     <span class="flex min-w-0 items-center gap-1 text-xs text-slate-400">{{ __('Geldiği yer') }}: <x-admin.referrer :visit="$item" /></span>

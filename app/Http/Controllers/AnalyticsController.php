@@ -46,6 +46,12 @@ class AnalyticsController extends Controller
         return view('admin.analytics.visitor', ['who' => $who, ...$data]);
     }
 
+    /** Tek kişinin tek sayfadaki ziyareti: ne kadar kaldı, nereye tıkladı (sırayla), nereye kadar indi, sonra nereye gitti */
+    public function replay(\App\Models\Visit $visit)
+    {
+        return view('admin.analytics.replay', \App\Services\Engagement::visit($visit));
+    }
+
     /**
      * Sıcaklık haritası ve sayfa karnesi: sayfa sayfa kalma süresi, kaydırma, tıklanan yerler ve öneriler.
      * Filtre: sayfa, cihaz (bilgisayar / telefon), dönem (7 / 30 / 90 gün).

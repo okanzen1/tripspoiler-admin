@@ -58,6 +58,7 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::get('/', [AnalyticsController::class, 'index'])->name('analytics.index');
     Route::get('/analitik/canli', [AnalyticsController::class, 'live'])->name('analytics.live');
     Route::get('/analitik/sicaklik-haritasi', [AnalyticsController::class, 'heatmap'])->name('analytics.heatmap');
+    Route::get('/analitik/ziyaret/{visit}', [AnalyticsController::class, 'replay'])->whereNumber('visit')->name('analytics.replay');
     Route::post('/analitik/sayilmayan-ip', [AnalyticsController::class, 'ignoreIp'])->name('analytics.ignore-ip');
     // İçerik performansı: blog / aktivite / yer / şehir sayfaları tek tek
     Route::get('/analitik/icerik', [\App\Http\Controllers\ContentStatsController::class, 'index'])->name('content-stats.index');

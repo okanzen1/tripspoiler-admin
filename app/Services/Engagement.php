@@ -142,6 +142,99 @@ class Engagement
         return compact('measured', 'people', 'steps', 'best', 'fix');
     }
 
+    /**
+     * Tek kişinin tek sayfa ziyareti: zaman çizelgesi (geldi → tıkladı → partnere gitti → çıktı), tıklama noktaları ve kaydırma.
+     */
+    public static function visit(Visit $visit): array
+    {
+        $who = $visit->ip_hash ?? $visit->visitor_id;
+        $mobile = $visit->device === 'mobile';
+        $start = \Carbon\Carbon::parse($visit->created_at);
+
+        $clicks = PageClick::query()->where('visit_id', $visit->id)->orderBy('at')->orderBy('id')
+            ->get(['x', 'y', 'vw', 'ph', 'label', 'href', 'at', 'rage', 'dead']);
+
+        // aynı oturumdaki sayfalar: önceki / sonraki
+        $session = $visit->session_id
+            ? Visit::query()->where('session_id', $visit->session_id)->orderBy('created_at')->orderBy('id')->get(['id', 'path', 'created_at', 'duration', 'scroll'])
+            : collect([$visit]);
+        $index = $session->search(fn ($v) => $v->id === $visit->id);
+        $prev = $index > 0 ? $session[$index - 1] : null;
+        $next = $index !== false ? $session[$index + 1] ?? null : null;
+
+        // bu sayfadayken partnere gitti mi
+        $until = $next ? \Carbon\Carbon::parse($next->created_at)->addSeconds(5) : $start->copy()->addSeconds(($visit->duration ?? 0) + 600);
+        $partner = AffiliateClick::query()
+            ->where(fn ($q) => $q->where('ip_hash', $who)->orWhere('visitor_id', $who))
+            ->where('path', $visit->path)->whereBetween('created_at', [$start->copy()->subSeconds(2), $until])
+            ->orderBy('created_at')->get(['partner', 'target_url', 'created_at']);
+        $partnerNames = \App\Models\Partner::query()->pluck('name', 'slug')->all();
+
+        // zaman çizelgesi
+        $source = $visit->utm_source ?: $visit->referrer_host;
+        $events = [[0, 'arrive', $prev
+            ? __('Sitenin başka sayfasından geldi: :p', ['p' => self::label($prev->path)[1]])
+            : ($source ? __(':s üzerinden siteye girdi', ['s' => $source]) : __('Doğrudan siteye girdi (adresi yazarak ya da bir uygulamadan)')), null]];
+        foreach ($clicks as $i => $c) {
+            $what = $c->label ? '"' . \Illuminate\Support\Str::limit($c->label, 70) . '"' : __('bir yere');
+            $text = match (true) {
+                (bool) $c->rage => __(':w üzerine art arda tıkladı (sinirlendi, çalışmıyor sandı)', ['w' => $what]),
+                (bool) $c->dead => __(':w üzerine tıkladı ama orası tıklanmıyor', ['w' => $what]),
+                self::isExternal($c->href) => __(':w tıkladı → partner sitesine gitti', ['w' => $what]),
+                (bool) $c->href => __(':w tıkladı → :p', ['w' => $what, 'p' => $c->href]),
+                default => __(':w tıkladı', ['w' => $what]),
+            };
+            $events[] = [(int) $c->at, $c->rage ? 'rage' : ($c->dead ? 'dead' : (self::isExternal($c->href) ? 'partner' : 'click')), $text, $i + 1];
+        }
+        $hasPartnerClick = $clicks->contains(fn ($c) => self::isExternal($c->href));
+        foreach ($partner as $p) {
+            if (!$hasPartnerClick) {
+                $events[] = [max(0, $start->diffInSeconds($p->created_at, false)), 'partner', __('Partnere gitti: :n', ['n' => $partnerNames[$p->partner] ?? \Illuminate\Support\Str::headline($p->partner)]), null];
+            }
+        }
+        usort($events, fn ($a, $b) => $a[0] <=> $b[0]);
+        $end = $visit->duration ?? ($events ? end($events)[0] : null);
+        $events[] = [$end, 'leave', $next
+            ? __('Başka sayfaya geçti: :p', ['p' => self::label($next->path)[1]])
+            : __('Siteden ayrıldı'), null];
+
+        // tek cümle özet
+        $country = $visit->country ? (\Locale::getDisplayRegion("-{$visit->country}", app()->getLocale()) ?: $visit->country) : null;
+        $parts = array_filter([
+            $country ? __(':c', ['c' => $country]) : null,
+            $mobile ? __('telefondan') : ($visit->device === 'tablet' ? __('tabletten') : __('bilgisayardan')),
+        ]);
+        $summary = [
+            implode(', ', $parts) . ' ' . __('bakmış.'),
+            $visit->duration !== null ? __('Sayfada :t kaldı.', ['t' => self::duration($visit->duration)]) : __('Kalma süresi ölçülmemiş.'),
+            $visit->scroll !== null ? __('Sayfanın %:p kadarını gördü.', ['p' => $visit->scroll]) : null,
+            $clicks->isEmpty() ? __('Hiçbir yere tıklamadı.') : __(':n yere tıkladı.', ['n' => $clicks->count()]),
+            ($hasPartnerClick || $partner->isNotEmpty()) ? __('Partnere gitti (para getirebilir).') : __('Partnere gitmedi.'),
+        ];
+        $verdict = match (true) {
+            $hasPartnerClick || $partner->isNotEmpty() => ['emerald', __('İyi ziyaret: rezervasyona gitti')],
+            $visit->duration !== null && $visit->duration < self::QUICK_EXIT => ['red', __('Hemen kaçtı: sayfa aradığını göstermedi')],
+            $visit->duration !== null && $visit->duration >= 60 => ['sky', __('İlgilendi ama partnere gitmedi')],
+            default => ['amber', __('Kısa baktı, bir şey yapmadı')],
+        };
+
+        return [
+            'visit' => $visit,
+            'who' => $who,
+            'summary' => array_values(array_filter($summary)),
+            'verdict' => $verdict,
+            'events' => $events,
+            'session' => $session,
+            'map' => [
+                'points' => $clicks->values()->map(fn ($c, $i) => [(int) $c->x, (int) $c->y, (int) $c->vw, (int) $c->ph, $i + 1, (int) $c->rage, (int) $c->dead, (string) $c->label])->all(),
+                'scroll' => $visit->scroll,
+                'fold' => max(480, min(1100, (int) ($visit->viewport_h ?: ($mobile ? 740 : 820)))),
+                'width' => $mobile ? 390 : 1440,
+                'device' => $mobile ? 'mobile' : 'desktop',
+            ],
+        ];
+    }
+
     /** Karnedeki kısa uyarılar (yeterli ölçüm varsa) */
     private static function flags(object $page): array
     {
