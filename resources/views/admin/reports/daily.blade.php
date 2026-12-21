@@ -12,6 +12,7 @@
         'partial' => ['Eksik', 'bg-amber-50 text-amber-800 ring-amber-200', 'bg-amber-500'],
         'missing' => ['Hiç çalışmadı', 'bg-red-50 text-red-700 ring-red-200', 'bg-red-500'],
         'error' => ['Hata', 'bg-red-50 text-red-700 ring-red-200', 'bg-red-500'],
+        'notyet' => ['Henüz kurulmamıştı', 'bg-slate-100 text-slate-600 ring-slate-200', 'bg-slate-300'],
         'none' => ['Paylaşım yok', 'bg-slate-100 text-slate-600 ring-slate-200', 'bg-slate-300'],
         'paused' => ['Kapalı', 'bg-slate-100 text-slate-600 ring-slate-200', 'bg-slate-300'],
         'off' => ['Bağlı değil', 'bg-slate-100 text-slate-500 ring-slate-200', 'bg-slate-300'],
@@ -179,7 +180,7 @@
                 <p class="mt-0.5 text-xs text-slate-500">{{ __('Her kanalda o gün kaç paylaşım gitti; hedef = Yönetim\'deki günlük sayı. Satıra tıkla, gidenlerin listesi açılır.') }}</p>
             </div>
             <ul class="divide-y divide-slate-100 border-t border-slate-100">
-                @foreach ($channels->sortBy(fn ($c) => [['error' => 0, 'missing' => 1, 'partial' => 2, 'warn' => 3, 'ok' => 4, 'none' => 5, 'paused' => 6, 'off' => 7][$c['status']], $c['name']]) as $c)
+                @foreach ($channels->sortBy(fn ($c) => [['error' => 0, 'missing' => 1, 'partial' => 2, 'warn' => 3, 'ok' => 4, 'none' => 5, 'notyet' => 6, 'paused' => 7, 'off' => 8][$c['status']], $c['name']]) as $c)
                     @php [$text, $cls, $dot] = $pill[$c['status']]; @endphp
                     <li>
                         <details>
@@ -188,9 +189,12 @@
                                 <span class="min-w-0 flex-1 text-sm">
                                     <span class="font-semibold text-slate-900">{{ $c['name'] }}</span>
                                     <span class="ml-1 inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-semibold ring-1 {{ $cls }}">{{ __($text) }}</span>
+                                    @if ($c['reason'])
+                                        <span @class(['block text-xs', 'text-red-600' => in_array($c['status'], ['error', 'missing']), 'text-slate-500' => !in_array($c['status'], ['error', 'missing'])])>{{ $c['reason'] }}</span>
+                                    @endif
                                 </span>
                                 <span class="shrink-0 text-right text-sm tabular-nums">
-                                    <span class="font-semibold text-slate-900">{{ $c['sent'] }}</span>@if ($c['target'] && !in_array($c['status'], ['off', 'paused']))<span class="text-slate-400">/{{ $c['target'] }}</span>@endif
+                                    <span class="font-semibold text-slate-900">{{ $c['sent'] }}</span>@if ($c['target'] && !in_array($c['status'], ['off', 'paused', 'notyet']))<span class="text-slate-400">/{{ $c['target'] }}</span>@endif
                                     <span class="text-xs text-slate-500">{{ __('gitti') }}</span>
                                     @if ($c['errors'])
                                         <span class="ml-2 text-xs font-semibold text-red-600">{{ __(':n hata', ['n' => $c['errors']]) }}</span>

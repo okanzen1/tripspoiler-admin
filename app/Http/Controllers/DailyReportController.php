@@ -152,19 +152,43 @@ class DailyReportController extends Controller
             ];
         }
 
-        return collect($list)->map(function ($c) {
+        // Kanalın ilk paylaşımı: o günden sonra kurulan kanal "çalışmadı" değil "henüz başlamamıştı" sayılır
+        $first = [
+            'pinterest' => PinterestPin::min('created_at'),
+            'tumblr' => TumblrPost::min('created_at'),
+            ...ChannelPost::groupBy('channel')->selectRaw('channel, MIN(created_at) AS first')->pluck('first', 'channel')->all(),
+            ...SocialPost::whereNotNull('published_at')->groupBy('platform')->selectRaw('platform, MIN(published_at) AS first')->pluck('first', 'platform')->all(),
+        ];
+        [$start, $end] = $range;
+        $isToday = $start->isToday();
+
+        return collect($list)->map(function ($c) use ($first, $end, $isToday) {
             $sent = $c['items']->whereNull('error')->count();
             $errors = $c['items']->whereNotNull('error')->count();
+            $firstAt = isset($first[$c['key']]) ? Carbon::parse($first[$c['key']]) : null;
+            $lastError = $c['items']->whereNotNull('error')->last()['error'] ?? null;
             $c['sent'] = $sent;
             $c['errors'] = $errors;
             $c['status'] = match (true) {
                 !$c['connected'] => 'off',
                 !$c['enabled'] => 'paused',
                 $errors > 0 && $sent === 0 => 'error',
+                !$isToday && $sent === 0 && (!$firstAt || $firstAt->gt($end)) => 'notyet',
                 $c['target'] === null => $sent ? 'ok' : 'none',
                 $c['target'] > 0 && $sent === 0 => 'missing',
                 $c['target'] > 0 && $sent < $c['target'] => 'partial',
                 default => $errors ? 'warn' : 'ok',
+            };
+            $c['reason'] = match ($c['status']) {
+                'off' => __('Hesap bağlı değil; bağlanınca gönderim başlar.'),
+                'paused' => __('Otomatik gönderim panelden kapatılmış.'),
+                'notyet' => $firstAt ? __('Bu kanal o gün henüz başlamamıştı (ilk paylaşımı :date).', ['date' => $firstAt->translatedFormat('j F H:i')]) : __('Bu kanal o gün henüz başlamamıştı; şimdiye kadar hiç paylaşım yapmadı.'),
+                'error' => __('Gönderimler hata verdi: :e', ['e' => Str::limit((string) $lastError, 160)]),
+                'warn' => __('Bazı gönderimler hata verdi: :e', ['e' => Str::limit((string) $lastError, 160)]),
+                'missing' => $isToday ? __('Gün bitmedi; paylaşımlar gün içine yayılır (saat başı).') : __('Kanal açık ama hiçbir şey gitmedi: sırada gönderilecek yazı kalmamış olabilir ya da görev çalışmamış (1. bölüme bak).'),
+                'partial' => $isToday ? __('Gün bitmedi; kalanlar gün içinde gider.') : ($c['key'] === 'misskey' ? __('Hedefin altında: Misskey\'e yalnızca Japonca çevirisi olanlar gider.') : __('Hedefin altında: sırada yeterli yazı kalmamış olabilir.')),
+                'none' => __('O gün planlı paylaşım yoktu.'),
+                default => null,
             };
 
             return $c;
