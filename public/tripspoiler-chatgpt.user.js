@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir; resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      5.1
+// @version      5.2
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://admin.tripspoiler.com/*
@@ -29,7 +29,10 @@
     if (!SITE) {
         document.documentElement.dataset.tsHelper = GM_info.script.version; // panel betiğin kurulu olduğunu görsün
         document.addEventListener('tripspoiler-open', (event) => {
-            if (typeof event.detail === 'string' && /^https:\/\/(chatgpt\.com|gemini\.google\.com)\//.test(event.detail)) GM_openInTab(event.detail, { active: false, insert: true });
+            if (typeof event.detail === 'string' && /^https:\/\/(chatgpt\.com|gemini\.google\.com)\//.test(event.detail)) {
+                // Gemini arka sekmede uyuyor (tarifi yazıyor ama sekmeye bakılmadan üretmiyor): Gemini öne açılır, ChatGPT arkada kalır
+                GM_openInTab(event.detail, { active: /^https:\/\/gemini\.google\.com\//.test(event.detail), insert: true });
+            }
         });
         return;
     }
