@@ -12,6 +12,7 @@ class Channels
         'facebook' => FacebookPage::class,
         'threads' => Threads::class,
         'blogger' => Blogger::class,
+        'nostr' => Nostr::class,
     ];
 
     /** @return array<string, Channel> */
