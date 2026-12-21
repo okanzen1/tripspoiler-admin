@@ -55,7 +55,7 @@ class ChatGptImageController extends Controller
         try {
             $title = (string) ($request->input('title') ?: ($model->title ?? $model->name ?? $model->heading ?? ''));
             DB::table('image_generation_logs')->insert([
-                'engine' => $request->input('engine') === 'gemini' ? 'gemini' : 'chatgpt',
+                'engine' => array_key_exists((string) $request->input('engine'), ImageCenterController::ENGINES) ? (string) $request->input('engine') : 'chatgpt',
                 'type' => $type,
                 'model_id' => $model->getKey(),
                 'title' => mb_substr(is_string($title) ? $title : '', 0, 250) ?: null,

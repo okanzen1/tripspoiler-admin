@@ -212,6 +212,7 @@ function quickRow(input) {
     const svg = (paths) => `<svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
     const ICON_OPEN = svg('<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>');
     const ICON_GEMINI = svg('<path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/>');
+    const ICON_FLOW = svg('<path d="M4 17c3-6 6-9 8-9s3 3 4 3 2-1 4-3"/><path d="M4 12c3-4 5-6 7-6"/><circle cx="18" cy="17" r="2"/>');
     const ICON_PASTE = svg('<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>');
     const ICON_BUSY = svg('<path d="M21 12a9 9 0 1 1-6.2-8.6"/>').replace('class="size-[18px]"', 'class="size-[18px] animate-spin"');
     const ICON_WAIT = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -224,8 +225,16 @@ function quickRow(input) {
     open.type = 'button';
     const gem = document.createElement('button');
     gem.type = 'button';
-    const buttons = { chatgpt: open, gemini: gem };
-    const IDLE_ICON = { chatgpt: ICON_OPEN, gemini: ICON_GEMINI };
+    const flw = document.createElement('button'); // mor = Flow ile üret (Flow'da Enter'a sen basarsın)
+    flw.type = 'button';
+    const buttons = { chatgpt: open, gemini: gem, flow: flw };
+    const IDLE_ICON = { chatgpt: ICON_OPEN, gemini: ICON_GEMINI, flow: ICON_FLOW };
+    // renkler: ChatGPT yeşil, Gemini mavi, Flow mor
+    const HUE = {
+        chatgpt: { busy: ' bg-emerald-700 text-white ring-2 ring-emerald-200', soft: ' bg-white text-emerald-600 ring-1 ring-slate-200 hover:bg-emerald-50', full: ' bg-emerald-600 text-white hover:bg-emerald-700' },
+        gemini: { busy: ' bg-blue-700 text-white ring-2 ring-blue-200', soft: ' bg-white text-blue-600 ring-1 ring-slate-200 hover:bg-blue-50', full: ' bg-blue-600 text-white hover:bg-blue-700' },
+        flow: { busy: ' bg-violet-700 text-white ring-2 ring-violet-200', soft: ' bg-white text-violet-600 ring-1 ring-slate-200 hover:bg-violet-50', full: ' bg-violet-600 text-white hover:bg-violet-700' },
+    };
     const idleTip = (engine) => t(':engine ile resim üret', { engine: engineName(engine) });
     let state = 'idle';
     let stateEngine = 'chatgpt'; // sırada / üretilen iş hangi araçta
@@ -236,13 +245,12 @@ function quickRow(input) {
         hasImageNow = hasImage;
         Object.entries(buttons).forEach(([engine, button]) => {
             const mine = state !== 'idle' && engine === stateEngine;
-            const green = engine === 'chatgpt';
+            const hue = HUE[engine];
             button.className = small + (mine
                 ? (state === 'failed' ? ' bg-red-600 text-white ring-2 ring-red-200 hover:bg-red-700'
-                    : state === 'busy' ? (green ? ' bg-emerald-700 text-white ring-2 ring-emerald-200' : ' bg-blue-700 text-white ring-2 ring-blue-200')
+                    : state === 'busy' ? hue.busy
                     : ' bg-slate-500 text-white ring-2 ring-slate-200 hover:bg-slate-600')
-                : hasImage ? (green ? ' bg-white text-emerald-600 ring-1 ring-slate-200 hover:bg-emerald-50' : ' bg-white text-blue-600 ring-1 ring-slate-200 hover:bg-blue-50')
-                : (green ? ' bg-emerald-600 text-white hover:bg-emerald-700' : ' bg-blue-600 text-white hover:bg-blue-700'));
+                : hasImage ? hue.soft : hue.full);
             button.innerHTML = mine ? stateIcon : IDLE_ICON[engine];
             button.dataset.tip = mine ? stateTip : (state !== 'idle' ? t('Önce öbür sıradakini bitir ya da iptal et') : (input.dataset.aiTip && engine === 'chatgpt' ? input.dataset.aiTip : idleTip(engine)));
             button.setAttribute('aria-label', idleTip(engine));
@@ -254,10 +262,10 @@ function quickRow(input) {
     paste.setAttribute('aria-label', t('Kopyaladığın resmi kaydet'));
     pasteIdle();
     paint(input.dataset.aiHasImage !== undefined);
-    slot.append(open, gem, paste);
+    slot.append(open, gem, flw, paste);
 
     ['pointerenter', 'click'].forEach((type) => row.addEventListener(type, () => (active = input)));
-    const setOpen = (icon, tip, next, engine = stateEngine) => { stateIcon = icon; stateTip = tip; state = next; stateEngine = engine === 'gemini' ? 'gemini' : 'chatgpt'; paint(); };
+    const setOpen = (icon, tip, next, engine = stateEngine) => { stateIcon = icon; stateTip = tip; state = next; stateEngine = HUE[engine] ? engine : 'chatgpt'; paint(); };
     // Aktivite: bir düğme birden çok resim (galeri) üretir; her resim sırada ayrı iş, düğme hepsinin ortak durumunu gösterir
     let rowJobs = null;
     try {
@@ -350,7 +358,7 @@ function quickRow(input) {
     async function upload() {
         const file = input.files?.[0];
         if (!file) return;
-        paste.disabled = open.disabled = gem.disabled = true;
+        paste.disabled = open.disabled = gem.disabled = flw.disabled = true;
         paste.innerHTML = ICON_BUSY;
         paste.dataset.tip = t('Kaydediliyor…');
         const body = new FormData();
@@ -366,7 +374,7 @@ function quickRow(input) {
             showSaved(data);
             toast(data.message || t('Kapak resmi kaydedildi.'));
         } catch (error) {
-            paste.disabled = open.disabled = gem.disabled = false;
+            paste.disabled = open.disabled = gem.disabled = flw.disabled = false;
             pasteIdle();
             toast(error.message || t('Resim kaydedilemedi, tekrar dene.'), true);
         }
@@ -394,7 +402,7 @@ function quickRow(input) {
                 badge.textContent = t('Kapak resmi var');
             }
             // düğmeler yerinde kalır: istersen yeniden üretip tekrar kaydedebilirsin
-            paste.disabled = open.disabled = gem.disabled = false;
+            paste.disabled = open.disabled = gem.disabled = flw.disabled = false;
             pasteIdle();
             input.value = '';
             paint(true);
@@ -453,15 +461,17 @@ function allButton(holder) {
 
     // İki ayrı sıra, her biri kendi kartında: başlık + durum + kalan sayısı, altta "eksikleri ekle" ve "durdur" düğmeleri.
     // ChatGPT yeşil, Gemini mavi. Bir sıraya eklenen resmi sadece o araç yapar.
-    const ENGINE_LIST = ['chatgpt', 'gemini'];
+    const ENGINE_LIST = ['chatgpt', 'gemini', 'flow'];
     const LOGO = {
         chatgpt: '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/>',
         gemini: '<path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/>',
+        flow: '<path d="M4 17c3-6 6-9 8-9s3 3 4 3 2-1 4-3"/><path d="M4 12c3-4 5-6 7-6"/><circle cx="18" cy="17" r="2"/>',
     };
     const SPIN = '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>';
     const TONE = {
         chatgpt: { icon: 'from-emerald-500 to-emerald-700', ring: 'ring-emerald-200', num: 'text-emerald-600', add: 'bg-emerald-600 hover:bg-emerald-700', soft: 'text-emerald-700 ring-emerald-200 hover:bg-emerald-50' },
         gemini: { icon: 'from-blue-500 to-indigo-600', ring: 'ring-blue-200', num: 'text-blue-600', add: 'bg-blue-600 hover:bg-blue-700', soft: 'text-blue-700 ring-blue-200 hover:bg-blue-50' },
+        flow: { icon: 'from-violet-500 to-purple-700', ring: 'ring-violet-200', num: 'text-violet-600', add: 'bg-violet-600 hover:bg-violet-700', soft: 'text-violet-700 ring-violet-200 hover:bg-violet-50' },
     };
     // Bu sayfanın türü (blog, rehber alanı, yer…): düğme yazıları "850 blog resmini ekle" gibi açık olsun
     const TYPE_NAMES = { blog: t('blog'), section: t('rehber'), attraction: t('yer'), activity: t('aktivite'), partner_link: t('partner linki') };
@@ -501,13 +511,13 @@ function allButton(holder) {
             : info.pausedUntil ? t('Sınır dedi · saat :time\'de tekrar dener', { time: info.pausedUntil })
             : left ? t('Sıradakini açıyor…') : t('Boş · eksikleri ekleyince başlar');
         const addLabel = more ? t(':n :type resmini ekle', { n: more, type: typeName }) : t('Eklenecek :type resmi yok', { type: typeName });
-        const addTip = more ? t('Resmi olmayan :n :type, :engine sırasına eklenir. Onları sadece :engine yapar; öbür sıraya dokunulmaz.', { n: more, type: typeName, engine: name }) : t('Resmi olmayan :type kalmadı ya da hepsi zaten bir sırada.', { type: typeName });
-        // bu türden kaçı bu sırada, kaçı öbür sırada (ör. blog sayfasında: "ChatGPT'deki 300 blogu buraya al")
-        const otherEngine = engine === 'chatgpt' ? 'gemini' : 'chatgpt';
+        const addTip = more ? t('Resmi olmayan :n :type, :engine sırasına eklenir. Onları sadece :engine yapar; öbür sıralara dokunulmaz.', { n: more, type: typeName, engine: name }) + (engine === 'flow' ? ' ' + t('Flow\'da her resim için Enter\'a sen basarsın.') : '') : t('Resmi olmayan :type kalmadı ya da hepsi zaten bir sırada.', { type: typeName });
+        // bu türden kaçı bu sırada, kaçı öbür sıralarda (ör. blog sayfasında: "Öbür sıralardaki 300 blogu buraya al")
+        const others = ENGINE_LIST.filter((other) => other !== engine);
         const mineOfType = pageType ? countType(engine, pageType) : 0;
-        const otherOfType = pageType ? countType(otherEngine, pageType) : 0;
+        const otherOfType = pageType ? others.reduce((sum, other) => sum + countType(other, pageType), 0) : 0;
         const typeLine = pageType && left ? t('Sıradaki :all resmin :n tanesi :type', { all: left, n: mineOfType, type: typeName }) : '';
-        const takeLabel = t(':other sırasındaki :n :type resmini buraya al', { other: engineName(otherEngine), n: otherOfType, type: typeName });
+        const takeLabel = t(':other sırasındaki :n :type resmini buraya al', { other: others.filter((other) => countType(other, pageType)).map(engineName).join(' + '), n: otherOfType, type: typeName });
         const key = [left, status, more, info.running ? 1 : 0, info.pausedUntil, mineOfType, otherOfType].join('|');
         if (card.dataset.key === key) return;
         card.dataset.key = key;
@@ -563,6 +573,10 @@ inputs.forEach((input) => {
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z" /></svg>
             <span></span>
         </button>
+        <button type="button" data-ai-flow class="${size} inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700">
+            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17c3-6 6-9 8-9s3 3 4 3 2-1 4-3"/><path d="M4 12c3-4 5-6 7-6"/><circle cx="18" cy="17" r="2"/></svg>
+            <span></span>
+        </button>
         <button type="button" data-ai-paste class="${size} inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1" /><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /></svg>
             <span></span>
@@ -570,6 +584,7 @@ inputs.forEach((input) => {
     const open = buttons.content.querySelector('[data-ai-open]');
     const paste = buttons.content.querySelector('[data-ai-paste]');
     const gem = buttons.content.querySelector('[data-ai-gemini]');
+    const flw = buttons.content.querySelector('[data-ai-flow]');
     paste.querySelector('span').textContent = t('Kopyaladığın resmi yapıştır');
     paste.title = t('ChatGPT\'de / Gemini\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
 
@@ -583,6 +598,7 @@ inputs.forEach((input) => {
     if (!tiles) {
         open.querySelector('span').textContent = label2('chatgpt');
         gem.querySelector('span').textContent = label2('gemini');
+        flw.querySelector('span').textContent = label2('flow');
     }
     if (tiles) {
         const tile = (button, tone, label) => {
@@ -595,23 +611,24 @@ inputs.forEach((input) => {
         };
         tile(open, 'bg-gradient-to-br from-emerald-500 to-emerald-700', label2('chatgpt'));
         tile(gem, 'bg-gradient-to-br from-blue-500 to-indigo-600', label2('gemini'));
+        tile(flw, 'bg-gradient-to-br from-violet-500 to-purple-700', label2('flow'));
         tile(paste, 'bg-gradient-to-br from-amber-400 to-orange-500', t('Yapıştır'));
         hint.className = 'mt-2 text-[11px] text-slate-400';
     }
 
     if (slot) {
         slot.className = 'grid gap-2';
-        slot.append(open, gem, paste, hint);
+        slot.append(open, gem, flw, paste, hint);
     } else if (tiles) {
-        label.after(open, gem, paste);
+        label.after(open, gem, flw, paste);
         row.after(hint);
     } else if (row && row.classList.contains('flex')) {
-        label.after(open, gem, paste); // Resim seç · ChatGPT ile üret · Gemini ile üret · Yapıştır (Kaldır en sonda kalır)
+        label.after(open, gem, flw, paste); // Resim seç · ChatGPT · Gemini · Flow ile üret · Yapıştır (Kaldır en sonda kalır)
         row.after(hint);
     } else {
         const wrap = document.createElement('div');
         wrap.className = 'flex flex-wrap items-center gap-2';
-        wrap.append(open, gem, paste);
+        wrap.append(open, gem, flw, paste);
         (label ?? input).after(wrap);
         wrap.after(hint);
     }
@@ -621,7 +638,7 @@ inputs.forEach((input) => {
     const area = input.closest('[data-image-upload], [data-cover]') ?? block.parentElement?.parentElement;
     ['pointerenter', 'click'].forEach((type) => area?.addEventListener(type, () => (active = input)));
 
-    [['chatgpt', open], ['gemini', gem]].forEach(([engine, button]) => button.addEventListener('click', () => {
+    [['chatgpt', open], ['gemini', gem], ['flow', flw]].forEach(([engine, button]) => button.addEventListener('click', () => {
         active = input;
         const prompt = promptFor(input);
         navigator.clipboard?.writeText(prompt).catch(() => {}); // açılmazsa elle yapıştırılabilsin

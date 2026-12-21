@@ -1,4 +1,4 @@
-// Yönetim › Resim üretim merkezi: ChatGPT sırası ve Gemini sırası yan yana (durum, liste, durdur, aktar), betik durumu.
+// Yönetim › Resim üretim merkezi: ChatGPT, Gemini ve Flow sırası yan yana (durum, liste, durdur, aktar), betik durumu.
 // Sıra tarayıcıda durduğu için (chatgpt-queue.js) bu kısım burada; sayılar ve son işler sunucudan gelir (data-live).
 import { t } from './i18n';
 import { toast } from './toast';
@@ -10,6 +10,7 @@ const svg = (paths, cls = 'size-5') => `<svg class="${cls}" viewBox="0 0 24 24" 
 const LOGO = {
     chatgpt: '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/>',
     gemini: '<path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/>',
+    flow: '<path d="M4 17c3-6 6-9 8-9s3 3 4 3 2-1 4-3"/><path d="M4 12c3-4 5-6 7-6"/><circle cx="18" cy="17" r="2"/>',
 };
 const SPIN = '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>';
 const STOP = '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>';
@@ -30,8 +31,8 @@ if (root) {
         const old = have && latest && parseFloat(have) < parseFloat(latest);
         const tone = !have ? 'bg-red-50 text-red-800 ring-red-200' : old ? 'bg-amber-50 text-amber-900 ring-amber-200' : 'bg-emerald-50 text-emerald-800 ring-emerald-200';
         const text = !have ? t('Bu tarayıcıda betik kurulu değil (ya da Tampermonkey kapalı). Resimler kendiliğinden kaydedilmez.')
-            : old ? t('Betik eski (kurulu :have, güncel :latest). Gemini için güncelle: Tampermonkey sayfasında "Güncelle"ye bas, sonra bu sayfayı yenile.', { have, latest })
-            : t('Betik kurulu ve güncel (:have). ChatGPT ve Gemini hazır.', { have });
+            : old ? t('Betik eski (kurulu :have, güncel :latest). Flow için güncelle: Tampermonkey sayfasında "Güncelle"ye bas, sonra bu sayfayı yenile.', { have, latest })
+            : t('Betik kurulu ve güncel (:have). ChatGPT, Gemini ve Flow hazır.', { have });
         if (scriptBox.dataset.key === tone + text) return;
         scriptBox.dataset.key = tone + text;
         scriptBox.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-sm ring-1 ${tone}"><p class="font-medium">${esc(text)}</p>`
@@ -43,7 +44,9 @@ if (root) {
     const TONE = {
         chatgpt: { icon: 'from-emerald-500 to-emerald-700', ring: 'ring-emerald-200', num: 'text-emerald-600', run: 'bg-emerald-50/70', head: 'bg-emerald-50/50' },
         gemini: { icon: 'from-blue-500 to-indigo-600', ring: 'ring-blue-200', num: 'text-blue-600', run: 'bg-blue-50/70', head: 'bg-blue-50/50' },
+        flow: { icon: 'from-violet-500 to-purple-700', ring: 'ring-violet-200', num: 'text-violet-600', run: 'bg-violet-50/70', head: 'bg-violet-50/50' },
     };
+    const BADGE = { chatgpt: 'bg-emerald-100 text-emerald-800', gemini: 'bg-blue-100 text-blue-800', flow: 'bg-violet-100 text-violet-800' };
     const SHOW = 60;
     const lanesBox = root.querySelector('[data-ic-lanes]');
     const panels = Object.fromEntries(ENGINES.map((engine) => {
@@ -52,13 +55,13 @@ if (root) {
         panel.addEventListener('click', (event) => {
             const button = event.target.closest('[data-do]');
             if (!button) return;
-            const other = engine === 'chatgpt' ? 'gemini' : 'chatgpt';
+            const to = button.dataset.to;
             ({
                 stop: () => stopAll(engine),
                 unpause: () => { unpause(engine); toast(t(':engine sınır beklemesi kaldırıldı, hemen dener.', { engine: engineName(engine) })); },
-                half: () => moveHalf(engine, other),
+                half: () => moveHalf(engine, to),
                 front: () => moveToFront(button.dataset.key),
-                swap: () => switchEngine(button.dataset.key),
+                swap: () => switchEngine(button.dataset.key, to),
                 cancel: () => cancelMany([button.dataset.key]),
             })[button.dataset.do]?.();
             draw();
@@ -70,13 +73,13 @@ if (root) {
         const panel = panels[engine];
         const c = TONE[engine];
         const name = engineName(engine);
-        const other = engineName(engine === 'chatgpt' ? 'gemini' : 'chatgpt');
+        const others = ENGINES.filter((other) => other !== engine);
         const info = lane(engine);
         const running = snap.running.find((entry) => entry.engine === engine);
         const waiting = snap.waiting.filter((entry) => entry.engine === engine);
         const slow = running && Date.now() - running.startedAt > 4 * 60 * 1000;
         const left = waiting.length + (running ? 1 : 0);
-        const state = running ? (slow ? [t('Takılmış olabilir'), 'bg-amber-100 text-amber-800'] : [t('Üretiyor'), engine === 'chatgpt' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'])
+        const state = running ? (slow ? [t('Takılmış olabilir'), 'bg-amber-100 text-amber-800'] : [engine === 'flow' ? t('Enter bekliyor / üretiyor') : t('Üretiyor'), BADGE[engine]])
             : info.pausedUntil ? [t('Sınır dolu'), 'bg-orange-100 text-orange-800']
             : left ? [t('Açılıyor'), 'bg-slate-100 text-slate-600'] : [t('Boş'), 'bg-slate-100 text-slate-500'];
         const key = JSON.stringify([running?.key, running && Math.floor((Date.now() - running.startedAt) / 5000), waiting.slice(0, SHOW).map((w) => w.key), waiting.length, info.pausedUntil, info.done]);
@@ -89,13 +92,13 @@ if (root) {
             + `<div class="flex items-center gap-4 p-5 ${c.head}">`
             + `<span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-sm ${c.icon}">${svg(running ? SPIN : LOGO[engine], 'size-6' + (running ? ' animate-spin' : ''))}</span>`
             + `<div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h2 class="text-base font-semibold text-slate-900">${esc(t(':engine sırası', { engine: name }))}</h2><span class="rounded-full px-2 py-0.5 text-[11px] font-semibold ${state[1]}">${esc(state[0])}</span></div>`
-            + `<p class="mt-0.5 text-xs text-slate-500">${esc(info.pausedUntil ? t('Günlük sınır dolu, saat :time\'de kendiliğinden devam eder.', { time: info.pausedUntil }) : t('Bu sıraya eklenen resimleri sadece :engine yapar, tek tek.', { engine: name }))}</p></div>`
+            + `<p class="mt-0.5 text-xs text-slate-500">${esc(info.pausedUntil ? (info.pauseText && engine === 'flow' ? info.pauseText : t('Günlük sınır dolu, saat :time\'de kendiliğinden devam eder.', { time: info.pausedUntil })) : engine === 'flow' ? t('Flow sekmesi öne açılır, tarif yazılı gelir: Enter\'a sen basarsın, gerisi kendiliğinden.') : t('Bu sıraya eklenen resimleri sadece :engine yapar, tek tek.', { engine: name }))}</p></div>`
             + `<div class="flex shrink-0 gap-5 text-right"><div><b class="block text-3xl font-bold leading-none tabular-nums ${left ? c.num : 'text-slate-300'}">${left}</b><span class="text-[11px] text-slate-500">${esc(t('sırada'))}</span></div>`
             + `<div><b class="block text-3xl font-bold leading-none tabular-nums text-slate-700">${info.done}</b><span class="text-[11px] text-slate-500">${esc(t('bugün yapıldı'))}</span></div></div></div>`
             // düğmeler
             + '<div class="flex flex-wrap gap-2 border-y border-slate-100 px-5 py-2.5">'
             + (left ? button('stop', svg(STOP, 'size-3') + esc(t('Bu sırayı durdur')), 'text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50') : '')
-            + (waiting.length > 1 ? button('half', svg(SWAP, 'size-3.5') + esc(t('Yarısını :other sırasına aktar', { other })), 'text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50', `data-tip="${esc(t('Bekleyenlerin son yarısı :other sırasına geçer; ikisi aynı anda yapar', { other }))}"`) : '')
+            + (waiting.length > 1 ? others.map((other) => button('half', svg(SWAP, 'size-3.5') + esc(t('Yarısını :other sırasına aktar', { other: engineName(other) })), 'text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50', `data-to="${other}" data-tip="${esc(t('Bekleyenlerin son yarısı :other sırasına geçer; ikisi aynı anda yapar', { other: engineName(other) }))}"`)).join('') : '')
             + (info.pausedUntil ? button('unpause', esc(t('Sınırı bekleme, hemen dene')), 'text-orange-800 ring-1 ring-orange-200 hover:bg-orange-50') : '')
             + (!left ? `<p class="py-1.5 text-xs text-slate-500">${esc(t('Sıra boş. Blog, rehber, yerler ya da aktivitelerde ":engine sırasına ekle"ye bas.', { engine: name }).replace(':engine', name))}</p>` : '')
             + '</div>';
@@ -115,7 +118,7 @@ if (root) {
                     + `<span class="min-w-0 flex-1 truncate text-sm text-slate-700">${esc(entry.title || t('bir resim'))}</span>`
                     + '<span class="flex shrink-0 gap-0.5 opacity-60 transition group-hover:opacity-100">'
                     + (i ? button('front', esc(t('Öne al')), 'text-slate-600 hover:bg-slate-100', `data-key="${esc(entry.key)}"`) : '')
-                    + button('swap', esc(t(':other\'ye geçir', { other })), 'text-slate-600 hover:bg-slate-100', `data-key="${esc(entry.key)}"`)
+                    + others.map((other) => button('swap', esc(t('→ :other', { other: engineName(other) })), 'text-slate-600 hover:bg-slate-100', `data-key="${esc(entry.key)}" data-to="${other}" data-tip="${esc(t(':other sırasına geçir', { other: engineName(other) }))}"`)).join('')
                     + button('cancel', esc(t('Çıkar')), 'text-rose-700 hover:bg-rose-50', `data-key="${esc(entry.key)}"`)
                     + '</span></li>';
             });

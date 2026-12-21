@@ -1,4 +1,4 @@
-// Resim sırası: iki ayrı sıra var, ChatGPT sırası ve Gemini sırası. Her resim hangi sıraya eklendiyse orada yapılır.
+// Resim sırası: üç ayrı sıra var, ChatGPT sırası, Gemini sırası ve Flow sırası (Flow'da Enter'a kullanıcı basar). Her resim hangi sıraya eklendiyse orada yapılır.
 // Her sıra kendi içinde tek tek (aynı araçta birden çok açınca hata veriyor); iki sıra aynı anda çalışır.
 // Sıra tarayıcının kalıcı hafızasında (localStorage) durur: sayfa değişse / yenilense de sürer, her panel sayfası
 // sırayı yürütür. Biri bitince (resim panele gelince ya da 6 dk dolunca) o sıranın sıradakisi kendiliğinden açılır.
@@ -7,8 +7,12 @@ import { t } from './i18n';
 import { toast } from './toast';
 import { current, engineName, urlFor } from './image-engine';
 
-export const ENGINES = ['chatgpt', 'gemini'];
+export const ENGINES = ['chatgpt', 'gemini', 'flow'];
 const SLOT_MS = 6 * 60 * 1000;
+// Flow kullanıcının Enter'ını bekler (betik 12 dk bekler): sıra 20 dk'dan önce vazgeçmez
+const slotFor = (engine) => (engine === 'flow' ? 20 * 60 * 1000 : SLOT_MS);
+// Flow'da Enter'a basılmadı (başında kimse yok): iş başa döner, Flow sırası kullanıcı "Şimdi dene" diyene kadar bekler
+const NO_ENTER = /Enter'a basılmadı/;
 const LIMIT = /sınır|limit|too many|çok fazla/i; // günlük sınır yazısını tanımak için
 const DAILY = /günlük|daily|saat sonra|hours?\b|yenilenecek|resets?\b|bugün|today|yarın|tomorrow/i; // günlük sınır: saatlerce açılmaz, sıra durur
 // 2026-12-20: sıra yeni anahtara taşındı (adresler kısaltılmış saklanır); eski anahtar bir kez taşınıp silinir.
@@ -31,7 +35,7 @@ export const setBuilder = (fn) => { builder = fn; };
 const me = Math.random().toString(36).slice(2);
 const rows = new Map(); // durum adresi → satırın düğme işlevleri { busy, queued(n), idle, failed(msg), saved(url) }
 
-const engineOf = (entry) => (entry.engine === 'gemini' ? 'gemini' : 'chatgpt'); // eski işler (araç yazmayan) ChatGPT'nin
+const engineOf = (entry) => (ENGINES.includes(entry.engine) ? entry.engine : 'chatgpt'); // eski işler (araç yazmayan) ChatGPT'nin
 
 const load = () => {
     try {
@@ -107,7 +111,7 @@ const save = (queue) => {
 export function openChatGpt(url, engine = current()) {
     url = urlFor(unpack(url), engine);
     const helper = document.documentElement.dataset.tsHelper;
-    if (helper && (engine !== 'gemini' || parseFloat(helper) >= 5)) {
+    if (helper && (engine === 'chatgpt' || parseFloat(helper) >= (engine === 'flow' ? 6 : 5))) {
         document.dispatchEvent(new CustomEvent('tripspoiler-open', { detail: url }));
         return;
     }
@@ -152,7 +156,7 @@ async function pump() {
             const status = await statusOf(entry.statusUrl || entry.key);
             const done = status !== null && entry.baseline !== undefined && status.url !== entry.baseline && status.url !== '';
             const failed = !done && status?.errorAt && status.errorAt !== entry.baselineError;
-            const late = Date.now() - entry.startedAt > SLOT_MS;
+            const late = Date.now() - entry.startedAt > slotFor(engineOf(entry));
             // Sekme kapandı: betik kapanırken haber verir; veremezse "buradayım" sesi 40 sn kesilince anlaşılır.
             // Hiç ses gelmediyse (sekme açılmadı / betik eski) 90 sn sonra vazgeçilir.
             const heard = status?.aliveAt && status.aliveAt > entry.startedAt - 3000;
@@ -170,6 +174,13 @@ async function pump() {
                     rows.get(entry.key)?.saved(status.url);
                     window.dispatchEvent(new CustomEvent('ts-cover-saved', { detail: entry.key }));
                     toast(t(':engine\'deki resim kaydedildi.', { engine }));
+                } else if (failed && NO_ENTER.test(status.error || '')) {
+                    // Flow sekmesinde Enter'a basılmadı: resim kaybolmasın, sıranın başına döner; Flow sırası bekler
+                    queue.waiting.unshift({ key: entry.key, spec: entry.spec, url: entry.url, engine: engineKey });
+                    delete queue.tried[entry.key];
+                    queue.paused[engineKey] = Date.now() + 24 * 3600 * 1000;
+                    queue.pauseText = { ...(queue.pauseText || {}), [engineKey]: t('Flow sekmesinde Enter\'a basılmadı. Başına geçince "Şimdi dene"ye bas.') };
+                    toast(t('Flow sekmesinde Enter\'a basılmadı. Flow sırası bekliyor; başına geçince "Şimdi dene"ye bas.'), true);
                 } else if (failed && LIMIT.test(status.error || '') && DAILY.test(status.error || '')) {
                     // Günlük sınır: bu sıra söylenen saate kadar bekler (diğer sıra devam eder)
                     const wasPaused = pausedFor(queue, engineKey);
@@ -217,7 +228,7 @@ export function generate(entry, engine = current()) {
         queue.running = queue.running.filter((other) => other.key !== entry.key);
         save(queue);
         pump(); // sıradaki açılsın
-        return toast(t('İptal edildi. (Açık kalan ChatGPT / Gemini sekmesini kapatabilirsin.)'));
+        return toast(t('İptal edildi. (Açık kalan ChatGPT / Gemini / Flow sekmesini kapatabilirsin.)'));
     }
     const index = queue.waiting.findIndex((other) => other.key === entry.key);
     if (index !== -1) {
@@ -288,7 +299,7 @@ export function cancelMany(keys) {
     queue.waiting = queue.waiting.filter((entry) => !set.has(entry.key));
     save(queue);
     pump();
-    toast(had ? t('İptal edildi. (Açık kalan ChatGPT / Gemini sekmesini kapatabilirsin.)') : t('Sıradan çıkarıldı.'));
+    toast(had ? t('İptal edildi. (Açık kalan ChatGPT / Gemini / Flow sekmesini kapatabilirsin.)') : t('Sıradan çıkarıldı.'));
 }
 
 /** "Durdur": o sıranın (engine verilmezse ikisinin) sıradakileri ve üretileni bırakılır */
@@ -300,7 +311,7 @@ export function stopAll(engine = null) {
     save(queue);
     toast(engine
         ? t(':engine sırası durduruldu. Açık kalan :engine sekmesini kapatabilirsin.', { engine: engineName(engine) })
-        : t('Durduruldu. Açık kalan ChatGPT / Gemini sekmesini kapatabilirsin.'));
+        : t('Durduruldu. Açık kalan ChatGPT / Gemini / Flow sekmesini kapatabilirsin.'));
 }
 
 /** Bir sıradaki bekleyenlerin bir kısmını öbür sıraya aktar (ör. ChatGPT sırasının yarısı Gemini'ye): sondan alınır */
@@ -316,10 +327,11 @@ export function moveHalf(from, to) {
     pump();
 }
 
-/** Tek resmi öbür sıraya geçir */
-export function switchEngine(key) {
+/** Tek resmi başka sıraya geçir (to verilmezse sıradaki araca: ChatGPT → Gemini → Flow → ChatGPT) */
+export function switchEngine(key, to = null) {
     const queue = load();
-    queue.waiting = queue.waiting.map((entry) => (entry.key === key ? { ...entry, engine: engineOf(entry) === 'gemini' ? 'chatgpt' : 'gemini' } : entry));
+    const next = (engine) => (ENGINES.includes(to) ? to : ENGINES[(ENGINES.indexOf(engine) + 1) % ENGINES.length]);
+    queue.waiting = queue.waiting.map((entry) => (entry.key === key ? { ...entry, engine: next(engineOf(entry)) } : entry));
     save(queue);
     pump();
 }
@@ -407,7 +419,7 @@ export function countType(engine, type) {
     return [...queue.running, ...queue.waiting].filter((entry) => engineOf(entry) === engine && typeOf(entry.key) === type).length;
 }
 
-/** Bu türden bekleyenlerin hepsini öbür sıraya geçir (ör. ChatGPT sırasındaki bloglar → Gemini) */
+/** Bu türden başka sıralarda bekleyenlerin hepsini bu sıraya geçir (ör. ChatGPT ve Flow sırasındaki bloglar → Gemini) */
 export function moveType(type, to) {
     const queue = load();
     let moved = 0;
