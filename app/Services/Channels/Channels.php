@@ -17,6 +17,7 @@ class Channels
         'misskey' => Misskey::class,
         'wordpress' => WordPressCom::class,
         'plurk' => Plurk::class,
+        'livedoor' => Livedoor::class,
     ];
 
     /** @return array<string, Channel> */
