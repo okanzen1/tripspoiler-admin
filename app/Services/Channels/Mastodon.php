@@ -50,7 +50,7 @@ class Mastodon extends Channel
     }
 
     /** Sunucu adresi: yalnızca https ve alan adı (anahtar başka bir yere ya da şifresiz bağlantıyla gitmesin) */
-    private function base(): string
+    protected function base(): string
     {
         $host = parse_url(str_contains((string) $this->setting('instance'), '://') ? (string) $this->setting('instance') : 'https://'.$this->setting('instance'), PHP_URL_HOST);
         if (! $host || ! preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/i', $host)) {
@@ -60,7 +60,7 @@ class Mastodon extends Channel
         return 'https://'.strtolower($host);
     }
 
-    private function http()
+    protected function http()
     {
         return Http::withToken((string) $this->secret('access_token'))->acceptJson()->timeout(30);
     }
@@ -69,20 +69,36 @@ class Mastodon extends Channel
     {
         $response = $this->http()->get($this->base().'/api/v1/accounts/verify_credentials');
         if ($response->failed()) {
-            self::fail($response, 'Mastodon');
+            self::fail($response, $this->name());
         }
         $this->put('account', '@'.$response->json('acct').'@'.parse_url($this->base(), PHP_URL_HOST));
         $this->put('account_url', $response->json('url'));
     }
 
+    /** Resim yükleme adresi (Pixelfed v1 kullanır) */
+    protected function mediaPath(): string
+    {
+        return '/api/v2/media';
+    }
+
+    /** Resimsiz gönderi olmaz mı (Pixelfed yalnızca fotoğraf kabul eder) */
+    protected function requiresMedia(): bool
+    {
+        return false;
+    }
+
     protected function publish(Payload $payload): array
     {
         $mediaIds = [];
+        $mediaError = null;
         if ($payload->image) {
             try {
                 $bytes = $this->jpeg($payload->image, 1600, 8_000_000);
                 $media = $this->http()->attach('file', $bytes, 'image.jpg', ['Content-Type' => 'image/jpeg'])
-                    ->post($this->base().'/api/v2/media', ['description' => Str::limit($payload->title, 1400)]);
+                    ->post($this->base().$this->mediaPath(), ['description' => Str::limit($payload->title, 1400)]);
+                if ($media->failed()) {
+                    $mediaError = $this->name().' resim yükleme hatası ('.$media->status().'): '.Str::limit($media->body(), 150);
+                }
                 if ($media->successful()) {
                     $mediaIds[] = (string) $media->json('id');
                     // büyük resimler arka planda işlenir (202); hazır olunca eklenir
@@ -91,9 +107,13 @@ class Mastodon extends Channel
                         $media = $this->http()->get($this->base().'/api/v1/media/'.$mediaIds[0]);
                     }
                 }
-            } catch (\Throwable) {
+            } catch (\Throwable $e) {
                 $mediaIds = [];
+                $mediaError = $e->getMessage();
             }
+        }
+        if (! $mediaIds && $this->requiresMedia()) {
+            throw new \RuntimeException($mediaError ?? __(':name yalnızca resimli gönderi kabul eder; kaydın resmi yok.', ['name' => $this->name()]));
         }
 
         $tags = implode(' ', array_map(fn ($t) => '#'.$t, $payload->hashtags(6)));
@@ -113,7 +133,7 @@ class Mastodon extends Channel
                 'visibility' => 'public',
             ]));
         if ($response->failed()) {
-            self::fail($response, 'Mastodon');
+            self::fail($response, $this->name());
         }
 
         return [(string) $response->json('id'), $response->json('url')];
@@ -123,7 +143,7 @@ class Mastodon extends Channel
     {
         $response = $this->http()->delete($this->base().'/api/v1/statuses/'.$post->remote_id);
         if ($response->failed() && $response->status() !== 404) {
-            self::fail($response, 'Mastodon');
+            self::fail($response, $this->name());
         }
     }
 }

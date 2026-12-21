@@ -13,6 +13,7 @@ class Channels
         'threads' => Threads::class,
         'blogger' => Blogger::class,
         'nostr' => Nostr::class,
+        'pixelfed' => Pixelfed::class,
     ];
 
     /** @return array<string, Channel> */
