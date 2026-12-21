@@ -16,6 +16,7 @@ class Channels
         'pixelfed' => Pixelfed::class,
         'misskey' => Misskey::class,
         'wordpress' => WordPressCom::class,
+        'plurk' => Plurk::class,
     ];
 
     /** @return array<string, Channel> */
