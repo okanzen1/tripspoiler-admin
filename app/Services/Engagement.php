@@ -86,6 +86,62 @@ class Engagement
         });
     }
 
+    /**
+     * Sayfanın en üstündeki sade özet (bütün site): gelenler ne yaptı, "en"ler ve önce düzeltilecekler.
+     *
+     * @param  Collection  $pages  pages() sonucu (en çok görüntülenenler)
+     */
+    public function overview(Collection $pages): array
+    {
+        $quick = self::QUICK_EXIT;
+        $base = $this->visits()->whereNotNull('duration');
+        $s = (clone $base)->selectRaw("COUNT(*) as measured, COUNT(DISTINCT COALESCE(ip_hash, visitor_id)) as people,
+            SUM(CASE WHEN duration < {$quick} THEN 1 ELSE 0 END) as quick,
+            SUM(CASE WHEN scroll >= 50 THEN 1 ELSE 0 END) as read_half,
+            SUM(CASE WHEN duration >= 60 THEN 1 ELSE 0 END) as stayed")->first();
+        $measured = (int) $s->measured;
+
+        $clickedVisits = $this->clicks()->distinct()->count('visit_id');
+        $people = (int) $this->visits()->distinct()->count(DB::raw('COALESCE(ip_hash, visitor_id)'));
+        $partnerPeople = AffiliateClick::query()->whereBetween('created_at', [$this->start, $this->end])->whereIn('device', $this->devices())
+            ->distinct()->count(DB::raw('COALESCE(ip_hash, visitor_id)'));
+        $pct = fn ($n, $of) => $of ? (int) round($n / $of * 100) : 0;
+
+        // gelenler ne yaptı (her satır: kaç sayfa açılışında / kaç kişide)
+        $steps = $measured ? [
+            ['Hemen çıktı', __(':s saniyeden kısa kalıp gitti', ['s' => $quick]), $pct($s->quick, $measured), 'red'],
+            ['1 dakikadan uzun kaldı', __('sayfayı gerçekten okudu'), $pct($s->stayed, $measured), 'emerald'],
+            ['Sayfanın yarısını geçti', __('aşağı inip devamına baktı'), $pct($s->read_half, $measured), 'sky'],
+            ['Sayfada bir yere tıkladı', __('düğme, bağlantı, resim…'), $pct(min($clickedVisits, $measured), $measured), 'violet'],
+            ['Partnere gitti', __('rezervasyon için partner sitesine geçti (para getiren)'), $pct($partnerPeople, $people), 'amber'],
+        ] : [];
+
+        // "en"ler: az veriyle yanıltmasın diye en az 5 ölçüm
+        $enough = $pages->filter(fn ($p) => $p->measured >= 5);
+        $top = fn (Collection $c, string $key, bool $asc = false) => ($asc ? $c->sortBy($key) : $c->sortByDesc($key))->first();
+
+        $topClicked = $this->clicks()->whereNotNull('label')->where('label', '!=', '')
+            ->selectRaw('label, href, COUNT(*) as total')->groupBy('label', 'href')->orderByDesc('total')->first();
+        $partnerPage = AffiliateClick::query()->whereBetween('created_at', [$this->start, $this->end])->whereIn('device', $this->devices())
+            ->whereNotNull('path')->selectRaw('path, COUNT(*) as total')->groupBy('path')->orderByDesc('total')->first();
+
+        $best = array_values(array_filter([
+            ($p = $pages->first()) ? ['En çok gezilen sayfa', $p->path, __(':n kez açıldı', ['n' => number_format($p->views, 0, ',', '.')]), 'sky'] : null,
+            $partnerPage ? ['En çok para getiren sayfa', $partnerPage->path, __('buradan :n kez partnere gidildi', ['n' => $partnerPage->total]), 'amber'] : null,
+            ($p = $top($enough->whereNotNull('duration'), 'duration')) ? ['En uzun okunan sayfa', $p->path, __('ortalama :t kalıyorlar', ['t' => self::duration($p->duration)]), 'emerald'] : null,
+            $topClicked ? ['En çok tıklanan şey', null, __('":label" — :n kez tıklandı', ['label' => \Illuminate\Support\Str::limit($topClicked->label, 50), 'n' => $topClicked->total]), 'violet'] : null,
+            ($p = $top($enough->whereNotNull('quick')->where('quick', '>=', 40), 'quick')) ? ['En çok kaçılan sayfa', $p->path, __('gelenlerin %:p kadarı hemen çıkıyor', ['p' => $p->quick]), 'red'] : null,
+            ($p = $top($enough->whereNotNull('scroll')->where('scroll', '<', 50), 'scroll', true)) ? ['En az okunan sayfa', $p->path, __('sayfanın sadece %:p kadarı görülüyor', ['p' => $p->scroll]), 'red'] : null,
+        ]));
+
+        // önce düzeltilecekler: kırmızı uyarısı olan sayfalar, en çok görüntülenenden başlayarak
+        $fix = $enough->filter(fn ($p) => collect($p->flags)->contains(fn ($f) => $f[1] === 'red'))->take(5)
+            ->map(fn ($p) => (object) ['path' => $p->path, 'views' => $p->views, 'problems' => collect($p->flags)->where(1, '!=', 'emerald')->pluck(0)->all()])
+            ->values();
+
+        return compact('measured', 'people', 'steps', 'best', 'fix');
+    }
+
     /** Karnedeki kısa uyarılar (yeterli ölçüm varsa) */
     private static function flags(object $page): array
     {
@@ -110,7 +166,7 @@ class Engagement
 
         return $views->keys()->merge($clicks->keys())->unique()
             ->map(fn ($path) => (object) ['path' => $path, 'views' => (int) ($views[$path] ?? 0), 'clicks' => (int) ($clicks[$path] ?? 0)])
-            ->sortByDesc(fn ($p) => [$p->clicks, $p->views])->take($limit)->values();
+            ->sortByDesc(fn ($p) => [$p->views, $p->clicks])->take($limit)->values();
     }
 
     /**
@@ -180,6 +236,22 @@ class Engagement
         $data['insights'] = $this->insights($data);
 
         return $data;
+    }
+
+    /** "/en/blog/things-to-do-in-lyon" → ["Blog", "Things to do in lyon", "EN"] (okunur sayfa adı) */
+    public static function label(?string $path): array
+    {
+        $parts = array_values(array_filter(explode('/', strtok((string) $path, '?'))));
+        $lang = isset($parts[0]) && preg_match('/^[a-z]{2}(-[a-z]{2})?$/i', $parts[0]) ? strtoupper(array_shift($parts)) : null;
+        if (!$parts) {
+            return [__('Sayfa'), __('Ana sayfa'), $lang];
+        }
+        $types = ['blog' => 'Blog', 'activities' => 'Aktivite', 'cities' => 'Şehir', 'city' => 'Şehir', 'countries' => 'Ülke', 'guides' => 'Rehber', 'guide' => 'Rehber', 'shop' => 'Mağaza'];
+        $type = $types[strtolower($parts[0])] ?? null;
+        $slug = end($parts);
+        $name = ucfirst(str_replace(['-', '_'], ' ', urldecode($slug)));
+
+        return [$type ? __($type) : __('Sayfa'), $name, $lang];
     }
 
     /** Partner (dış site) bağlantısı mı */

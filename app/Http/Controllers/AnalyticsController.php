@@ -58,13 +58,18 @@ class AnalyticsController extends Controller
         $engagement = new \App\Services\Engagement($end->subDays($days - 1)->startOfDay(), $end, $device);
 
         $key = 'engagement:' . Cache::get('analytics:version', 0) . ":{$days}:{$device}:" . app()->getLocale();
-        [$options, $pages] = Cache::remember($key, 120, fn () => [$engagement->pageOptions(), $engagement->pages(30)]);
+        [$options, $pages, $overview] = Cache::remember($key . ':v2', 120, function () use ($engagement) {
+            $pages = $engagement->pages(30);
 
+            return [$engagement->pageOptions(), $pages, $engagement->overview($pages)];
+        });
+
+        // seçili sayfa yoksa en çok gezilen sayfa açılır (az tıklamalı rastgele bir sayfa değil)
         $path = (string) $request->query('page', '');
-        $path = $path !== '' && str_starts_with($path, '/') ? mb_substr($path, 0, 500) : ($options->first()->path ?? null);
+        $path = $path !== '' && str_starts_with($path, '/') ? mb_substr($path, 0, 500) : ($pages->first()->path ?? $options->first()->path ?? null);
         $page = $path ? Cache::remember($key . ':' . sha1($path), 120, fn () => $engagement->page($path)) : null;
 
-        return view('admin.analytics.heatmap', compact('days', 'device', 'options', 'pages', 'path', 'page'));
+        return view('admin.analytics.heatmap', compact('days', 'device', 'options', 'pages', 'path', 'page', 'overview'));
     }
 
     /**

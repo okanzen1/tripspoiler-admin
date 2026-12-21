@@ -37,7 +37,8 @@
                 <select name="page" onchange="this.form.submit()" aria-label="{{ __('Sayfa') }}"
                     class="h-10 w-full appearance-none truncate rounded-xl border-0 bg-white pl-9 pr-9 text-sm font-semibold text-slate-800 outline-none ring-1 ring-white focus:ring-2 focus:ring-white/80">
                     @forelse ($options as $option)
-                        <option value="{{ $option->path }}" @selected($option->path === $path)>{{ $short($option->path) }} · {{ $fmt($option->views) }} {{ __('görüntüleme') }} · {{ $fmt($option->clicks) }} {{ __('tıklama') }}</option>
+                        @php [$oType, $oName, $oLang] = Engagement::label($option->path); @endphp
+                        <option value="{{ $option->path }}" @selected($option->path === $path)>{{ $oType }} · {{ \Illuminate\Support\Str::limit($oName, 60) }}{{ $oLang ? ' (' . $oLang . ')' : '' }} — {{ $fmt($option->views) }} {{ __('görüntüleme') }}</option>
                     @empty
                         <option value="">{{ __('Henüz ölçülen sayfa yok') }}</option>
                     @endforelse
@@ -64,6 +65,98 @@
         </div>
     </form>
 
+    {{-- ÖZET: bütün site, sade dille --}}
+    @php
+        $colors = [
+            'red' => ['bg-red-500', 'bg-red-50 ring-red-200', 'text-red-700'],
+            'emerald' => ['bg-emerald-500', 'bg-emerald-50 ring-emerald-200', 'text-emerald-700'],
+            'sky' => ['bg-sky-500', 'bg-sky-50 ring-sky-200', 'text-sky-700'],
+            'violet' => ['bg-violet-500', 'bg-violet-50 ring-violet-200', 'text-violet-700'],
+            'amber' => ['bg-amber-500', 'bg-amber-50 ring-amber-200', 'text-amber-700'],
+        ];
+        $deviceName = $device === 'mobile' ? __('telefondan') : __('bilgisayardan');
+    @endphp
+    <x-admin.card class="mb-6 overflow-hidden">
+        <div class="border-b border-slate-100 bg-gradient-to-r from-sky-50 via-white to-amber-50 px-6 py-4">
+            <h2 class="text-base font-bold text-slate-900">{{ __('Kısaca: son :d günde ne oldu?', ['d' => $days]) }}</h2>
+            <p class="text-sm text-slate-500">{{ __('Bütün site, :device gelenler. :n kişi geldi.', ['device' => $deviceName, 'n' => $fmt($overview['people'])]) }}</p>
+        </div>
+
+        @if (!$overview['measured'])
+            <p class="px-6 py-10 text-center text-sm text-slate-500">{{ __('Bu dönemde henüz ölçüm yok. Ziyaretçiler geldikçe burası kendiliğinden dolar.') }}</p>
+        @else
+            <div class="grid gap-0 lg:grid-cols-2 lg:divide-x lg:divide-slate-100">
+                {{-- 1) Gelenler ne yaptı --}}
+                <div class="p-6">
+                    <h3 class="text-sm font-semibold text-slate-900">{{ __('Gelen 100 kişiden…') }}</h3>
+                    <ul class="mt-4 space-y-3.5">
+                        @foreach ($overview['steps'] as [$label, $hint, $percent, $color])
+                            <li>
+                                <div class="flex items-baseline justify-between gap-3">
+                                    <span class="text-sm text-slate-800"><b class="text-lg tabular-nums {{ $colors[$color][2] }}">{{ $percent }}</b> {{ __('kişi') }} · <span class="font-semibold">{{ __($label) }}</span></span>
+                                    <span class="hidden truncate text-xs text-slate-400 sm:block">{{ $hint }}</span>
+                                </div>
+                                <span class="mt-1 block h-2.5 overflow-hidden rounded-full bg-slate-100"><span class="block h-full rounded-full {{ $colors[$color][0] }}" style="width: {{ max(1, $percent) }}%"></span></span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+
+                {{-- 2) En'ler --}}
+                <div class="border-t border-slate-100 p-6 lg:border-t-0">
+                    <h3 class="text-sm font-semibold text-slate-900">{{ __('En\'ler') }}</h3>
+                    <ul class="mt-4 grid gap-2.5 sm:grid-cols-2">
+                        @foreach ($overview['best'] as [$title, $bestPath, $text, $color])
+                            @php [$type, $name] = $bestPath ? Engagement::label($bestPath) : [null, null]; @endphp
+                            <li>
+                                <{{ $bestPath ? 'a' : 'div' }} @if ($bestPath) href="{{ $link(['page' => $bestPath]) }}" title="{{ $bestPath }}" @endif
+                                    class="block h-full rounded-xl px-4 py-3 ring-1 transition {{ $colors[$color][1] }} {{ $bestPath ? 'hover:shadow-md' : '' }}">
+                                    <span class="block text-[11px] font-bold uppercase tracking-wide {{ $colors[$color][2] }}">{{ __($title) }}</span>
+                                    @if ($bestPath)
+                                        <span class="mt-0.5 block truncate text-sm font-semibold text-slate-900">{{ $name }}</span>
+                                    @endif
+                                    <span class="block text-xs text-slate-600">{{ $text }}</span>
+                                </{{ $bestPath ? 'a' : 'div' }}>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
+
+            {{-- 3) Önce bunları düzelt --}}
+            <div class="border-t border-slate-100 px-6 py-5">
+                <h3 class="text-sm font-semibold text-slate-900">{{ __('Önce bunları düzelt') }}</h3>
+                @forelse ($overview['fix'] as $i => $item)
+                    @php [$type, $name, $lang] = Engagement::label($item->path); @endphp
+                    <a href="{{ $link(['page' => $item->path]) }}" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 ring-1 ring-red-100 transition hover:bg-red-50">
+                        <span class="grid size-6 shrink-0 place-items-center rounded-full bg-red-500 text-xs font-bold text-white">{{ $i + 1 }}</span>
+                        <span class="min-w-0 flex-1 truncate text-sm font-medium text-slate-800" title="{{ $item->path }}">{{ $type }} · {{ $name }} <span class="text-xs text-slate-400">{{ $lang ? '(' . $lang . ')' : '' }}</span></span>
+                        <span class="flex flex-wrap gap-1">
+                            @foreach ($item->problems as $problem)
+                                <span class="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">{{ __($problem) }}</span>
+                            @endforeach
+                        </span>
+                        <span class="text-xs font-semibold text-red-600">{{ __('Haritayı aç') }} →</span>
+                    </a>
+                @empty
+                    <p class="mt-2 text-sm text-emerald-700">{{ __('Göze batan sorunlu sayfa yok.') }}</p>
+                @endforelse
+            </div>
+        @endif
+    </x-admin.card>
+
+    {{-- TEK SAYFA --}}
+    @if ($path)
+        @php [$pType, $pName, $pLang] = Engagement::label($path); @endphp
+        <div class="mb-3 mt-8 flex flex-wrap items-end justify-between gap-2">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">{{ __('Tek sayfa incelemesi') }} · {{ $pType }}{{ $pLang ? ' (' . $pLang . ')' : '' }}</p>
+                <h2 class="text-lg font-bold text-slate-900">{{ $pName }}</h2>
+            </div>
+            <p class="text-xs text-slate-500">{{ __('Başka sayfa için üstteki kutudan seç ya da aşağıdaki listeden tıkla.') }}</p>
+        </div>
+    @endif
+
     @if (!$page || (!$page['views'] && !$page['clicks']))
         <x-admin.card class="mb-6 px-6 py-14 text-center">
             <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-orange-400 to-rose-500 text-white shadow-sm">
@@ -75,17 +168,31 @@
     @else
         {{-- Özet --}}
         @php
+            // her rakama sade karar: iyi / orta / kötü (az veride "az veri")
+            $few = $page['measured'] < 5;
+            $grade = function (?float $v, float $good, float $bad, bool $lowerIsBetter = false) use ($few) {
+                if ($few || $v === null) {
+                    return [__('az veri'), 'bg-slate-100 text-slate-500'];
+                }
+                $ok = $lowerIsBetter ? $v <= $good : $v >= $good;
+                $poor = $lowerIsBetter ? $v >= $bad : $v < $bad;
+
+                return $ok ? [__('iyi'), 'bg-emerald-100 text-emerald-700'] : ($poor ? [__('kötü'), 'bg-red-100 text-red-700'] : [__('orta'), 'bg-amber-100 text-amber-800']);
+            };
             $kpis = [
-                ['Görüntüleme', $fmt($page['views']), __(':count ziyaretçi', ['count' => $fmt($page['visitors'])]), 'from-sky-500 to-indigo-500', '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />'],
-                ['Sayfada kalma', Engagement::duration($page['duration']), __('ortanca · ortalama :t', ['t' => Engagement::duration($page['duration_avg'])]), 'from-violet-500 to-fuchsia-500', '<circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" />'],
-                ['Nereye kadar iniyor', $page['scroll'] !== null ? '%' . $page['scroll'] : '—', __('sayfanın ortalama görülen kısmı'), 'from-cyan-500 to-sky-500', '<path d="M12 3v18M6 15l6 6 6-6" />'],
-                ['Hemen çıkan', $page['quick'] !== null ? '%' . $page['quick'] : '—', __(':s saniyeden kısa kalan', ['s' => Engagement::QUICK_EXIT]), 'from-rose-500 to-red-500', '<path d="M10 17l5-5-5-5M15 12H3M21 3v18" />'],
-                ['Partnere giden', $page['ctr'] !== null ? '%' . number_format($page['ctr'], 1, ',', '.') : '—', __(':count kişi tıkladı', ['count' => $fmt($page['partner_clickers'])]), 'from-amber-400 to-orange-500', '<path d="M7 17 17 7M8 7h9v9" />'],
-                ['Sayfa içi tıklama', $fmt($page['clicks']), __(':r sinirli · :d boşa', ['r' => $fmt($page['rage']->sum('total')), 'd' => $fmt($page['dead']->sum('total'))]), 'from-emerald-500 to-teal-500', '<path d="m9 9 5 12 1.8-5.2L21 14Z" /><path d="M7.2 2.2 8 5.1M5.1 8l-2.9-.8M14 4.1 12 6M6 12l-1.9 2" />'],
+                ['Kaç kişi baktı', $fmt($page['visitors']), __('sayfa :n kez açıldı', ['n' => $fmt($page['views'])]), 'from-sky-500 to-indigo-500', '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />', null],
+                ['Ne kadar kaldılar', Engagement::duration($page['duration']), __('iyisi 1 dakikadan fazla'), 'from-violet-500 to-fuchsia-500', '<circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" />', $grade($page['duration'], 60, 20)],
+                ['Sayfanın ne kadarını gördüler', $page['scroll'] !== null ? '%' . $page['scroll'] : '—', __('iyisi %60 ve üstü'), 'from-cyan-500 to-sky-500', '<path d="M12 3v18M6 15l6 6 6-6" />', $grade($page['scroll'], 60, 40)],
+                ['Hemen kaçan', $page['quick'] !== null ? '%' . $page['quick'] : '—', __(':s saniye dolmadan çıkanlar; az olması iyi', ['s' => Engagement::QUICK_EXIT]), 'from-rose-500 to-red-500', '<path d="M10 17l5-5-5-5M15 12H3M21 3v18" />', $grade($page['quick'], 30, 50, true)],
+                ['Partnere giden', $page['ctr'] !== null ? '%' . number_format($page['ctr'], 1, ',', '.') : '—', __(':count kişi rezervasyona gitti', ['count' => $fmt($page['partner_clickers'])]), 'from-amber-400 to-orange-500', '<path d="M7 17 17 7M8 7h9v9" />', $page['activity'] ? $grade($page['ctr'], 8, 2) : null],
+                ['Sayfada tıklama', $fmt($page['clicks']), __(':r sinirli · :d boşa tıklama', ['r' => $fmt($page['rage']->sum('total')), 'd' => $fmt($page['dead']->sum('total'))]), 'from-emerald-500 to-teal-500', '<path d="m9 9 5 12 1.8-5.2L21 14Z" /><path d="M7.2 2.2 8 5.1M5.1 8l-2.9-.8M14 4.1 12 6M6 12l-1.9 2" />', null],
             ];
         @endphp
+        @if ($few)
+            <p class="mb-3 rounded-xl bg-slate-100 px-4 py-2.5 text-sm text-slate-600">{{ __('Bu sayfaya bu dönemde çok az kişi baktı (:n). Rakamlar şimdilik fikir vermez; çok gezilen bir sayfaya bak.', ['n' => $page['visitors']]) }}</p>
+        @endif
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-            @foreach ($kpis as [$label, $value, $hint, $gradient, $icon])
+            @foreach ($kpis as [$label, $value, $hint, $gradient, $icon, $verdict])
                 <x-admin.card class="p-4">
                     <div class="flex items-center gap-2.5">
                         <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br {{ $gradient }} text-white shadow-sm">
@@ -93,8 +200,13 @@
                         </span>
                         <p class="text-xs font-semibold text-slate-500">{{ __($label) }}</p>
                     </div>
-                    <p class="mt-2.5 text-2xl font-bold tabular-nums tracking-tight text-slate-900">{{ $value }}</p>
-                    <p class="mt-0.5 truncate text-[11px] text-slate-400">{{ $hint }}</p>
+                    <p class="mt-2.5 flex items-center gap-2 text-2xl font-bold tabular-nums tracking-tight text-slate-900">
+                        {{ $value }}
+                        @if ($verdict)
+                            <span class="rounded-full px-2 py-0.5 text-[11px] font-bold tracking-normal {{ $verdict[1] }}">{{ $verdict[0] }}</span>
+                        @endif
+                    </p>
+                    <p class="mt-0.5 truncate text-[11px] text-slate-400" title="{{ $hint }}">{{ $hint }}</p>
                 </x-admin.card>
             @endforeach
         </div>
@@ -109,7 +221,7 @@
             </h2>
             <ul class="mt-3 grid gap-2.5 lg:grid-cols-2">
                 @foreach ($page['insights'] as $tip)
-                    @php([$box, $dot, $text] = $tones[$tip['tone']] ?? $tones['slate'])
+                    @php [$box, $dot, $text] = $tones[$tip['tone']] ?? $tones['slate']; @endphp
                     <li class="flex gap-3 rounded-xl px-4 py-3 ring-1 {{ $box }}">
                         <span class="mt-1.5 size-2.5 shrink-0 rounded-full {{ $dot }}"></span>
                         <span>
@@ -185,7 +297,7 @@
                     <x-admin.card class="overflow-hidden">
                         <h3 class="border-b border-slate-100 px-5 py-3 text-sm font-semibold text-slate-900">{{ __($title) }}</h3>
                         <ol class="divide-y divide-slate-100">
-                            @php($top = max(1, $items->max('total')))
+                            @php $top = max(1, $items->max('total')); @endphp
                             @forelse ($items as $item)
                                 <li>
                                     <button type="button" data-heatmap-jump="{{ $item->y }}" data-ph="{{ $item->ph ?? 0 }}" title="{{ __('Sayfada göster') }}"
@@ -216,8 +328,8 @@
     {{-- Sayfa karnesi --}}
     <x-admin.card class="mt-6 overflow-hidden">
         <div class="border-b border-slate-100 bg-gradient-to-r from-orange-50 via-white to-fuchsia-50 px-6 py-4">
-            <h2 class="text-sm font-semibold text-slate-900">{{ __('Sayfa karnesi') }}</h2>
-            <p class="text-xs text-slate-500">{{ __('En çok görüntülenen sayfalar: ne kadar kalıyorlar, ne kadar iniyorlar, partnere gidiyorlar mı. Satıra tıkla, haritasını aç.') }}</p>
+            <h2 class="text-sm font-semibold text-slate-900">{{ __('Bütün sayfalar (en çok gezilenden aza)') }}</h2>
+            <p class="text-xs text-slate-500">{{ __('Satıra tıkla, o sayfanın haritası yukarıda açılır.') }}</p>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full min-w-[900px] text-left text-sm">
@@ -235,7 +347,11 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($pages as $row)
                         <tr @class(['cursor-pointer transition hover:bg-rose-50/50', 'bg-rose-50/70' => $row->path === $path]) onclick="location.href = this.dataset.href" data-href="{{ $link(['page' => $row->path]) }}">
-                            <td class="max-w-[22rem] px-6 py-2.5"><span class="block truncate font-medium text-slate-800" title="{{ $row->path }}">{{ $row->path }}</span></td>
+                            @php [$rType, $rName, $rLang] = Engagement::label($row->path); @endphp
+                            <td class="max-w-[22rem] px-6 py-2.5" title="{{ $row->path }}">
+                                <span class="block truncate font-medium text-slate-800">{{ $rName }}</span>
+                                <span class="block text-[11px] text-slate-400">{{ $rType }}{{ $rLang ? ' · ' . $rLang : '' }}</span>
+                            </td>
                             <td class="px-3 py-2.5 text-right tabular-nums text-slate-600">{{ $fmt($row->views) }}</td>
                             <td class="px-3 py-2.5 text-right tabular-nums text-slate-700">{{ Engagement::duration($row->duration) }}</td>
                             <td class="px-3 py-2.5">
@@ -269,7 +385,7 @@
     </x-admin.card>
 
     @if ($page && ($page['views'] || $page['clicks']))
-        @php($heatmapData = ['points' => $page['points'], 'reach' => (object) $page['reach'], 'fold' => $page['fold'], 'width' => $page['width'], 'device' => $device])
+        @php $heatmapData = ['points' => $page['points'], 'reach' => (object) $page['reach'], 'fold' => $page['fold'], 'width' => $page['width'], 'device' => $device]; @endphp
         <script type="application/json" id="heatmap-data">{!! json_encode($heatmapData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
     @endif
 @endsection
