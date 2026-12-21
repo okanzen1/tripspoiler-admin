@@ -3,6 +3,7 @@
 // başlıktan ve şehirden yazılır, kullanıcının sabit kuralları (ağaç yok, yazı yok, plaka/marka yok…) eklidir.
 // ChatGPT'de resmi kopyalayıp panelde Ctrl+V yapınca resim, son kullanılan resim alanına yerleşir.
 import { t } from './i18n';
+import { logoSvg } from './engine-logos';
 import { toast } from './toast';
 import { cancelMany, countType, generate, generateMany, lane, moveType, openChatGpt, queueSize, register, setPacker, stopAll, typeOf, setBuilder, unpause, untried } from './chatgpt-queue';
 import { engineName } from './image-engine';
@@ -210,9 +211,10 @@ function quickRow(input) {
     const row = input.closest('li, tr') ?? slot;
     const small = 'grid size-9 shrink-0 place-items-center rounded-lg shadow-sm transition';
     const svg = (paths) => `<svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-    const ICON_OPEN = svg('<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>');
-    const ICON_GEMINI = svg('<path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/>');
-    const ICON_FLOW = svg('<path d="M4 17c3-6 6-9 8-9s3 3 4 3 2-1 4-3"/><path d="M4 12c3-4 5-6 7-6"/><circle cx="18" cy="17" r="2"/>');
+    // araçların kendi logoları (engine-logos.js)
+    const ICON_OPEN = logoSvg('chatgpt', 'size-[18px]');
+    const ICON_GEMINI = logoSvg('gemini', 'size-[18px]');
+    const ICON_FLOW = logoSvg('flow', 'size-[18px]');
     const ICON_PASTE = svg('<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>');
     const ICON_BUSY = svg('<path d="M21 12a9 9 0 1 1-6.2-8.6"/>').replace('class="size-[18px]"', 'class="size-[18px] animate-spin"');
     const ICON_WAIT = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -462,11 +464,6 @@ function allButton(holder) {
     // İki ayrı sıra, her biri kendi kartında: başlık + durum + kalan sayısı, altta "eksikleri ekle" ve "durdur" düğmeleri.
     // ChatGPT yeşil, Gemini mavi. Bir sıraya eklenen resmi sadece o araç yapar.
     const ENGINE_LIST = ['chatgpt', 'gemini', 'flow'];
-    const LOGO = {
-        chatgpt: '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/>',
-        gemini: '<path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/>',
-        flow: '<path d="M4 17c3-6 6-9 8-9s3 3 4 3 2-1 4-3"/><path d="M4 12c3-4 5-6 7-6"/><circle cx="18" cy="17" r="2"/>',
-    };
     const SPIN = '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>';
     const TONE = {
         chatgpt: { icon: 'from-emerald-500 to-emerald-700', ring: 'ring-emerald-200', num: 'text-emerald-600', add: 'bg-emerald-600 hover:bg-emerald-700', soft: 'text-emerald-700 ring-emerald-200 hover:bg-emerald-50' },
@@ -525,7 +522,7 @@ function allButton(holder) {
         if (tile) {
             card.className = `flex h-full flex-col justify-between gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ${left ? c.ring : 'ring-slate-200/70'}`;
             card.innerHTML = '<div class="flex items-center gap-3">'
-                + `<span class="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-sm ${c.icon}">${svg(busy ? SPIN : LOGO[engine], 'size-5' + (busy ? ' animate-spin' : ''))}</span>`
+                + `<span class="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-sm ${c.icon}">${busy ? svg(SPIN, 'size-5 animate-spin') : logoSvg(engine, 'size-5')}</span>`
                 + `<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-slate-900">${esc(t(':engine sırası', { engine: name }))}</span><span class="block truncate text-xs ${info.pausedUntil ? 'text-orange-700' : 'text-slate-500'}" title="${esc(status)}">${esc(status)}</span></span>`
                 + `<span class="shrink-0 text-right"><b class="block text-2xl font-bold leading-none tabular-nums ${left ? c.num : 'text-slate-300'}">${left}</b><span class="text-[10px] text-slate-400">${esc(t('sırada'))}</span></span>`
                 + '</div>'
@@ -539,7 +536,7 @@ function allButton(holder) {
         } else {
             // başlık (şehir rehberi): yan yana küçük grup — "ChatGPT sırası [12] · + ekle · ■ durdur"
             card.className = `inline-flex items-center gap-1 rounded-xl bg-white p-1 pl-3 ring-1 ${left ? c.ring : 'ring-slate-200'}`;
-            card.innerHTML = `<span class="inline-flex items-center gap-1.5 text-sm font-semibold ${c.num}">${svg(busy ? SPIN : LOGO[engine], 'size-4' + (busy ? ' animate-spin' : ''))}${esc(name)}</span>`
+            card.innerHTML = `<span class="inline-flex items-center gap-1.5 text-sm font-semibold ${c.num}">${busy ? svg(SPIN, 'size-4 animate-spin') : logoSvg(engine, 'size-4')}${esc(name)}</span>`
                 + (left ? `<span class="ml-1 rounded-full bg-slate-100 px-1.5 text-xs font-semibold tabular-nums text-slate-600" data-tip="${esc(status)}">${esc(t(':n sırada', { n: left }))}</span>` : '')
                 + `<button type="button" data-do="add" ${more ? '' : 'disabled'} data-tip="${esc(addTip)}" class="ml-1 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-400 ${c.add}">${svg(PLUS, 'size-3.5')}${esc(more ? t(':n eksiği ekle', { n: more }) : t('Eksik yok'))}</button>`
                 + (otherOfType ? `<button type="button" data-do="take" data-tip="${esc(takeLabel)}" class="ml-1 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold ring-1 transition ${c.soft}">${svg('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 'size-3.5')}${esc(t(':n tanesini buraya al', { n: otherOfType }))}</button>` : '')
@@ -566,15 +563,15 @@ inputs.forEach((input) => {
     const buttons = document.createElement('template');
     buttons.innerHTML = `
         <button type="button" data-ai-open class="${size} inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700">
-            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" /></svg>
+            ${logoSvg('chatgpt', 'size-4')}
             <span></span>
         </button>
         <button type="button" data-ai-gemini class="${size} inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
-            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z" /></svg>
+            ${logoSvg('gemini', 'size-4')}
             <span></span>
         </button>
         <button type="button" data-ai-flow class="${size} inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700">
-            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17c3-6 6-9 8-9s3 3 4 3 2-1 4-3"/><path d="M4 12c3-4 5-6 7-6"/><circle cx="18" cy="17" r="2"/></svg>
+            ${logoSvg('flow', 'size-4')}
             <span></span>
         </button>
         <button type="button" data-ai-paste class="${size} inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600">

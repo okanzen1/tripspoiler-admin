@@ -4,14 +4,10 @@ import { t } from './i18n';
 import { toast } from './toast';
 import { cancelMany, ENGINES, lane, moveHalf, moveToFront, snapshot, stopAll, switchEngine, unpause } from './chatgpt-queue';
 import { engineName } from './image-engine';
+import { logoSvg } from './engine-logos';
 
 const esc = (text) => String(text ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const svg = (paths, cls = 'size-5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-const LOGO = {
-    chatgpt: '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/>',
-    gemini: '<path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/>',
-    flow: '<path d="M4 17c3-6 6-9 8-9s3 3 4 3 2-1 4-3"/><path d="M4 12c3-4 5-6 7-6"/><circle cx="18" cy="17" r="2"/>',
-};
 const SPIN = '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>';
 const STOP = '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>';
 const SWAP = '<path d="M7 7h11l-3-3M17 17H6l3 3"/>';
@@ -90,7 +86,7 @@ if (root) {
         let html = `<div class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ${left ? c.ring : 'ring-slate-200'}">`
             // başlık
             + `<div class="flex items-center gap-4 p-5 ${c.head}">`
-            + `<span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-sm ${c.icon}">${svg(running ? SPIN : LOGO[engine], 'size-6' + (running ? ' animate-spin' : ''))}</span>`
+            + `<span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-sm ${c.icon}">${running ? svg(SPIN, 'size-6 animate-spin') : logoSvg(engine, 'size-6')}</span>`
             + `<div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h2 class="text-base font-semibold text-slate-900">${esc(t(':engine sırası', { engine: name }))}</h2><span class="rounded-full px-2 py-0.5 text-[11px] font-semibold ${state[1]}">${esc(state[0])}</span></div>`
             + `<p class="mt-0.5 text-xs text-slate-500">${esc(info.pausedUntil ? (info.pauseText && engine === 'flow' ? info.pauseText : t('Günlük sınır dolu, saat :time\'de kendiliğinden devam eder.', { time: info.pausedUntil })) : engine === 'flow' ? t('Flow sekmesi öne açılır, tarif yazılı gelir: Enter\'a sen basarsın, gerisi kendiliğinden.') : t('Bu sıraya eklenen resimleri sadece :engine yapar, tek tek.', { engine: name }))}</p></div>`
             + `<div class="flex shrink-0 gap-5 text-right"><div><b class="block text-3xl font-bold leading-none tabular-nums ${left ? c.num : 'text-slate-300'}">${left}</b><span class="text-[11px] text-slate-500">${esc(t('sırada'))}</span></div>`
