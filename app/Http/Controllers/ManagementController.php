@@ -27,7 +27,7 @@ class ManagementController extends Controller
     }
 
     /** Sürükle-bırak ile sıralanabilen kart sayfaları → Setting anahtarı */
-    public const ORDER_KEYS = ['management_order', 'management_site_order', 'management_social_order', 'management_image_order', 'management_places_order', 'management_seo_order', 'management_users_order', 'management_system_order', 'site_settings_order', 'page_cards_order'];
+    public const ORDER_KEYS = ['management_order', 'management_site_order', 'management_social_order', 'management_image_order', 'management_places_order', 'management_seo_order', 'management_users_order', 'management_system_order', 'management_reports_order', 'site_settings_order', 'page_cards_order'];
 
     /**
      * Kart sayfasının sırası (resources/js/sortable-cards.js): key + kart anahtarları sırayla.

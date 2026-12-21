@@ -51,6 +51,7 @@ class SectionColor
         'activity-logs' => 'teal',
         'media-trash' => 'rose',
         'queue' => 'blue',
+        'reports' => 'amber',
         'image-center' => 'emerald',
     ];
 

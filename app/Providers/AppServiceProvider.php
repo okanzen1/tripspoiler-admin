@@ -44,6 +44,11 @@ class AppServiceProvider extends ServiceProvider
         // Sitenin hazır sayfaları: sitede görünen içerik değişince tazelenir (App\Support\SiteCache)
         \App\Support\SiteCache::register();
 
+        // Günlük rapor: zamanlanmış görevlerin (cron) kaç kez çalıştığı / hata verdiği kaydedilir (App\Support\CronRuns)
+        if ($this->app->runningInConsole()) {
+            \App\Support\CronRuns::register();
+        }
+
         // "SEO'su / içeriği eksik olanlar" (App\Support\ContentTodo): içerik değişince yeniden hesaplanır
         foreach (\App\Support\ContentTodo::MODELS as $class) {
             $class::saved(fn () => \App\Support\ContentTodo::forget());

@@ -1,0 +1,194 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\ActivityLog;
+use App\Models\AffiliateClick;
+use App\Models\ChannelPost;
+use App\Models\PinterestPin;
+use App\Models\SocialPost;
+use App\Models\TumblrPost;
+use App\Models\Visit;
+use App\Services\Channels\Channels;
+use App\Services\Pinterest;
+use App\Services\Tumblr;
+use App\Support\CronRuns;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Yönetim › Raporlar › Günlük rapor: seçilen günün (varsayılan dün) karnesi.
+ * Görevler (cron) kontrol listesi, sosyal medya paylaşımları, ekibin panelde yaptıkları, hatalar.
+ */
+class DailyReportController extends Controller
+{
+    public function index(Request $request)
+    {
+        $request->validate(['tarih' => ['nullable', 'date_format:Y-m-d']]);
+        $day = $request->filled('tarih') ? Carbon::parse($request->string('tarih'))->startOfDay() : now()->subDay()->startOfDay();
+        if ($day->isFuture()) {
+            $day = now()->startOfDay();
+        }
+        $range = [$day->copy()->startOfDay(), $day->copy()->endOfDay()];
+
+        $firstDate = DB::table('cron_runs')->min('date');
+        // Görev kaydı başlamadan önceki günler için kontrol listesi yok (hepsi "çalışmadı" görünmesin)
+        $tasks = $firstDate && $day->toDateString() >= $firstDate ? $this->tasks($day) : collect();
+        $channels = $this->channels($range);
+        $team = $this->team($range);
+        $failedJobs = DB::table('failed_jobs')->whereBetween('failed_at', $range)->latest('id')->limit(50)->get()
+            ->map(fn ($j) => ['at' => Carbon::parse($j->failed_at), 'name' => class_basename(json_decode($j->payload, true)['displayName'] ?? '?'), 'error' => Str::limit(preg_replace('/ in \/.*$/', '', trim(strtok($j->exception, "\n"))), 250)]);
+
+        return view('admin.reports.daily', [
+            'day' => $day,
+            'prev' => $day->copy()->subDay(),
+            'next' => $day->isToday() ? null : $day->copy()->addDay(),
+            'tasks' => $tasks,
+            'tasksSince' => $firstDate ? Carbon::parse($firstDate) : null,
+            'channels' => $channels,
+            'team' => $team,
+            'failedJobs' => $failedJobs,
+            'visits' => Visit::human()->whereBetween('created_at', $range)->count(),
+            'visitors' => Visit::human()->whereBetween('created_at', $range)->distinct()->count(DB::raw('COALESCE(ip_hash, visitor_id)')),
+            'clicks' => AffiliateClick::whereBetween('created_at', $range)->count(),
+            'failedLogins' => ActivityLog::where('action', 'login_failed')->whereBetween('created_at', $range)->count(),
+        ]);
+    }
+
+    /** Kontrol listesi: zamanlayıcıdaki her görev o gün kaç kez çalışmalıydı, kaç kez çalıştı */
+    private function tasks(Carbon $day)
+    {
+        $runs = DB::table('cron_runs')->where('date', $day->toDateString())->get()->keyBy('task');
+        $schedule = CronRuns::schedule();
+        $order = array_flip(array_keys(CronRuns::LABELS));
+
+        return collect(array_unique([...array_keys($schedule), ...$runs->keys()]))
+            ->map(function (string $task) use ($runs, $schedule, $day) {
+                $row = $runs->get($task);
+                $expected = isset($schedule[$task]) ? CronRuns::expected($schedule[$task]['expression'], $schedule[$task]['timezone'], $day) : null;
+                $done = (int) ($row->runs ?? 0) + (int) ($row->skipped ?? 0);
+                $failed = (int) ($row->failed ?? 0);
+                $status = match (true) {
+                    $expected === 0 && !$row => 'idle',
+                    $failed > 0 => 'error',
+                    $done === 0 => 'missing',
+                    // Uzun süren görev bir sonrakini atlatabilir; birkaç eksik normal
+                    $expected !== null && $done < $expected - max(1, (int) floor($expected * 0.05)) => 'partial',
+                    // Komut "başarılı" bitti ama çıktısında hata yazıyor (ör. IndexNow 429)
+                    (bool) preg_match('/hatası|error|exception/iu', (string) ($row->last_output ?? '')) => 'warn',
+                    default => 'ok',
+                };
+
+                return [
+                    'task' => $task,
+                    'label' => CronRuns::label($task),
+                    'hint' => CronRuns::hint($task),
+                    'expected' => $expected,
+                    'runs' => (int) ($row->runs ?? 0),
+                    'skipped' => (int) ($row->skipped ?? 0),
+                    'failed' => $failed,
+                    'last_at' => $row?->last_at ? Carbon::parse($row->last_at) : null,
+                    'last_ms' => $row->last_ms ?? null,
+                    'output' => $row->last_output ?? null,
+                    'error' => $row->last_error ?? null,
+                    'status' => $status,
+                ];
+            })
+            ->reject(fn ($t) => $t['status'] === 'idle')
+            ->sortBy(fn ($t) => [['error' => 0, 'missing' => 1, 'partial' => 2, 'warn' => 3, 'ok' => 4][$t['status']], $order[$t['task']] ?? 999])
+            ->values();
+    }
+
+    /** Sosyal medya: kanal başına o gün giden / hata veren paylaşımlar ve günlük hedef */
+    private function channels(array $range)
+    {
+        $item = fn ($post, ?string $url) => [
+            'title' => $post->title() ?? __('(silinmiş)'),
+            'kind' => $post->activity_id ? __('Aktivite') : __('Blog'),
+            'url' => $url,
+            'error' => $post->error,
+            'manual' => (bool) $post->manual,
+            'at' => $post->created_at,
+        ];
+        $list = [];
+
+        $pins = PinterestPin::with(['blog', 'activity'])->whereBetween('created_at', $range)->orderBy('id')->get();
+        $list[] = [
+            'key' => 'pinterest', 'name' => 'Pinterest', 'url' => route('pinterest.index'),
+            'connected' => Pinterest::connected(), 'enabled' => Pinterest::enabled(), 'target' => Pinterest::daily(),
+            'items' => $pins->map(fn ($p) => $item($p, $p->url())),
+        ];
+
+        $tumblr = TumblrPost::with(['blog', 'activity'])->whereBetween('created_at', $range)->orderBy('id')->get();
+        $list[] = [
+            'key' => 'tumblr', 'name' => 'Tumblr', 'url' => route('tumblr.index'),
+            'connected' => Tumblr::connected(), 'enabled' => Tumblr::enabled(), 'target' => Tumblr::daily() + Tumblr::dailyActivities(),
+            'items' => $tumblr->map(fn ($p) => $item($p, $p->url())),
+        ];
+
+        $posts = ChannelPost::with(['blog', 'activity'])->whereBetween('created_at', $range)->orderBy('id')->get()->groupBy('channel');
+        foreach (Channels::all() as $key => $channel) {
+            $list[] = [
+                'key' => $key, 'name' => $channel->name(), 'url' => route('channels.index', $key),
+                'connected' => $channel->connected(), 'enabled' => $channel->enabled(), 'target' => $channel->daily() + $channel->dailyActivities(),
+                'items' => ($posts[$key] ?? collect())->map(fn ($p) => $item($p, Channels::ALL[$key]::safeUrl($p->url))),
+            ];
+        }
+
+        // Instagram / TikTok: planlı paylaşımlar (hedef yok; ne planlandıysa)
+        $social = SocialPost::with('blog')->where(fn ($q) => $q->whereBetween('published_at', $range)
+            ->orWhere(fn ($q) => $q->where('status', 'failed')->whereBetween('updated_at', $range)))->orderBy('id')->get()->groupBy('platform');
+        foreach (['instagram' => 'Instagram', 'tiktok' => 'TikTok'] as $key => $name) {
+            $list[] = [
+                'key' => $key, 'name' => $name, 'url' => route('social-media.index'),
+                'connected' => $key === 'instagram' ? \App\Services\Instagram::connected() : \App\Services\TikTok::connected(), 'enabled' => true, 'target' => null,
+                'items' => ($social[$key] ?? collect())->map(fn ($p) => [
+                    'title' => $p->blog?->getTranslation('title', 'en', false) ?? Str::limit((string) $p->caption, 80),
+                    'kind' => __('Paylaşım'), 'url' => \App\Services\Channels\Channel::safeUrl($p->post_url),
+                    'error' => $p->status === 'failed' ? ($p->error ?: __('Gönderilemedi')) : null, 'manual' => false, 'at' => $p->published_at ?? $p->updated_at,
+                ]),
+            ];
+        }
+
+        return collect($list)->map(function ($c) {
+            $sent = $c['items']->whereNull('error')->count();
+            $errors = $c['items']->whereNotNull('error')->count();
+            $c['sent'] = $sent;
+            $c['errors'] = $errors;
+            $c['status'] = match (true) {
+                !$c['connected'] => 'off',
+                !$c['enabled'] => 'paused',
+                $errors > 0 && $sent === 0 => 'error',
+                $c['target'] === null => $sent ? 'ok' : 'none',
+                $c['target'] > 0 && $sent === 0 => 'missing',
+                $c['target'] > 0 && $sent < $c['target'] => 'partial',
+                default => $errors ? 'warn' : 'ok',
+            };
+
+            return $c;
+        });
+    }
+
+    /** Ekip: panelde kim ne yaptı (giriş/çıkış ayrı sayılır) */
+    private function team(array $range)
+    {
+        $logs = ActivityLog::whereBetween('created_at', $range)->whereNot('action', 'login_failed')->orderBy('created_at')->get();
+
+        return $logs->groupBy(fn ($l) => $l->user_name ?: __('Sistem'))->map(function ($rows, $name) {
+            $work = $rows->whereNotIn('action', ['login', 'logout']);
+
+            return [
+                'name' => $name,
+                'logins' => $rows->where('action', 'login')->count(),
+                'first' => $rows->first()->created_at,
+                'last' => $rows->last()->created_at,
+                'total' => $work->count(),
+                'actions' => $work->countBy('action'),
+                'types' => $work->countBy('subject_type')->sortDesc(),
+                'items' => $work->reverse()->take(300)->values(),
+            ];
+        })->sortByDesc('total')->values();
+    }
+}

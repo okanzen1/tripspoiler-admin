@@ -364,6 +364,15 @@
                 'icon' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" />',
             ],
             [
+                'key' => 'daily-report',
+                'title' => 'Günlük rapor',
+                'description' => 'Her gün dünün karnesi: otomatik görevler çalıştı mı, sosyal medyaya ne gitti, ekip panelde ne yaptı.',
+                'url' => route('reports.daily'),
+                'stat' => __('Dün: :date', ['date' => now()->subDay()->translatedFormat('j F')]),
+                'color' => \App\Support\SectionColor::forRoute('reports'),
+                'icon' => '<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z" /><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><path d="m8.5 12.5 2 2 4-4M8.5 17h7" />',
+            ],
+            [
                 'key' => 'queue',
                 'title' => 'Arka plan işleri',
                 'description' => 'Çeviriler ve sıradaki işler: ne sürüyor, ne bekliyor, ne başarısız oldu.',
@@ -388,6 +397,7 @@
         }
         // Kutular: anahtar → içindeki bölümler. Hiçbir kutuda olmayan yeni bölüm "Diğer"e düşer.
         $boxes = [
+            'management_reports_order' => ['description' => __('Patron gözüyle: dün ne iş yapıldı, otomatik görevler ve sosyal medya paylaşımları yolunda mı.'), 'title' => __('Raporlar'), 'color' => 'amber', 'icon' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />', 'keys' => ['daily-report']],
             'management_site_order' => ['description' => __('Sitenin sayfaları ve genel ayarları burada: ana sayfa görünümü, sayfa başlıkları ve resimleri, sitenin genel bilgileri.'), 'title' => __('Site düzeni'), 'color' => 'fuchsia', 'icon' => '<rect x="3" y="4" width="18" height="7" rx="1.5" /><rect x="3" y="14" width="8" height="6" rx="1.5" /><rect x="14" y="14" width="7" height="6" rx="1.5" />', 'keys' => ['pages', 'site-settings']],
             'management_places_order' => ['description' => __('Sitedeki şehir ve ülkeleri açıp kapatırsın; ürünlerin bağlandığı partner firmaları (GetYourGuide, Megapass…) ve linklerini düzenlersin.'), 'title' => __('Şehirler ve partnerler'), 'color' => 'cyan', 'icon' => '<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />', 'keys' => ['locations', 'partners']],
             'management_seo_order' => ['description' => __('Google\'da görünmek ve diğer diller için: çeviriler, eski adreslerin yeni sayfaya yönlendirilmesi, Google/Bing\'e yeni sayfa bildirimi.'), 'title' => __('SEO ve diller'), 'color' => 'purple', 'icon' => '<path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6" />', 'keys' => ['translations', 'redirects', 'indexnow']],

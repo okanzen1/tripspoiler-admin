@@ -14,7 +14,11 @@ Schedule::command('auth:clear-resets')->hourly();
 
 
 // Nabız: zamanlayıcı (cron) her dakika çalışıyor mu? Yönetim › Arka plan işleri bunu gösterir
-Schedule::call(fn () => \Illuminate\Support\Facades\Cache::forever('scheduler:last_run', now()->timestamp))->everyMinute()->name('scheduler-heartbeat');
+// Görev listesi de saklanır: Yönetim › Günlük rapor "kaç kez çalışmalıydı"yı buradan hesaplar (App\Support\CronRuns)
+Schedule::call(function () {
+    \Illuminate\Support\Facades\Cache::forever('scheduler:last_run', now()->timestamp);
+    \App\Support\CronRuns::rememberSchedule(app(\Illuminate\Console\Scheduling\Schedule::class)->events());
+})->everyMinute()->name('scheduler-heartbeat');
 // Menüdeki E-posta rozeti: okunmamış sayısı 5 dakikada bir (sayfaya girmeden de doğru görünsün)
 Schedule::command('mailbox:check')->everyFiveMinutes()->withoutOverlapping();
 
@@ -68,3 +72,13 @@ Schedule::command('panel:refresh-counters')->everyMinute()->withoutOverlapping(1
 // Kilit en fazla 20 dk: işçi sunucu tarafından yarıda öldürülürse kilit 24 saat kalıp sırayı dondurmasın
 // Sıralar öncelikle: tek kayıt çevirisi (high) → diğer işler → toplu çevirinin yarım kalan kaydı → toplu çeviri (App\Support\Queues)
 Schedule::command('queue:work --queue=' . \App\Support\Queues::worker() . ' --stop-when-empty --max-time=50 --tries=3')->everyMinute()->withoutOverlapping(20);
+
+// Günlük rapor: 1 yıldan eski görev kayıtları silinir
+Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('cron_runs')->where('date', '<', now()->subYear()->toDateString())->delete())->dailyAt('04:50')->name('cron-runs-prune');
+
+// Günlük rapor: komut görevlerinin çıktısı saklanır, son satırı raporda "ne yaptı" olarak görünür (her çalışmada üzerine yazılır)
+foreach (Schedule::events() as $event) {
+    if (! $event instanceof \Illuminate\Console\Scheduling\CallbackEvent && $event->output === $event->getDefaultOutput()) {
+        $event->storeOutput();
+    }
+}

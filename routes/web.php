@@ -348,6 +348,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::patch('/sosyal-medya/{post}', [\App\Http\Controllers\SocialMediaController::class, 'update'])->whereNumber('post')->name('social-media.update');
     Route::post('/sosyal-medya/{post}/simdi', [\App\Http\Controllers\SocialMediaController::class, 'publishNow'])->whereNumber('post')->middleware('throttle:10,1,social-publish')->name('social-media.publish');
     Route::get('/islem-kaydi', [\App\Http\Controllers\ActivityLogController::class, 'index'])->name('activity-logs.index');
+    // Günlük rapor: dünün karnesi (görevler, sosyal medya paylaşımları, ekibin işleri)
+    Route::get('/gunluk-rapor', [\App\Http\Controllers\DailyReportController::class, 'index'])->name('reports.daily');
     // Silinen resimler (çöp kutusu, 30 gün)
     // Banner resim geçmişi: önceki resmi geri kullan (hiçbir dosya silinmez)
     Route::post('/resim-gecmisi/kullan', [\App\Http\Controllers\ImageHistoryController::class, 'apply'])->name('image-history.apply');
