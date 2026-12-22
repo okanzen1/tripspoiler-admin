@@ -28,7 +28,6 @@ class PartnerLinkController extends Controller
                 'key' => route('chatgpt-image.status', ['partner_link', $link->id]),
                 'title' => $link->ai_title,
                 'context' => self::AI_CONTEXT,
-                'auto' => \App\Support\QuickCover::autoUrl('partner_link', $link->id),
             ])->values(),
         ]);
     }

@@ -145,7 +145,6 @@ class ActivityController extends Controller
             'title' => $title,
             'context' => $context,
             'variant' => $slot,
-            'auto' => \App\Support\QuickCover::autoUrl('activity', $activity->id, $slot),
         ], $slots);
     }
 

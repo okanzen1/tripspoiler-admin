@@ -62,7 +62,6 @@ class BlogController extends Controller
                 'key' => route('chatgpt-image.status', ['blog', $blog->id]),
                 'title' => $blog->title,
                 'context' => $blog->cities->isEmpty() ? '' : 'City: ' . $blog->cities->pluck('name')->join(', '),
-                'auto' => \App\Support\QuickCover::autoUrl('blog', $blog->id),
             ])->values();
 
         return view('admin.blogs.index', [

@@ -53,7 +53,6 @@ class AttractionController extends Controller
             'key' => route('chatgpt-image.status', ['attraction', $attraction->id]),
             'title' => $attraction->getTranslation('name', 'en', false),
             'context' => $attraction->city ? 'City: ' . $attraction->city->name : '',
-            'auto' => \App\Support\QuickCover::autoUrl('attraction', $attraction->id),
         ])->values();
 
         return view('admin.attractions.index', [
