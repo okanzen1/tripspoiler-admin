@@ -19,6 +19,14 @@ class ProfileRequest
         }
         $start = microtime(true);
         DB::enableQueryLog();
+        // Zaman çizelgesi: her görünüm parçası başlarken an kaydedilir; en büyük boşluklar yavaş yeri gösterir
+        $marks = [['start', 0]];
+        \Illuminate\Support\Facades\Event::listen('creating:*', function ($event) use (&$marks, $start) {
+            $marks[] = [str_replace('creating: ', '', $event), (microtime(true) - $start) * 1000];
+        });
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Routing\Events\RouteMatched::class, function () use (&$marks, $start) {
+            $marks[] = ['route-matched', (microtime(true) - $start) * 1000];
+        });
         $response = $next($request);
         if (!\App\Http\Controllers\ImageCenterController::allowed()) {
             return $response;
@@ -35,6 +43,13 @@ class ProfileRequest
                 $parts[$name] = round((microtime(true) - $t) * 1000) . 'ms n=' . $n;
             }
         }
+        $marks[] = ['end', (microtime(true) - $start) * 1000];
+        $gaps = [];
+        for ($i = 1; $i < count($marks); $i++) {
+            $gaps[] = [round($marks[$i][1] - $marks[$i - 1][1]), $marks[$i - 1][0] . ' → ' . $marks[$i][0]];
+        }
+        usort($gaps, fn ($a, $b) => $b[0] <=> $a[0]);
+        $gaps = array_map(fn ($g) => $g[0] . 'ms ' . $g[1], array_slice($gaps, 0, 8));
         $log = DB::getQueryLog();
         $db = array_sum(array_column($log, 'time'));
         usort($log, fn ($a, $b) => $b['time'] <=> $a['time']);
@@ -45,6 +60,7 @@ class ProfileRequest
             'queries' => count($log),
             'top' => $top,
             'parts' => $parts,
+            'gaps' => $gaps,
             'mem' => round(memory_get_peak_usage() / 1048576) . 'MB',
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
