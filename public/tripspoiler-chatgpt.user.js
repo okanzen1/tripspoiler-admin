@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      6.3
+// @version      6.4
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
@@ -457,6 +457,7 @@
     // ChatGPT resim yerine hata yazdı (ör. "rate limit", "couldn't generate"): panele bildir, sohbeti sil, sekmeyi kapat.
     // Panel düğmesi kırmızı olur; tekrar basınca yeniden dener.
     const ERROR_TEXT = /can.t help with|i can.t create|i cannot create|unable to create|i.m not able to|yardımcı olamam|oluşturamıyorum|oluşturamam|üretemiyorum|rate limit|limit has been reached|couldn.t generate|could not generate|can.t generate|cannot generate|unable to generate|wasn.t able to generate|was not able to generate|try again later|please wait|something went wrong|content polic|polic(y|ies)|violate|içerik politika|politikalarımız|ihlal edebilir|ihlal ediyor|oluşturamadım|üretemedim|sınır(ına)? (ulaş|doldu)|daha sonra tekrar dene|bir hata oluştu/i;
+    const FLOW_LIMIT = /last remaining|resets? in about|higher limit|son hakk|kalan son|saat sonra yenilen/i;
     let failing = false;
     async function fail(reason) {
         if (failing) return;
@@ -566,6 +567,12 @@
         // Flow: Enter'a 12 dk basılmadı (başında kimse yok): panele söyle, panel Flow sırasını bekletir, sekme kapanır
         if (flow && !inChat() && Date.now() - job.at > 12 * 60 * 1000) return fail('Flow: Enter\'a basılmadı (başında kimse yoktu)');
         if (!inChat()) return;
+        // Flow "son hakkın kaldı / ≈4 saat sonra yenilenir" diye seçenek soruyor: hiçbir seçeneğe basılmaz,
+        // panele sınır doldu denir (panel Flow sırasını bekletir, düğmeler açık kalır), sekme kapanır
+        if (flow && !images().length) {
+            const note = [...document.querySelectorAll('p, div')].find((el) => el.children.length <= 3 && FLOW_LIMIT.test(el.textContent || '') && (el.textContent || '').length < 500);
+            if (note) return fail('Flow sınırı doldu: ' + note.textContent.replace(/\s+/g, ' ').trim().slice(0, 280));
+        }
         // Gemini bazen resim bittikten sonra da "çalışıyor" görünüyor (sayfada gizli bir "Durdur" kalıyor): resim ekrandaysa beklemeyi bırak
         const geminiReady = (gemini || flow) && images().length > 0;
         if (geminiReady) seenBusy = true;
