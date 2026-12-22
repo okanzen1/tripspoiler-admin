@@ -123,7 +123,7 @@
                 </p>
             @else
                 @if ($day->isSameDay($tasksSince))
-                    <p class="border-t border-slate-100 bg-amber-50 px-6 py-2 text-xs text-amber-800">{{ __('Kayıt bu gün başladı; o saatten önceki çalışmalar sayılmadı, "eksik" görünebilir.') }}</p>
+                    <p class="border-t border-slate-100 bg-amber-50 px-6 py-2 text-xs text-amber-800">{{ __('Kayıt bu gün başladı; beklenen sayılar ilk kayıt saatinden itibaren hesaplandı.') }}</p>
                 @endif
                 <ul class="divide-y divide-slate-100 border-t border-slate-100">
                     @foreach ($tasks as $t)

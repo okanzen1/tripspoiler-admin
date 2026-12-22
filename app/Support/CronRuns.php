@@ -158,12 +158,16 @@ class CronRuns
     }
 
     /** O gün (bugünse şu ana kadar) görevin kaç kez çalışması gerekirdi */
-    public static function expected(string $expression, string $timezone, Carbon $day): int
+    public static function expected(string $expression, string $timezone, Carbon $day, ?Carbon $from = null): int
     {
         $start = $day->copy()->startOfDay();
+        // Kaydın başladığı gün: o saatten önceki çalışmalar beklenmez
+        if ($from && $from->greaterThan($start)) {
+            $start = $from->copy()->startOfMinute();
+        }
         $end = $day->isToday() ? now() : $day->copy()->endOfDay();
         if ($expression === '* * * * *') {
-            return (int) floor($start->diffInMinutes($end)) + ($day->isToday() ? 0 : 1);
+            return max(0, (int) floor($start->diffInMinutes($end)) + ($day->isToday() ? 0 : 1));
         }
         try {
             $cron = new CronExpression($expression);

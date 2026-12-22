@@ -63,11 +63,15 @@ class DailyReportController extends Controller
         $runs = DB::table('cron_runs')->where('date', $day->toDateString())->get()->keyBy('task');
         $schedule = CronRuns::schedule();
         $order = array_flip(array_keys(CronRuns::LABELS));
+        // Kaydın başladığı gün: beklenen sayı ilk kayıt saatinden itibaren hesaplanır
+        $firstDate = DB::table('cron_runs')->min('date');
+        $from = $firstDate === $day->toDateString() ? DB::table('cron_runs')->where('date', $firstDate)->min('first_at') : null;
+        $from = $from ? Carbon::parse($from) : null;
 
         return collect(array_unique([...array_keys($schedule), ...$runs->keys()]))
-            ->map(function (string $task) use ($runs, $schedule, $day) {
+            ->map(function (string $task) use ($runs, $schedule, $day, $from) {
                 $row = $runs->get($task);
-                $expected = isset($schedule[$task]) ? CronRuns::expected($schedule[$task]['expression'], $schedule[$task]['timezone'], $day) : null;
+                $expected = isset($schedule[$task]) ? CronRuns::expected($schedule[$task]['expression'], $schedule[$task]['timezone'], $day, $from) : null;
                 $done = (int) ($row->runs ?? 0) + (int) ($row->skipped ?? 0);
                 $failed = (int) ($row->failed ?? 0);
                 $status = match (true) {
