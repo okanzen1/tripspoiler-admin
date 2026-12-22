@@ -42,6 +42,23 @@ class TranslationTodo
         return self::$items ??= self::all()->reject(fn ($item) => self::isQueued($item))->values();
     }
 
+    /**
+     * Listenin bir sayfaya düşen kısmı (x-admin.todo-list): types = kayıt türleri (aktivite / blog listesinde onların
+     * SSS'leri de), under = yalnızca bu adreslerin altındakiler. "Tümünü sırayla çevir" de aynı kapsamı sunucuda hesaplar.
+     *
+     * @param  list<string>|null  $types
+     * @param  string|list<string>|null  $under
+     */
+    public static function scope(Collection $items, ?array $types = null, string|array|null $under = null): Collection
+    {
+        $prefixes = collect((array) $under)->filter()->map(fn ($u) => rtrim($u, '/') . '/')->all();
+
+        return $items
+            ->when($types, fn ($c) => $c->filter(fn ($i) => in_array($i['type'], $types, true) || ($i['parent'] ?? null) && in_array(strtok($i['parent'], ':'), $types, true)))
+            ->when($prefixes, fn ($c) => $c->filter(fn ($i) => \Illuminate\Support\Str::startsWith(rtrim(strtok($i['url'], '#?'), '/') . '/', $prefixes)))
+            ->values();
+    }
+
     /** Çevirisi eksik ama zaten çeviri sırasında bekleyen / şu an çevrilen kayıtlar */
     public static function queued(): Collection
     {

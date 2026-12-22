@@ -5,11 +5,7 @@
     types: kayıt türleri (ör. ['faq']); verilmezse hepsi. under: yalnızca bu adreslerin altındakiler (ör. bir şehrin rehberi).
 --}}
 @php
-    $scope = fn ($c) => $c
-        // aktivite / blog listesinde onların SSS'leri de
-        ->when($types, fn ($c) => $c->filter(fn ($i) => in_array($i['type'], $types, true) || ($i['parent'] ?? null) && in_array(strtok($i['parent'], ':'), $types, true)))
-        ->when($under, fn ($c) => $c->filter(fn ($i) => \Illuminate\Support\Str::startsWith(rtrim(strtok($i['url'], '#?'), '/') . '/', collect((array) $under)->map(fn ($u) => rtrim($u, '/') . '/')->all())))
-        ->values();
+    $scope = fn ($c) => \App\Support\TranslationTodo::scope($c, $types, $under);
     // eksik ve henüz sıraya alınmamış olanlar / zaten çeviri sırasında olanlar (listede durup tekrar sıraya alınmasın)
     $items = $scope(\App\Support\TranslationTodo::items());
     $waiting = $scope(\App\Support\TranslationTodo::queued());
@@ -41,11 +37,15 @@
             {{ __('Çevirisi eksik olanlar (:count)', ['count' => $items->count()]) }}
             <span class="font-normal text-purple-700">· {{ __('Tıkla, açılan sayfada üstteki Çeviriler kutusundan çevir.') }}</span>
         </p>
-        {{-- hepsini çeviri sırasına al: zamanlayıcı tek tek çevirir, bitenler listeden düşer --}}
+        {{-- hepsini çeviri sırasına al: zamanlayıcı tek tek çevirir, bitenler listeden düşer. Kayıtlar tek tek gönderilmez,
+             sadece listenin kapsamı: liste on binlerce kayıt olunca istek sunucuda reddediliyordu (düğme "hiçbir şey yapmıyordu") --}}
         <form method="POST" action="{{ route('translations.list') }}" class="flex shrink-0 items-center gap-2">
             @csrf
-            @foreach ($items as $item)
-                <input type="hidden" name="items[]" value="{{ $item['type'] }}:{{ $item['id'] }}">
+            @foreach ((array) $types as $type)
+                <input type="hidden" name="types[]" value="{{ $type }}">
+            @endforeach
+            @foreach ((array) $under as $path)
+                <input type="hidden" name="under[]" value="{{ $path }}">
             @endforeach
             @if ($waiting->isNotEmpty())
                 <span class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-purple-700 ring-1 ring-purple-200" title="{{ __('Bunlar zaten çeviri sırasında; listede gösterilmiyor') }}">

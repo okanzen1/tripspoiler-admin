@@ -76,7 +76,20 @@ class TranslationController extends Controller
      */
     public function translateList(Request $request)
     {
-        $keys = $request->validate(['items' => ['required', 'array', 'max:2000'], 'items.*' => ['string', 'max:60']])['items'];
+        // Kayıtlar formdan tek tek gelmez (on binlerce olunca istek reddediliyordu): listenin kapsamı gelir, kayıtlar burada bulunur
+        $data = $request->validate([
+            'types' => ['nullable', 'array', 'max:30'], 'types.*' => ['string', Rule::in(array_keys(ModelTranslator::TYPES))],
+            'under' => ['nullable', 'array', 'max:30'], 'under.*' => ['string', 'max:500'],
+        ]);
+        $keys = \App\Support\TranslationTodo::scope(\App\Support\TranslationTodo::items(), $data['types'] ?? null, $data['under'] ?? null)
+            ->map(fn ($item) => $item['type'] . ':' . $item['id'])->unique()->values()->all();
+
+        // Az kayıt hemen sıraya girer; çoksa sıraya alma da arka planda yapılır (istek beklemez, zaman aşımına düşmez)
+        if (count($keys) > 300) {
+            \App\Jobs\QueueTranslations::dispatch($keys, $request->user()?->id)->onQueue(Queues::HIGH);
+
+            return $this->queued(count($keys));
+        }
 
         return $this->queued(BulkTranslation::queue($keys, null, $request->user()?->id));
     }

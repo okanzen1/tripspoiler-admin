@@ -151,10 +151,26 @@ class TranslationTest extends TestCase
         $faq = \App\Models\Faq::create(['question' => ['en' => 'Open?'], 'answer' => ['en' => 'Yes.']]);
         \Illuminate\Support\Facades\Queue::fake();
 
-        $this->actingAs($admin)->get(route('faqs.index'))->assertSee(route('translations.list'), false)->assertSee('faq:' . $faq->id, false);
-        $this->actingAs($admin)->post(route('translations.list'), ['items' => ['faq:' . $faq->id, 'activity:' . $this->activity->id, 'nope:1']])
-            ->assertSessionHas('success');
-        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\TranslateModel::class, 2);
+        $this->actingAs($admin)->get(route('faqs.index'))->assertSee(route('translations.list'), false)->assertSee('Open?');
+        // form kayıtları tek tek göndermez (on binlerce olunca istek reddediliyordu), sadece kapsamı
+        $this->actingAs($admin)->get(route('faqs.index'))->assertDontSee('name="items[]"', false)->assertSee('name="types[]" value="faq"', false);
+        $this->actingAs($admin)->post(route('translations.list'), ['types' => ['faq']])->assertSessionHas('success');
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\TranslateModel::class, 1);
+
+        // kapsam verilmezse (Diller ve çeviri sayfası) bütün eksikler
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->actingAs($admin)->post(route('translations.list'))->assertSessionHas('success');
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\TranslateModel::class, fn ($job) => $job->model->is($this->activity));
+
+        // çok kayıt (canlıda 24.000+): sıraya alma da arka planda, tek iş
+        \Illuminate\Support\Facades\Queue::fake();
+        foreach (range(1, 301) as $i) {
+            \App\Models\Faq::create(['question' => ['en' => "Q{$i}?"], 'answer' => ['en' => 'A.']]);
+        }
+        \App\Support\TranslationTodo::refresh(force: true);
+        $this->actingAs($admin)->post(route('translations.list'), ['types' => ['faq']])->assertSessionHas('success');
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\QueueTranslations::class, fn ($job) => count($job->keys) === 302);
+        \Illuminate\Support\Facades\Queue::assertNotPushed(\App\Jobs\TranslateModel::class);
     }
 
     public function test_translates_missing_and_stale_languages_keeping_html_and_slug(): void
