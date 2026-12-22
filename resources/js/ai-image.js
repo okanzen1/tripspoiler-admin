@@ -432,6 +432,16 @@ function jobFor(input) {
     return '&tsup=' + encodeURIComponent(btoa(String.fromCharCode(...new TextEncoder().encode(json))));
 }
 
+// Sıkıştırılmış toplu liste (aktiviteler): { p: '…/chatgpt-resim/activity/', j: [[id, başlık, tarif bilgisi, [sıralar]]] } → tek tek işler
+function unpackJobs(pack) {
+    return pack.j.flatMap(([id, title, context, slots]) => (slots?.length ? slots : [null]).map((slot) => ({
+        key: pack.p + id + '/durum' + (slot ? '?slot=' + slot : ''),
+        title,
+        context,
+        ...(slot ? { variant: slot } : {}),
+    })));
+}
+
 // Liste başındaki toplu üretim: iki ayrı sıra. "ChatGPT sırasına ekle" / "Gemini sırasına ekle" (eksik resimleri o sıraya alır)
 // ve her sıranın kendi "durdur" düğmesi (sadece o sıra durur).
 function allButton(holder) {
@@ -444,7 +454,7 @@ function allButton(holder) {
     // Sunucu bütün sayfalardaki resimsizleri verdiyse (blog, yerler) onlar; yoksa bu sayfadaki satırlar
     let serverJobs = null;
     try {
-        serverJobs = holder.dataset.aiJobs ? JSON.parse(holder.dataset.aiJobs) : null;
+        serverJobs = holder.dataset.aiJobs ? JSON.parse(holder.dataset.aiJobs) : holder.dataset.aiPack ? unpackJobs(JSON.parse(holder.dataset.aiPack)) : null;
     } catch {
         serverJobs = null;
     }

@@ -27,7 +27,7 @@
         :href="route('activities.index', ['blog' => 'no'])" :link="__('Bloğu olmayanları göster')" />
     {{-- Resmi hiç olmayan aktivitelere ChatGPT'de 6'şar resim (1. kapak, kalanlar farklı açılar), sırayla tek tek (resources/js/ai-image.js) --}}
     <div class="mb-5 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
-        <div data-ai-all="tile" data-ai-jobs="{{ $imageJobs->toJson() }}" data-ai-size="1600x900" data-ai-scope="{{ __('Resmi olmayan aktiviteler, her birine :n resim', ['n' => \App\Support\QuickCover::ACTIVITY_SLOTS]) }}"></div>
+        <div data-ai-all="tile" data-ai-pack="{{ json_encode($imageJobs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}" data-ai-size="1600x900" data-ai-scope="{{ __('Resmi olmayan aktiviteler, her birine :n resim', ['n' => \App\Support\QuickCover::ACTIVITY_SLOTS]) }}"></div>
         {{-- Yayına almayı kullanıcı yapar: resmi tamamlanan taslaklar (GetYourGuide'da 6 resim) tek tuşla; resim gelince sayfa yenilenmeden güncellenir --}}
         <div data-live="activity-publish-buttons" class="contents">
         @if ($readyDraftCount > 0)

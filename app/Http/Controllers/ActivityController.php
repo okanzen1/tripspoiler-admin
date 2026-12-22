@@ -73,7 +73,10 @@ class ActivityController extends Controller
         $imageJobs = $filtered()->select(['id', 'city_id', 'partner_id', 'sort_order', 'name', 'highlights'])
             ->with(['city:id,name', 'partner:id,name'])->withCount('images')->orderBy('city_id')->orderBy('sort_order')->get()
             ->filter(fn (Activity $activity) => $activity->images_count === 0 || ($activity->images_count < $slots && self::aiGallery($activity)))
-            ->flatMap(fn (Activity $activity) => self::imageJobs($activity, range($activity->images_count + 1, $slots)))->values();
+            // Sıkıştırılmış: aktivite başına bir satır [id, başlık, tarif bilgisi, eksik sıralar]; tarayıcı işlere kendisi açar
+            // (her resim için ayrı satır yazınca 1600 aktivitede sayfa 10+ MB oluyordu). resources/js/ai-image.js unpackJobs
+            ->map(fn (Activity $activity) => self::packedJob($activity, range($activity->images_count + 1, $slots)))->values();
+        $imageJobs = ['p' => url('chatgpt-resim/activity') . '/', 'j' => $imageJobs];
 
         return view('admin.activities.index', [
             'readyDraftCount' => self::readyDrafts()->count(),
@@ -132,6 +135,14 @@ class ActivityController extends Controller
      *
      * @param  int[]  $slots
      */
+    /** Toplu liste için tek satır: [id, başlık, tarif bilgisi, sıralar] (imageJobs ile aynı içerik, tekrarsız) */
+    public static function packedJob(Activity $activity, array $slots): array
+    {
+        $job = self::imageJobs($activity, [1])[0];
+
+        return [$activity->id, $job['title'], $job['context'], array_values($slots)];
+    }
+
     public static function imageJobs(Activity $activity, array $slots): array
     {
         $title = $activity->getTranslation('name', 'en', false);
