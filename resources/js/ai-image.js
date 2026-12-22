@@ -460,6 +460,13 @@ function allButton(holder) {
         const keys = new Set(untried(list.map((job) => job.key), !serverJobs)); // tek sayfanın düğmesi (ör. bir şehrin alanları): daha önce denenenler de alınır
         return list.filter((job) => keys.has(job.key));
     };
+    // 12 saatte denenmiş (resmi gelmemiş) eksikler: kendiliğinden alınmaz, kartta "yine de ekle" ile alınır
+    const retryable = () => {
+        const list = allMissing();
+        const free = new Set(untried(list.map((job) => job.key), true));
+        const fresh = new Set(addable().map((job) => job.key));
+        return list.filter((job) => free.has(job.key) && !fresh.has(job.key));
+    };
 
     // İki ayrı sıra, her biri kendi kartında: başlık + durum + kalan sayısı, altta "eksikleri ekle" ve "durdur" düğmeleri.
     // ChatGPT yeşil, Gemini mavi. Bir sıraya eklenen resmi sadece o araç yapar.
@@ -484,6 +491,9 @@ function allButton(holder) {
             if (button.dataset.do === 'add') {
                 const jobs = addable().map((job) => job.make());
                 if (jobs.length) generateMany(jobs, !serverJobs, engine);
+            } else if (button.dataset.do === 'again') {
+                const jobs = retryable().map((job) => job.make());
+                if (jobs.length) generateMany(jobs, true, engine);
             } else if (button.dataset.do === 'retry') {
                 unpause(engine);
                 toast(t(':engine şimdi deneniyor. Sınır gerçekten doluysa 1 saat sonra yeniden dener.', { engine: engineName(engine) }));
@@ -498,7 +508,7 @@ function allButton(holder) {
 
     const esc = (text) => String(text ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-    const drawCard = (engine, more) => {
+    const drawCard = (engine, more, again = 0) => {
         const card = cards[engine];
         const c = TONE[engine];
         const name = engineName(engine);
@@ -516,7 +526,8 @@ function allButton(holder) {
         const otherOfType = pageType ? others.reduce((sum, other) => sum + countType(other, pageType), 0) : 0;
         const typeLine = pageType && left ? t('Sıradaki :all resmin :n tanesi :type', { all: left, n: mineOfType, type: typeName }) : '';
         const takeLabel = t(':other sırasındaki :n :type resmini buraya al', { other: others.filter((other) => countType(other, pageType)).map(engineName).join(' + '), n: otherOfType, type: typeName });
-        const key = [left, status, more, info.running ? 1 : 0, info.pausedUntil, mineOfType, otherOfType].join('|');
+        const againBtn = again ? `<button type="button" data-do="again" data-tip="${esc(t('Bunlar son 12 saatte denendi ama resim gelmedi; tekrar denemesin diye kendiliğinden alınmıyor. Basarsan :engine sırasına yine eklenir.', { engine: name }))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ring-1 transition ${c.soft}">${svg('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>', 'size-3.5')}<span>${esc(t('Denenmiş :n :type resmini yine de ekle', { n: again, type: typeName }))}</span></button>` : '';
+        const key = [left, status, more, again, info.running ? 1 : 0, info.pausedUntil, mineOfType, otherOfType].join('|');
         if (card.dataset.key === key) return;
         card.dataset.key = key;
         const busy = !!info.running;
@@ -533,6 +544,7 @@ function allButton(holder) {
                 + (info.pausedUntil ? `<button type="button" data-do="retry" data-tip="${esc(info.pauseText ? t(':engine şunu demişti: :text', { engine: name, text: info.pauseText }) : t('Beklemeden hemen dene'))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-orange-800 ring-1 ring-orange-200 transition hover:bg-orange-50"><span>${esc(t('Şimdi dene'))}</span></button>` : '')
                 + (left ? `<button type="button" data-do="stop" data-tip="${esc(t('Sadece :engine sırası durur; öbür sıra devam eder', { engine: name }))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-50">${svg(STOP, 'size-3')}<span>${esc(t('Durdur'))}</span></button>` : '')
                 + '</div>'
+                + againBtn
                 + (otherOfType ? `<button type="button" data-do="take" data-tip="${esc(t('Öbür sırada bekleyen :type resimleri bu sıraya geçer (o an üretilen biter)', { type: typeName }))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ring-1 transition ${c.soft}">${svg('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 'size-3.5')}<span>${esc(takeLabel)}</span></button>` : '');
         } else {
             // başlık (şehir rehberi): yan yana küçük grup — "ChatGPT sırası [12] · + ekle · ■ durdur"
@@ -540,6 +552,7 @@ function allButton(holder) {
             card.innerHTML = `<span class="inline-flex items-center gap-1.5 text-sm font-semibold ${c.num}">${busy ? svg(SPIN, 'size-4 animate-spin') : logoSvg(engine, 'size-4')}${esc(name)}</span>`
                 + (left ? `<span class="ml-1 rounded-full bg-slate-100 px-1.5 text-xs font-semibold tabular-nums text-slate-600" data-tip="${esc(status)}">${esc(t(':n sırada', { n: left }))}</span>` : '')
                 + `<button type="button" data-do="add" ${more ? '' : 'disabled'} data-tip="${esc(addTip)}" class="ml-1 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-400 ${c.add}">${svg(PLUS, 'size-3.5')}${esc(more ? t(':n eksiği ekle', { n: more }) : t('Eksik yok'))}</button>`
+                + (again ? `<button type="button" data-do="again" class="ml-1 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold ring-1 transition ${c.soft}">${esc(t('Denenmiş :n tanesini yine de ekle', { n: again }))}</button>` : '')
                 + (otherOfType ? `<button type="button" data-do="take" data-tip="${esc(takeLabel)}" class="ml-1 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold ring-1 transition ${c.soft}">${svg('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 'size-3.5')}${esc(t(':n tanesini buraya al', { n: otherOfType }))}</button>` : '')
                 + (left ? `<button type="button" data-do="stop" data-tip="${esc(t('Sadece :engine sırası durur', { engine: name }))}" class="grid size-8 place-items-center rounded-lg text-rose-600 transition hover:bg-rose-50">${svg(STOP, 'size-3')}</button>` : '');
         }
@@ -547,7 +560,8 @@ function allButton(holder) {
 
     const render = () => {
         const more = addable().length;
-        ENGINE_LIST.forEach((engine) => drawCard(engine, more));
+        const again = retryable().length;
+        ENGINE_LIST.forEach((engine) => drawCard(engine, more, again));
     };
     render();
     setInterval(render, 1000); // sıra ve resimler değiştikçe
