@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      6.4
+// @version      6.5
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
@@ -41,8 +41,39 @@
                 // Gemini arka sekmede uyuyor (tarifi yazıyor ama sekmeye bakılmadan üretmiyor): Gemini öne açılır, ChatGPT arkada kalır.
                 // Flow'da Enter'a kullanıcı basar: Flow da öne açılır.
                 GM_openInTab(event.detail, { active: /^https:\/\/(gemini|flow)\.google\.com\//.test(event.detail), insert: true });
+                // Flow'da Enter'a kullanıcı basacak: sesli haber ver. Ses panelden çalınır (Flow sekmesi yeni açıldığı için
+                // Chrome orada sesi engelliyor; panelde daha önce tıklandığı için çalabiliyor).
+                if (/^https:\/\/flow\.google\.com\//.test(event.detail)) setTimeout(() => panelDing(), 2500);
             }
         });
+        function panelDing() {
+            try {
+                const audio = new (window.AudioContext || window.webkitAudioContext)();
+                const beep = (at, freq) => {
+                    const osc = audio.createOscillator();
+                    const gain = audio.createGain();
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.0001, audio.currentTime + at);
+                    gain.gain.exponentialRampToValueAtTime(0.5, audio.currentTime + at + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + at + 0.35);
+                    osc.connect(gain).connect(audio.destination);
+                    osc.start(audio.currentTime + at);
+                    osc.stop(audio.currentTime + at + 0.4);
+                };
+                audio.resume().catch(() => {});
+                beep(0, 880);
+                beep(0.45, 1175);
+                beep(0.9, 1568);
+                setTimeout(() => audio.close().catch(() => {}), 2000);
+            } catch {
+                // ses çalınamazsa bildirim yeter
+            }
+            try {
+                GM_notification({ title: 'TripSpoiler · Flow', text: 'Flow açıldı: tarif kutuda, Enter\'a bas.', silent: false, timeout: 15000 });
+            } catch {
+                // bildirim izni yoksa
+            }
+        }
         return;
     }
 
