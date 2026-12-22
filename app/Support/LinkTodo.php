@@ -16,13 +16,13 @@ class LinkTodo
     {
         static $count = null;
 
-        return $count ??= Activity::doesntHave('blogs')->count();
+        return $count ??= \Illuminate\Support\Facades\Cache::remember('menu-count:activitiesWithoutBlog', 60, fn () => Activity::doesntHave('blogs')->count());
     }
 
     public static function attractionsWithoutActivity(): int
     {
         static $count = null;
 
-        return $count ??= Attraction::doesntHave('activities')->count();
+        return $count ??= \Illuminate\Support\Facades\Cache::remember('menu-count:attractionsWithoutActivity', 60, fn () => Attraction::doesntHave('activities')->count());
     }
 }

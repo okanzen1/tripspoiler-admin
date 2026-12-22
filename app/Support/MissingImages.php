@@ -12,33 +12,42 @@ use Illuminate\Support\Collection;
  */
 class MissingImages
 {
+    /**
+     * Menüdeki sayılar her panel sayfasında gösterilir: her açılışta baştan saymak (binlerce kayıt) sayfaları
+     * saniyelerce yavaşlatıyordu. Sayılar 60 sn saklanır; menü zaten dakikada bir kendiliğinden tazelenir.
+     */
+    private static function cached(string $key, \Closure $count): mixed
+    {
+        return \Illuminate\Support\Facades\Cache::remember('menu-count:' . $key, 60, $count);
+    }
+
     public static function blogs(): int
     {
-        return Blog::whereNull('cover_path')->count();
+        return self::cached('blogs', fn () => Blog::whereNull('cover_path')->count());
     }
 
     /** Resmi olmayan mağaza ürünleri (sitede görünmezler) */
     public static function shopProducts(): int
     {
-        return \Illuminate\Support\Facades\Schema::hasTable('shop_products') ? \App\Models\ShopProduct::doesntHave('images')->count() : 0;
+        return self::cached('shopProducts', fn () => \Illuminate\Support\Facades\Schema::hasTable('shop_products') ? \App\Models\ShopProduct::doesntHave('images')->count() : 0);
     }
 
     /** Resmi olmayan aktiviteler (sitede görünmezler) */
     public static function activities(): int
     {
-        return \App\Models\Activity::doesntHave('images')->count();
+        return self::cached('activities', fn () => \App\Models\Activity::doesntHave('images')->count());
     }
 
     /** Resmi olmayan "Aradığını bulamadın mı?" kartları (Aktiviteler › Partner bağlantıları) */
     public static function partnerLinks(): int
     {
-        return \Illuminate\Support\Facades\Schema::hasTable('partner_links') ? \App\Models\PartnerLink::whereNull('image_path')->count() : 0;
+        return self::cached('partnerLinks', fn () => \Illuminate\Support\Facades\Schema::hasTable('partner_links') ? \App\Models\PartnerLink::whereNull('image_path')->count() : 0);
     }
 
     /** Resmi olmayan yer sayfaları (Yerler) */
     public static function attractions(): int
     {
-        return \App\Models\Attraction::whereNull('image_path')->count();
+        return self::cached('attractions', fn () => \App\Models\Attraction::whereNull('image_path')->count());
     }
 
     /**
@@ -48,10 +57,11 @@ class MissingImages
      */
     public static function cityBanners(): array
     {
-        static $cache = null;
-        if ($cache !== null) {
-            return $cache;
-        }
+        return self::cached('cityBanners', fn () => self::countCityBanners());
+    }
+
+    private static function countCityBanners(): array
+    {
         $cache = [];
         foreach (array_keys(\App\Http\Controllers\PageHeroController::SPECS) as $key) {
             $rows = \App\Http\Controllers\PageHeroTextController::rowCities($key, idsOnly: true);
@@ -72,6 +82,12 @@ class MissingImages
      *
      * @return Collection<int, CityGuideSection>
      */
+    /** Menüdeki sayı: kapak resmi eksik (yazılmış) rehber alanı adedi */
+    public static function guideSectionCount(): int
+    {
+        return self::cached('guideSections', fn () => self::guideSections()->count());
+    }
+
     public static function guideSections(): Collection
     {
         return CityGuideSection::whereNull('image_path')->get()->filter->isWritten()->values();

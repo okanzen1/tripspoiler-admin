@@ -69,7 +69,9 @@ class ActivityController extends Controller
         // (1. kapak, kalanlar farklı açılar; resources/js/ai-image.js). Resmi olanlara dokunulmaz.
         // Yarım kalanlar da (ör. 4 resimde ChatGPT sınırı doldu) kalan sıralarla tamamlanır; gerçek partner fotoğrafı olanlara dokunulmaz
         $slots = \App\Support\QuickCover::ACTIVITY_SLOTS;
-        $imageJobs = $filtered()->with(['city', 'partner'])->withCount('images')->orderBy('city_id')->orderBy('sort_order')->get()
+        // Sadece tarif için gerekenler okunur (uzun açıklamalar bütün dillerde okununca sayfa 20+ sn sürüyordu)
+        $imageJobs = $filtered()->select(['id', 'city_id', 'partner_id', 'sort_order', 'name', 'highlights'])
+            ->with(['city:id,name', 'partner:id,name'])->withCount('images')->orderBy('city_id')->orderBy('sort_order')->get()
             ->filter(fn (Activity $activity) => $activity->images_count === 0 || ($activity->images_count < $slots && self::aiGallery($activity)))
             ->flatMap(fn (Activity $activity) => self::imageJobs($activity, range($activity->images_count + 1, $slots)))->values();
 
