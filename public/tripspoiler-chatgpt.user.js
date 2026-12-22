@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      6.0
+// @version      6.1
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
@@ -333,23 +333,35 @@
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     // Gemini'de sohbet silmenin açık bir adresi yok: Gemini'nin kendi menüsüyle silinir (⋮ › Sil › Sil)
     const byText = (selector, pattern) => [...document.querySelectorAll(selector)].find((el) => pattern.test((el.innerText || el.textContent || '').trim()) && el.offsetParent !== null);
+    // Düğme hemen görünmeyebiliyor (Gemini bazen yavaş): 6 sn'ye kadar arar
+    async function waitFor(find, ms = 6000) {
+        for (let t = 0; t < ms; t += 250) {
+            const el = find();
+            if (el) return el;
+            await wait(250);
+        }
+        return null;
+    }
     async function hideGemini(id) {
         const link = document.querySelector(`a[href*="/app/${id}"]`);
         const item = link?.closest('gem-nav-list-item, [data-test-id="conversation"], li') || link?.parentElement;
         let menu = item?.querySelector('[data-test-id="actions-menu-button"] button, button[data-test-id="actions-menu-button"], button[aria-label*="diğer seçenekler" i], button[aria-label*="more options" i]');
         // kenar çubuğu kapalıysa: sağ üstteki sohbet menüsü (⋮)
-        if (!menu) menu = document.querySelector('[data-test-id="conversation-actions-menu-icon-button"] button, button[data-test-id="conversation-actions-menu-icon-button"], [data-test-id="conversation-actions-button"] button, button[aria-label*="conversation actions" i], button[aria-label*="sohbet işlemleri" i]');
+        if (!menu) menu = await waitFor(() => document.querySelector('[data-test-id="conversation-actions-menu-icon-button"] button, button[data-test-id="conversation-actions-menu-icon-button"], [data-test-id="conversation-actions-button"] button, button[aria-label*="conversation actions" i], button[aria-label*="sohbet işlemleri" i]'));
         if (!menu) throw new Error('Gemini menüsü bulunamadı');
-        menu.click();
-        await wait(700);
-        const remove = document.querySelector('[data-test-id="delete-button"]') || byText('[role="menuitem"], .mat-mdc-menu-item, button', /^(Delete|Sil)$/i);
-        if (!remove) throw new Error('Gemini "Sil" bulunamadı');
-        remove.click();
-        await wait(700);
-        const confirm = document.querySelector('[data-test-id="confirm-button"]') || byText('mat-dialog-container button, [role="dialog"] button, [role="alertdialog"] button', /^(Delete|Sil)$/i);
+        // önceki denemeden açık kalmış onay penceresi varsa menüye basmadan onu onayla
+        const findConfirm = () => document.querySelector('[data-test-id="confirm-button"]') || byText('mat-dialog-container button, [role="dialog"] button, [role="alertdialog"] button', /^(Delete|Sil)$/i);
+        if (!findConfirm()) {
+            menu.click();
+            const remove = await waitFor(() => document.querySelector('[data-test-id="delete-button"]') || byText('[role="menuitem"], .mat-mdc-menu-item, button', /^(Delete|Sil)$/i));
+            if (!remove) throw new Error('Gemini "Sil" bulunamadı');
+            remove.click();
+        }
+        const confirm = await waitFor(findConfirm);
         if (!confirm) throw new Error('Gemini onay düğmesi bulunamadı');
         confirm.click();
-        await wait(1500);
+        // Gemini silince boş sohbete geçer: adres değişene kadar bekle
+        await waitFor(() => S.chatId() !== id || null, 8000);
     }
     // Flow: projeyi Flow'un kendi menüsüyle sil (⋮ › Sil › Projeyi sil)
     async function hideFlow() {
@@ -378,25 +390,35 @@
         });
         if (!response.ok) throw new Error('ChatGPT ' + response.status);
     }
+    // Sekmeyi kapat; tarayıcı ilk seferde kapatmazsa birkaç kez daha dener
+    async function closeTab() {
+        sessionStorage.removeItem(KEY);
+        for (let i = 0; i < 5; i++) {
+            window.close();
+            await wait(1500);
+        }
+        say('✓ İş bitti. Sekme kendiliğinden kapanmadı, kendin kapatabilirsin.', 'ok');
+    }
     async function cleanUp(failText = '✓ Resim panele kaydedildi, ama sohbet silinemedi', closeAnyway = false) {
         let lastError = null;
+        let hadChat = false;
         for (let attempt = 0; attempt < 5; attempt++) {
             const id = S.chatId();
             try {
-                if (!id) throw new Error('sohbet bulunamadı');
+                if (!id) {
+                    // önceki deneme hata saydı ama sohbet aslında silindi (Gemini boş sayfaya geçti): işi bitmiş say
+                    if (hadChat && (gemini || flow)) return closeTab();
+                    throw new Error('sohbet bulunamadı');
+                }
+                hadChat = true;
                 await hide(id);
-                sessionStorage.removeItem(KEY);
-                window.close();
-                return;
+                return closeTab();
             } catch (error) {
                 lastError = error;
-                await new Promise((resolve) => setTimeout(resolve, 3000));
+                await wait(3000);
             }
         }
-        if (closeAnyway) {
-            sessionStorage.removeItem(KEY);
-            window.close();
-        }
+        if (closeAnyway) return closeTab();
         say(failText + ' (' + (lastError?.message || 'hata') + '). Sekmeyi kendin kapatabilirsin.', 'error');
     }
 
