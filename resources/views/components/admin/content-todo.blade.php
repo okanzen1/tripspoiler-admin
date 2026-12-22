@@ -37,7 +37,11 @@
         @if ($items->count() > 9)
             <details class="group mt-1.5">
                 <summary class="cursor-pointer list-none text-xs font-semibold text-amber-800 hover:underline group-open:hidden">{{ __('Tümünü göster (:count)', ['count' => $items->count()]) }}</summary>
-                <ul class="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">{!! $items->slice(9)->map($row)->implode('') !!}</ul>
+                {{-- En fazla 200 satır: binlerce satır basınca sayfa MB'larca büyüyüp saniyelerce geç açılıyordu --}}
+                <ul class="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">{!! $items->slice(9, 200)->map($row)->implode('') !!}</ul>
+                @if ($items->count() > 209)
+                    <p class="mt-1.5 text-xs text-slate-500">{{ __('… ve :n tane daha. Listeden tamamladıkça sıradakiler görünür.', ['n' => $items->count() - 209]) }}</p>
+                @endif
             </details>
         @endif
     </div>
