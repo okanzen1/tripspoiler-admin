@@ -43,7 +43,7 @@ class Queues
      */
     public static function translationKeys(): array
     {
-        return once(fn () => rescue(fn () => \Illuminate\Support\Facades\Cache::remember('queues:translation-keys', 15, function () {
+        return once(fn () => rescue(fn () => \Illuminate\Support\Facades\Cache::remember('queues:translation-keys', 60, function () {
             $types = array_flip(array_map('class_basename', \App\Services\Translation\ModelTranslator::TYPES)); // Blog => blog
             $keys = [];
             foreach (DB::table('jobs')->where('payload', 'like', '%Translate%')->orderBy('id')->limit(5000)->pluck('payload') as $payload) {

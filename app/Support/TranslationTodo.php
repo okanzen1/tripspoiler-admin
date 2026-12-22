@@ -33,6 +33,13 @@ class TranslationTodo
 
     private static ?Collection $all = null;
 
+    /** Hızlı arama dizinleri (27 bin kayıtta her satır için listeyi baştan taramak sayfaları saniyelerce yavaşlatıyordu) */
+    private static ?Collection $queued = null;
+
+    private static ?array $index = null;
+
+    private static array $counts = [];
+
     /**
      * @return Collection<int, array{type: string, id: int, url: string, title: string, locales: int}>
      */
@@ -62,7 +69,7 @@ class TranslationTodo
     /** Çevirisi eksik ama zaten çeviri sırasında bekleyen / şu an çevrilen kayıtlar */
     public static function queued(): Collection
     {
-        return self::all()->filter(fn ($item) => self::isQueued($item))->values();
+        return self::$queued ??= self::all()->filter(fn ($item) => self::isQueued($item))->values();
     }
 
     /** Sıradakiler dahil bütün eksikler */
@@ -83,14 +90,16 @@ class TranslationTodo
     /** Kayıt değişti: liste arka planda yeniden hesaplanacak (panel:refresh-counters) */
     public static function forget(): void
     {
-        self::$items = self::$all = null;
+        self::$items = self::$all = self::$queued = self::$index = null;
+        self::$counts = [];
         StaleCache::invalidate(self::CACHE);
     }
 
     /** Zamanlayıcıdan: eskimişse yeniden hesapla */
     public static function refresh(bool $force = false): bool
     {
-        self::$items = self::$all = null;
+        self::$items = self::$all = self::$queued = self::$index = null;
+        self::$counts = [];
 
         return StaleCache::refresh(self::CACHE, fn () => self::safeBuild(), $force);
     }
@@ -109,7 +118,7 @@ class TranslationTodo
     public static function count(string ...$types): int
     {
         // aktivite / blog: kendi SSS'leri de sayılır
-        return self::items()->filter(fn ($item) => in_array($item['type'], $types, true)
+        return self::$counts[implode(',', $types)] ??= self::items()->filter(fn ($item) => in_array($item['type'], $types, true)
             || ($item['parent'] ?? null) && in_array(strtok($item['parent'], ':'), array_diff($types, ['faq']), true))->count();
     }
 
@@ -143,12 +152,33 @@ class TranslationTodo
     /** Bu kayıt (ya da SSS'leri) çeviri sırasında mı */
     public static function inQueue(string $type, int|string|null $id): bool
     {
-        return $id !== null && self::queued()->contains(fn ($item) => $item['type'] === $type && $item['id'] == $id || ($item['parent'] ?? null) === $type . ':' . $id);
+        return $id !== null && isset(self::index()['queued'][$type . ':' . $id]);
     }
 
     public static function has(string $type, int|string|null $id): bool
     {
-        return $id !== null && self::items()->contains(fn ($item) => $item['type'] === $type && $item['id'] == $id || ($item['parent'] ?? null) === $type . ':' . $id);
+        return $id !== null && isset(self::index()['missing'][$type . ':' . $id]);
+    }
+
+    /** "tür:numara" → var; kaydın kendisi ya da SSS'leri (parent) eksikse kayıt da işaretlenir */
+    private static function index(): array
+    {
+        if (self::$index === null) {
+            $build = function (Collection $items) {
+                $keys = [];
+                foreach ($items as $item) {
+                    $keys[$item['type'] . ':' . $item['id']] = true;
+                    if ($item['parent'] ?? null) {
+                        $keys[$item['parent']] = true;
+                    }
+                }
+
+                return $keys;
+            };
+            self::$index = ['missing' => $build(self::items()), 'queued' => $build(self::queued())];
+        }
+
+        return self::$index;
     }
 
     private static function build(): array
