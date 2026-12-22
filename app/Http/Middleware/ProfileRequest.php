@@ -23,6 +23,18 @@ class ProfileRequest
         if (!\App\Http\Controllers\ImageCenterController::allowed()) {
             return $response;
         }
+        $parts = [];
+        if ($request->query('_prof') === 'parts') {
+            foreach ([
+                'translationTodo' => fn () => \App\Support\TranslationTodo::all()->count(),
+                'contentTodo' => fn () => \App\Support\ContentTodo::items()->count(),
+                'translationJobs' => fn () => count(\App\Support\TranslationJobs::active()),
+            ] as $name => $fn) {
+                $t = microtime(true);
+                $n = $fn();
+                $parts[$name] = round((microtime(true) - $t) * 1000) . 'ms n=' . $n;
+            }
+        }
         $log = DB::getQueryLog();
         $db = array_sum(array_column($log, 'time'));
         usort($log, fn ($a, $b) => $b['time'] <=> $a['time']);
@@ -32,6 +44,8 @@ class ProfileRequest
             'db' => round($db),
             'queries' => count($log),
             'top' => $top,
+            'parts' => $parts,
+            'mem' => round(memory_get_peak_usage() / 1048576) . 'MB',
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         return $response;
