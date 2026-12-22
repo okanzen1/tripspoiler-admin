@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      6.2
+// @version      6.3
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
@@ -13,6 +13,8 @@
 // @grant        GM_openInTab
 // @grant        window.close
 // @grant        GM_setClipboard
+// @grant        GM_notification
+// @grant        window.focus
 // @grant        unsafeWindow
 // @connect      admin.tripspoiler.com
 // @connect      127.0.0.1
@@ -158,6 +160,35 @@
             ask.style.cssText = 'position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:2147483647;max-width:560px;padding:16px 22px;border-radius:16px;background:#7c3aed;color:#fff;font:600 16px/1.45 system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.45);text-align:center';
             ask.textContent = 'TripSpoiler: tarif kutuya yazıldı (panoda da var). Kutuya tıklayıp Enter\'a bas. Resim gelince panele kendiliğinden kaydedilir, sekme kapanır.';
             document.body.append(ask);
+            ding();
+        }
+        // Flow açıldı, Enter bekleniyor: sesli haber ver. Tarayıcı sayfanın kendi sesini engelleyebildiği için
+        // hem kısa bir "dıt dıt" çalınır hem de sistem bildirimi (Mac bildirim sesiyle) gösterilir.
+        function ding() {
+            try {
+                const audio = new (window.AudioContext || window.webkitAudioContext)();
+                const beep = (at, freq) => {
+                    const osc = audio.createOscillator();
+                    const gain = audio.createGain();
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.0001, audio.currentTime + at);
+                    gain.gain.exponentialRampToValueAtTime(0.4, audio.currentTime + at + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + at + 0.35);
+                    osc.connect(gain).connect(audio.destination);
+                    osc.start(audio.currentTime + at);
+                    osc.stop(audio.currentTime + at + 0.4);
+                };
+                audio.resume().catch(() => {});
+                beep(0, 880);
+                beep(0.45, 1175);
+            } catch {
+                // ses çalınamazsa bildirim yeter
+            }
+            try {
+                GM_notification({ title: 'TripSpoiler · Flow', text: 'Tarif hazır: Flow sekmesinde Enter\'a bas.', silent: false, timeout: 15000, onclick: () => window.focus() });
+            } catch {
+                // bildirim izni yoksa sadece mor kutu görünür
+            }
         }
         const timer = setInterval(trySend, 300);
         const onShow = () => { if (!document.hidden) setTimeout(trySend, 300); };
