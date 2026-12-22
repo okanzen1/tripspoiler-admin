@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      6.1
+// @version      6.2
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
@@ -74,7 +74,7 @@
         user: '[data-message-author-role="user"]',
         answer: '[data-message-author-role="assistant"]',
         input: '#prompt-textarea, .ProseMirror',
-        chatId: () => location.pathname.match(/^\/c\/([\w-]+)/)?.[1] || null,
+        chatId: () => location.pathname.match(/(?:^|\/)c\/([\w-]+)/)?.[1] || null, // proje içindeki sohbet de: /g/…/c/…
         busyText: /Görsel oluşturuluyor|Görüntü oluşturuluyor|Creating image|Generating image/i,
     };
     const inChat = () => !!S.chatId();
@@ -399,7 +399,7 @@
         }
         say('✓ İş bitti. Sekme kendiliğinden kapanmadı, kendin kapatabilirsin.', 'ok');
     }
-    async function cleanUp(failText = '✓ Resim panele kaydedildi, ama sohbet silinemedi', closeAnyway = false) {
+    async function cleanUp(failText = '✓ Resim panele kaydedildi, ama sohbet silinemedi') {
         let lastError = null;
         let hadChat = false;
         for (let attempt = 0; attempt < 5; attempt++) {
@@ -418,8 +418,9 @@
                 await wait(3000);
             }
         }
-        if (closeAnyway) return closeTab();
-        say(failText + ' (' + (lastError?.message || 'hata') + '). Sekmeyi kendin kapatabilirsin.', 'error');
+        // sohbet silinemese de sekme açık kalmasın (resim zaten panelde)
+        say(failText + ' (' + (lastError?.message || 'hata') + '). Sekme kapatılıyor…', 'error');
+        return closeTab();
     }
 
     // ChatGPT resim yerine hata yazdı (ör. "rate limit", "couldn't generate"): panele bildir, sohbeti sil, sekmeyi kapat.
@@ -439,7 +440,7 @@
         } catch {
             // panel 6 dk sonra kendisi vazgeçer
         }
-        setTimeout(() => cleanUp(NAME + ' hata verdi, panele bildirildi ama sohbet silinemedi', true), 1500);
+        setTimeout(() => cleanUp(NAME + ' hata verdi, panele bildirildi ama sohbet silinemedi'), 1500);
     }
     // Açılışta birkaç saniye görünüp kaybolan kırmızı uyarı ("limitine ulaştın" vb.): görünür görünmez yakala
     const LIMIT_TEXT = /limit(ine|e)? ulaşt|sınır(ına|a|ınıza|ınız)? ulaşt|limit for today|reached (your|the|our)?.{0,40}limit|rate limit|too many requests|çok fazla istek/i;
