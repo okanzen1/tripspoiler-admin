@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      6.6
+// @version      6.7
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
@@ -38,14 +38,49 @@
         document.documentElement.dataset.tsHelper = GM_info.script.version; // panel betiğin kurulu olduğunu görsün
         document.addEventListener('tripspoiler-open', (event) => {
             if (typeof event.detail === 'string' && /^https:\/\/(chatgpt\.com|gemini\.google\.com|flow\.google\.com)\//.test(event.detail)) {
-                // Gemini arka sekmede uyuyor (tarifi yazıyor ama sekmeye bakılmadan üretmiyor): Gemini öne açılır, ChatGPT arkada kalır.
-                // Flow'da Enter'a kullanıcı basar: Flow da öne açılır.
-                GM_openInTab(event.detail, { active: /^https:\/\/(gemini|flow)\.google\.com\//.test(event.detail), insert: true });
+                // 6.7: her araç panelden AYRI bir pencerede açılır (panel penceresi rahat kalsın, sekme önüne atlamasın).
+                // Gemini ekranda görünmezse üretmiyor: pencereler sağ kenarda basamaklı durur, biri öbürünü tam örtmez.
+                // Chrome açılır pencereyi engellerse (sitede izin yoksa) eskisi gibi sekmede açılır ve panelde uyarı çıkar.
+                if (!openWindow(event.detail)) {
+                    GM_openInTab(event.detail, { active: /^https:\/\/(gemini|flow)\.google\.com\//.test(event.detail), insert: true });
+                    popupHint();
+                }
                 // Flow'da Enter'a kullanıcı basacak: sesli haber ver. Ses panelden çalınır (Flow sekmesi yeni açıldığı için
                 // Chrome orada sesi engelliyor; panelde daha önce tıklandığı için çalabiliyor).
                 if (/^https:\/\/flow\.google\.com\//.test(event.detail)) setTimeout(() => panelDing(), 2500);
             }
         });
+        function openWindow(url) {
+            const engine = /gemini\.google/.test(url) ? 'gemini' : /flow\.google/.test(url) ? 'flow' : 'chatgpt';
+            const step = { flow: 0, gemini: 1, chatgpt: 2 }[engine];
+            const sw = screen.availWidth || 1440;
+            const sh = screen.availHeight || 900;
+            const width = Math.min(640, Math.round(sw * 0.45));
+            const height = Math.max(500, sh - 160);
+            const left = (screen.availLeft || 0) + sw - width - step * 80;
+            const top = (screen.availTop || 0) + step * 80;
+            let opened = null;
+            try {
+                opened = window.open(url, 'tripspoiler-' + engine, `popup=yes,width=${width},height=${height},left=${left},top=${top}`);
+            } catch {
+                opened = null;
+            }
+            if (!opened) return false;
+            try { opened.opener = null; } catch { /* yok say */ }
+            // açılan pencere öne geçer: panel penceresi yeniden öne alınır (yazdığın yer kaybolmasın).
+            // Flow'da Enter'a sen basacaksın: o pencere önde kalır.
+            if (engine !== 'flow') setTimeout(() => { try { window.focus(); } catch { /* yok say */ } }, 400);
+            return true;
+        }
+        function popupHint() {
+            if (document.getElementById('ts-popup-hint') || !document.body) return;
+            const box = document.createElement('div');
+            box.id = 'ts-popup-hint';
+            box.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:2147483647;max-width:380px;padding:14px 18px;border-radius:14px;background:#1e3a8a;color:#fff;font:500 14px/1.45 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer';
+            box.textContent = 'Resimlerin ayrı pencerede açılması için Chrome\'a izin ver: adres çubuğunun sağındaki "açılır pencere engellendi" simgesine bas › "Her zaman izin ver" › Bitti. (Kapatmak için tıkla)';
+            box.addEventListener('click', () => box.remove());
+            document.body.append(box);
+        }
         function panelDing() {
             try {
                 const audio = new (window.AudioContext || window.webkitAudioContext)();
@@ -294,8 +329,9 @@
     };
 
     // Flow: proje açıldıktan sonra resim gelene kadar "çalışıyor" sayılır
-    const busy = () => (flow ? inChat() && !images().length : (document.querySelector(S.stop)
-        || S.busyText.test(document.querySelector('main')?.innerText || '')));
+    // 6.7: düğmeye bakmak yetiyorsa yazıya hiç bakılmaz; bakılırsa da textContent (innerText bütün sayfayı yeniden ölçüp donduruyordu)
+    const busy = (shown = images()) => (flow ? inChat() && !shown.length : !!(document.querySelector(S.stop)
+        || S.busyText.test(document.querySelector('main')?.textContent || '')));
 
     // Üretilen resim. ChatGPT: alt "Oluşturulan görsel 1" / "Generated image 1", adresi sayfaya gömülü (blob:).
     // Gemini: cevabın içindeki büyük resim (googleusercontent ya da blob:)
@@ -502,20 +538,30 @@
     }
     // Açılışta birkaç saniye görünüp kaybolan kırmızı uyarı ("limitine ulaştın" vb.): görünür görünmez yakala
     const LIMIT_TEXT = /limit(ine|e)? ulaşt|sınır(ına|a|ınıza|ınız)? ulaşt|limit for today|reached (your|the|our)?.{0,40}limit|rate limit|too many requests|çok fazla istek/i;
-    new MutationObserver((records) => {
+    // 6.7: eklenen parçalar toplanır, yarım saniyede bir topluca bakılır (ChatGPT yazarken saniyede yüzlerce parça ekliyor;
+    // her birine anında bakmak sekmeyi donduruyordu). Büyük kutular atlanır: uyarı küçük bir kutudur.
+    let pendingNodes = [];
+    let checkTimer = 0;
+    const checkNodes = () => {
+        checkTimer = 0;
+        const nodes = pendingNodes;
+        pendingNodes = [];
         if (failing) return;
-        for (const record of records) {
-            for (const node of record.addedNodes) {
-                const element = node.nodeType === 1 ? node : node.parentElement;
-                if (!element || element.closest(S.user + ', ' + S.input)) continue;
-                const text = (element.textContent || '').trim();
-                if (text && text.length < 400 && LIMIT_TEXT.test(text)) {
-                    if (S.stop) document.querySelector(S.stop)?.click();
-                    return fail(NAME + ' sınırı: ' + text.slice(0, 140));
-                }
+        for (const node of nodes) {
+            const element = node.nodeType === 1 ? node : node.parentElement;
+            if (!element || !element.isConnected || element.childElementCount > 25 || element.closest(S.user + ', ' + S.input)) continue;
+            const text = (element.textContent || '').trim();
+            if (text && text.length < 400 && LIMIT_TEXT.test(text)) {
+                if (S.stop) document.querySelector(S.stop)?.click();
+                return fail(NAME + ' sınırı: ' + text.slice(0, 140));
             }
         }
-    }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    };
+    new MutationObserver((records) => {
+        if (failing || pendingNodes.length > 500) return;
+        for (const record of records) for (const node of record.addedNodes) pendingNodes.push(node);
+        if (pendingNodes.length && !checkTimer) checkTimer = setTimeout(checkNodes, 500);
+    }).observe(document.documentElement, { childList: true, subtree: true });
 
     const lastAnswer = () => [...document.querySelectorAll(S.answer)].pop();
     // Sayfadaki ChatGPT yazısı (bizim tarif ve yazı kutusu hariç): ret mesajı bazen "assistant" kutusunun dışında çıkıyor
@@ -588,24 +634,39 @@
     let last = '';
     let stable = 0;
     let missing = 0;
+    let tick = 0;
+    // Flow'un "son hakkın kaldı" yazısı: her kutunun yazısını okumak yerine sadece kısa yazı parçalarına bakılır
+    const flowLimitNote = () => {
+        const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (node.data.length < 500 && FLOW_LIMIT.test(node.data)) {
+                const box = node.parentElement?.closest('p, div') || node.parentElement;
+                const text = (box?.textContent || node.data).replace(/\s+/g, ' ').trim();
+                return text.length < 500 ? text : node.data.trim();
+            }
+        }
+        return null;
+    };
     setInterval(() => {
+        tick++;
         if (Date.now() - job.at > 6 * 3600 * 1000 || uploading || failing) return;
         // Flow: Enter'a 12 dk basılmadı (başında kimse yok): panele söyle, panel Flow sırasını bekletir, sekme kapanır
         if (flow && !inChat() && Date.now() - job.at > 12 * 60 * 1000) return fail('Flow: Enter\'a basılmadı (başında kimse yoktu)');
         if (!inChat()) return;
         // Flow "son hakkın kaldı / ≈4 saat sonra yenilenir" diye seçenek soruyor: hiçbir seçeneğe basılmaz,
         // panele sınır doldu denir (panel Flow sırasını bekletir, düğmeler açık kalır), sekme kapanır
-        if (flow && !images().length) {
-            const note = [...document.querySelectorAll('p, div')].find((el) => el.children.length <= 3 && FLOW_LIMIT.test(el.textContent || '') && (el.textContent || '').length < 500);
-            if (note) return fail('Flow sınırı doldu: ' + note.textContent.replace(/\s+/g, ' ').trim().slice(0, 280));
+        const shown = images(); // bu turda bir kez bakılır
+        if (flow && !shown.length && tick % 3 === 0) {
+            const note = flowLimitNote();
+            if (note) return fail('Flow sınırı doldu: ' + note.slice(0, 280));
         }
         // Gemini bazen resim bittikten sonra da "çalışıyor" görünüyor (sayfada gizli bir "Durdur" kalıyor): resim ekrandaysa beklemeyi bırak
-        const geminiReady = (gemini || flow) && images().length > 0;
+        const geminiReady = (gemini || flow) && shown.length > 0;
         if (geminiReady) seenBusy = true;
-        if (busy() && !geminiReady) {
+        if (!geminiReady && busy(shown)) {
             busySince = busySince || Date.now();
             // ChatGPT takıldı (4 dk'dır düşünüyor, resim yok): hata say, sohbeti sil, sekmeyi kapat
-            if (Date.now() - busySince > 4 * 60 * 1000 && !images().length) {
+            if (Date.now() - busySince > 4 * 60 * 1000 && !shown.length) {
                 if (S.stop) document.querySelector(S.stop)?.click();
                 return fail(NAME + ' takıldı, 4 dakikada resim üretmedi');
             }
@@ -615,7 +676,7 @@
             say('Resim bitince panele kendiliğinden kaydedilecek.');
             return;
         }
-        const newest = images().pop();
+        const newest = shown[shown.length - 1];
         const answer = lastAnswer();
         // Resim yok, ChatGPT yazıyla cevap verdi: hata yazısıysa hemen, değilse ≈30 sn sonra hata say
         if (!newest && answer && !answer.querySelector('img')) {

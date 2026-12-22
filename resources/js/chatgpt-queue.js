@@ -274,7 +274,7 @@ export function generate(entry, engine = current()) {
         toast(t(':engine sırasına alındı (:n. sırada). Öncekiler bitince bu kendiliğinden açılır.', { engine: name, n: ahead }));
     } else {
         toast(document.documentElement.dataset.tsHelper
-            ? t(':engine arka sekmede açıldı. Resim bitince buraya kendiliğinden gelir.', { engine: name })
+            ? t(':engine ayrı pencerede açıldı. Resim bitince buraya kendiliğinden gelir.', { engine: name })
             : t(':engine açıldı. Resim bitince buraya kendiliğinden gelir (betik güncelse); gelmezse kopyalayıp "Kopyaladığın resmi kaydet"e bas.', { engine: name }));
     }
     pump();
