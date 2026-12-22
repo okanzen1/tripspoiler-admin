@@ -16,7 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         // ChatGPT betiği (başka siteden) imzalı adresle resim gönderir: form anahtarı yok
         $middleware->validateCsrfTokens(except: ['chatgpt-resim/*']);
-        $middleware->web(append: [App\Http\Middleware\SetPanelLocale::class, App\Http\Middleware\AjaxRedirectToJson::class, App\Http\Middleware\MarkStaffDevice::class]);
+        $middleware->web(append: [App\Http\Middleware\SetPanelLocale::class, App\Http\Middleware\AjaxRedirectToJson::class, App\Http\Middleware\MarkStaffDevice::class, App\Http\Middleware\ProfileRequest::class]);
         // Ekip çerezi site tarafından da okunur (şifresiz): analitikte sayılmaz
         $middleware->encryptCookies(except: [App\Http\Middleware\MarkStaffDevice::COOKIE]);
     })
