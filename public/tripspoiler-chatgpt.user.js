@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      6.7
+// @version      6.8
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
@@ -38,49 +38,15 @@
         document.documentElement.dataset.tsHelper = GM_info.script.version; // panel betiğin kurulu olduğunu görsün
         document.addEventListener('tripspoiler-open', (event) => {
             if (typeof event.detail === 'string' && /^https:\/\/(chatgpt\.com|gemini\.google\.com|flow\.google\.com)\//.test(event.detail)) {
-                // 6.7: her araç panelden AYRI bir pencerede açılır (panel penceresi rahat kalsın, sekme önüne atlamasın).
-                // Gemini ekranda görünmezse üretmiyor: pencereler sağ kenarda basamaklı durur, biri öbürünü tam örtmez.
-                // Chrome açılır pencereyi engellerse (sitede izin yoksa) eskisi gibi sekmede açılır ve panelde uyarı çıkar.
-                if (!openWindow(event.detail)) {
-                    GM_openInTab(event.detail, { active: /^https:\/\/(gemini|flow)\.google\.com\//.test(event.detail), insert: true });
-                    popupHint();
-                }
+                // 6.8: HİÇBİR araç öne açılmaz (kullanıcı başka ekranda / başka sekmede yazarken çekip almasın).
+                // Hepsi arka sekmede açılır; Gemini arkadayken de üretsin diye o sekmede "ekrandasın" denir (aşağıda).
+                // Flow'da Enter'a kullanıcı basar: ses + bildirim gelir, bildirime tıklayınca Flow sekmesine gidilir.
+                GM_openInTab(event.detail, { active: false, insert: false });
                 // Flow'da Enter'a kullanıcı basacak: sesli haber ver. Ses panelden çalınır (Flow sekmesi yeni açıldığı için
                 // Chrome orada sesi engelliyor; panelde daha önce tıklandığı için çalabiliyor).
                 if (/^https:\/\/flow\.google\.com\//.test(event.detail)) setTimeout(() => panelDing(), 2500);
             }
         });
-        function openWindow(url) {
-            const engine = /gemini\.google/.test(url) ? 'gemini' : /flow\.google/.test(url) ? 'flow' : 'chatgpt';
-            const step = { flow: 0, gemini: 1, chatgpt: 2 }[engine];
-            const sw = screen.availWidth || 1440;
-            const sh = screen.availHeight || 900;
-            const width = Math.min(640, Math.round(sw * 0.45));
-            const height = Math.max(500, sh - 160);
-            const left = (screen.availLeft || 0) + sw - width - step * 80;
-            const top = (screen.availTop || 0) + step * 80;
-            let opened = null;
-            try {
-                opened = window.open(url, 'tripspoiler-' + engine, `popup=yes,width=${width},height=${height},left=${left},top=${top}`);
-            } catch {
-                opened = null;
-            }
-            if (!opened) return false;
-            try { opened.opener = null; } catch { /* yok say */ }
-            // açılan pencere öne geçer: panel penceresi yeniden öne alınır (yazdığın yer kaybolmasın).
-            // Flow'da Enter'a sen basacaksın: o pencere önde kalır.
-            if (engine !== 'flow') setTimeout(() => { try { window.focus(); } catch { /* yok say */ } }, 400);
-            return true;
-        }
-        function popupHint() {
-            if (document.getElementById('ts-popup-hint') || !document.body) return;
-            const box = document.createElement('div');
-            box.id = 'ts-popup-hint';
-            box.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:2147483647;max-width:380px;padding:14px 18px;border-radius:14px;background:#1e3a8a;color:#fff;font:500 14px/1.45 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer';
-            box.textContent = 'Resimlerin ayrı pencerede açılması için Chrome\'a izin ver: adres çubuğunun sağındaki "açılır pencere engellendi" simgesine bas › "Her zaman izin ver" › Bitti. (Kapatmak için tıkla)';
-            box.addEventListener('click', () => box.remove());
-            document.body.append(box);
-        }
         function panelDing() {
             try {
                 const audio = new (window.AudioContext || window.webkitAudioContext)();
@@ -102,11 +68,6 @@
                 setTimeout(() => audio.close().catch(() => {}), 2000);
             } catch {
                 // ses çalınamazsa bildirim yeter
-            }
-            try {
-                GM_notification({ title: 'TripSpoiler · Flow', text: 'Flow açıldı: tarif kutuda, Enter\'a bas.', silent: false, timeout: 15000 });
-            } catch {
-                // bildirim izni yoksa
             }
         }
         return;
@@ -148,6 +109,26 @@
     const inChat = () => !!S.chatId();
 
     const params = new URLSearchParams(location.search);
+
+    // 6.8: panelin açtığı sekme arkada dursa da sayfa kendini "ekranda" sansın (Gemini arka sekmede üretmiyordu;
+    // eskiden bu yüzden öne açılıyordu ve kullanıcıyı yazdığı yerden çekip alıyordu). Sadece panelin açtığı sekmelerde.
+    if (params.has('tsauto') || params.has('tsup') || sessionStorage.getItem('tripspoiler-job') || sessionStorage.getItem('tripspoiler-send')) {
+        try {
+            const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+            const proto = page.Document.prototype;
+            Object.defineProperty(proto, 'hidden', { get: () => false, configurable: true });
+            Object.defineProperty(proto, 'visibilityState', { get: () => 'visible', configurable: true });
+            Object.defineProperty(proto, 'webkitHidden', { get: () => false, configurable: true });
+            proto.hasFocus = () => true;
+            const swallow = (event) => event.stopImmediatePropagation();
+            page.document.addEventListener('visibilitychange', swallow, true);
+            page.document.addEventListener('webkitvisibilitychange', swallow, true);
+            page.addEventListener('blur', swallow, true);
+            page.addEventListener('pagehide', (event) => { if (event.persisted) swallow(event); }, true);
+        } catch {
+            // olmazsa da iş yürür; Gemini arkada yavaş kalabilir
+        }
+    }
     // Gemini adresten tarif almaz: panel tarifi tsq ile yollar. Gemini adresi değiştirebildiği için hemen saklanır.
     if ((gemini || flow) && params.has('tsauto')) {
         sessionStorage.setItem('tripspoiler-send', JSON.stringify({ q: params.get('tsq') || '', at: Date.now() }));
@@ -227,6 +208,12 @@
             ask.textContent = 'TripSpoiler: tarif kutuya yazıldı (panoda da var). Kutuya tıklayıp Enter\'a bas. Resim gelince panele kendiliğinden kaydedilir, sekme kapanır.';
             document.body.append(ask);
             ding();
+            // Bildirime tıklayınca bu Flow sekmesine gidilir (sekme kendiliğinden öne gelmez)
+            try {
+                GM_notification({ title: 'TripSpoiler · Flow', text: 'Flow hazır: tarif kutuda. Tıkla, sekmeye git, Enter\'a bas.', silent: false, timeout: 20000, onclick: () => { try { window.focus(); } catch { /* yok say */ } } });
+            } catch {
+                // bildirim izni yoksa
+            }
         }
         // Flow açıldı, Enter bekleniyor: sesli haber ver. Tarayıcı sayfanın kendi sesini engelleyebildiği için
         // hem kısa bir "dıt dıt" çalınır hem de sistem bildirimi (Mac bildirim sesiyle) gösterilir.
