@@ -67,6 +67,13 @@ const load = () => {
     return { running: [], waiting: [], failed: {}, paused: {}, done: { day: new Date().toDateString() }, tried: {} };
 };
 
+// Salt okunur kopya: kartlar / zil / satırlar saniyede onlarca kez sorar; sıra büyükse (1000+ iş) her seferinde
+// baştan okumak paneli kilitliyordu. Sıra değişince (kaydedince ya da başka sekme değiştirince) yeniden okunur.
+// Dikkat: peek()'in verdiği nesne DEĞİŞTİRİLMEZ; değiştirip kaydedecek olan load() kullanır.
+let cached = null;
+const peek = () => (cached ??= load());
+window.addEventListener('storage', (event) => { if (event.key === STORE || event.key === null) cached = null; });
+
 // "6 saat 35 dakika sonra" → bekleme süresi (+2 dk pay); okunamazsa 1 saat
 function waitFrom(text) {
     const hours = /(\d+)\s*(saat|hours?|hrs?)\b/i.exec(text);
@@ -78,7 +85,7 @@ function waitFrom(text) {
 const clock = (ms) => new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 const pausedFor = (queue, engine) => (queue.paused[engine] || 0) > Date.now();
 
-const paint = (queue = load()) => rows.forEach((row, key) => {
+const paint = (queue = peek()) => rows.forEach((row, key) => {
     const entry = queue.waiting.find((other) => other.key === key);
     const running = queue.running.find((other) => other.key === key);
     if (running) row.busy(engineOf(running));
@@ -97,7 +104,11 @@ const save = (queue) => {
         if (entry.statusUrl === entry.key) delete entry.statusUrl; // aynısı: iki kez saklanmasın
     }));
     try {
-        localStorage.setItem(STORE, JSON.stringify(queue));
+        const raw = JSON.stringify(queue);
+        // değişmediyse yazma: her yazış öbür panel sekmelerini de baştan okumaya zorlar (sıra 4 sn'de bir dönüyor)
+        if (raw === localStorage.getItem(STORE)) return true;
+        localStorage.setItem(STORE, raw);
+        cached = null;
     } catch {
         toast(t('Sıra tarayıcı hafızasına sığmadı, eklenemedi. Önce bir kısmının bitmesini bekle ya da daha azını ekle.'), true);
         return false;
@@ -295,14 +306,14 @@ export function generateMany(entries, force = false, engine = current()) {
 
 /** Toplu üretimde alınabilecekler: sırada olmayan ve 12 saatte denenmemiş olanlar */
 export function untried(keys, force = false) {
-    const queue = load();
+    const queue = peek();
     const taken = new Set([...queue.running, ...queue.waiting].map((entry) => entry.key));
     return keys.filter((key) => !taken.has(key) && (force || !(queue.tried[key] && Date.now() - queue.tried[key] < 12 * 3600 * 1000)));
 }
 
 /** Sırada ve üretilmekte olan resim sayısı; engine verilirse sadece o sıranın */
 export const queueSize = (engine = null) => {
-    const queue = load();
+    const queue = peek();
     return [...queue.running, ...queue.waiting].filter((entry) => !engine || engineOf(entry) === engine).length;
 };
 
@@ -365,7 +376,7 @@ function titleOf(entry) {
 
 /** Bir sıranın durumu (ChatGPT sırası / Gemini sırası kartı): şu an ne yapıyor, sınırda mı, kaç bekliyor, bugün kaç kaydetti */
 export function lane(engine) {
-    const queue = load();
+    const queue = peek();
     const running = queue.running.find((entry) => engineOf(entry) === engine);
     return {
         running: running ? (titleOf(running) || t('bir resim')) : null,
@@ -394,7 +405,7 @@ export function register(key, row) {
 
 /** Resim üretim merkezi: üretilenler ve sıradakiler (başlıkları ve sıralarıyla) */
 export function snapshot() {
-    const queue = load();
+    const queue = peek();
     return {
         running: queue.running.map((entry) => ({ key: entry.key, engine: engineOf(entry), title: titleOf(entry), startedAt: entry.startedAt })),
         waiting: queue.waiting.map((entry) => ({ key: entry.key, engine: engineOf(entry), title: titleOf(entry) })),
@@ -424,7 +435,7 @@ window.addEventListener('pagehide', () => {
 // Sırayı sadece site sahibinin hesabı yürütür (layout'ta <meta name="ts-images">); editörün tarayıcısı hiçbir şey açmaz
 if (document.querySelector('meta[name="ts-images"]')) {
     setInterval(pump, 4000);
-    if (load().running.length || load().waiting.length) pump();
+    if (peek().running.length || peek().waiting.length) pump();
 }
 
 /** İşin türü (blog, section, attraction, activity, partner_link): durum adresinden (/chatgpt-resim/{tür}/{id}/durum) */
@@ -432,7 +443,7 @@ export const typeOf = (key) => /\/chatgpt-resim\/([a-z_]+)\//.exec(key || '')?.[
 
 /** Bir sırada bu türden kaç iş var (üretilen + bekleyen) */
 export function countType(engine, type) {
-    const queue = load();
+    const queue = peek();
     return [...queue.running, ...queue.waiting].filter((entry) => engineOf(entry) === engine && typeOf(entry.key) === type).length;
 }
 

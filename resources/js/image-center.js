@@ -122,7 +122,10 @@ if (root) {
             html += '</ul>';
             if (waiting.length > SHOW) html += `<p class="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">${esc(t('… ve :n resim daha', { n: waiting.length - SHOW }))}</p>`;
         }
-        panel.innerHTML = html + '</div>';
+        html += '</div>';
+        if (panel.dataset.html === html) return; // değişmediyse dokunma (her saniye baştan çizmek sayfayı yoruyordu)
+        panel.dataset.html = html;
+        panel.innerHTML = html;
     };
 
     const draw = () => {
