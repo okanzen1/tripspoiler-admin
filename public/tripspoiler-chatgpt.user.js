@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      6.5
+// @version      6.6
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
@@ -214,11 +214,6 @@
                 beep(0.45, 1175);
             } catch {
                 // ses çalınamazsa bildirim yeter
-            }
-            try {
-                GM_notification({ title: 'TripSpoiler · Flow', text: 'Tarif hazır: Flow sekmesinde Enter\'a bas.', silent: false, timeout: 15000, onclick: () => window.focus() });
-            } catch {
-                // bildirim izni yoksa sadece mor kutu görünür
             }
         }
         const timer = setInterval(trySend, 300);
