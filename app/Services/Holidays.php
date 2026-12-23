@@ -82,8 +82,7 @@ class Holidays
         Setting::put(self::RESULT_KEY, json_encode($result));
         // Site önbelleğindeki ülke listesi hemen yenilensin (front: App\Support\Holidays). Site ile panel aynı
         // önbellek tablosunu farklı önekle kullanıyor; Cache::forget sitenin anahtarına ulaşmaz, satır doğrudan silinir.
-        Cache::forget('holidays:countries');
-        rescue(fn () => DB::table(config('cache.stores.database.table', 'cache'))->where('key', 'like', '%holidays:countries')->delete(), null, false);
+        self::clearSiteCache();
 
         return $result;
     }
@@ -125,6 +124,9 @@ class Holidays
         // Geçmiş yıllar artık gösterilmiyor
         DB::table('public_holidays')->where('year', '<', $years[0])->delete();
         DB::table('holiday_long_weekends')->where('year', '<', $years[0])->delete();
+
+        // Ülkeler hazır: sitenin listesi çeviriyi beklemeden yenilensin (İngilizce sayfalar hemen açılır)
+        self::clearSiteCache();
 
         return ['at' => time(), 'countries' => $done, 'holidays' => $total, 'translated' => $this->translateNames(), 'error' => null];
     }
@@ -253,6 +255,13 @@ class Holidays
         }
 
         return $count;
+    }
+
+    /** Sitenin önbellekteki ülke listesi (site ile panel aynı önbellek tablosunu farklı önekle kullanıyor) */
+    public static function clearSiteCache(): void
+    {
+        Cache::forget('holidays:countries');
+        rescue(fn () => DB::table(config('cache.stores.database.table', 'cache'))->where('key', 'like', '%holidays:countries')->delete(), null, false);
     }
 
     private function get(string $path): mixed
