@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * Var olan ilişki tablolarındaki eksikleri doldurur (hiçbir bağ silinmez, sadece eklenir):
  *  1) aktivite ↔ yer (activity_attraction): aktivitenin İngilizce başlığında yerin adı geçiyorsa (aynı şehir; uzun adlarda aynı ülke)
- *  2) blog → aktivite (activity_blog): hiç aktivitesi olmayan rehber yazısına en uygun 3 ürün
- *     (yazıda adı geçen yerlerin ürünleri + başlığı yazının başlığına benzeyen ürünler, yazının şehir(ler)inden)
- *  3) aktivite → blog: hiçbir yazıya bağlı olmayan ürün, kendi şehrinde ona en uygun yazıya eklenir (yazı başına en çok 6 ürün)
+ *  2) blog → aktivite (activity_blog): yazıya güçlü eşleşen aktif ürünler (en çok 6): yazının kendi ürünü (başlığı ürün adıyla
+ *     en az 2 ayırt edici kelimede örtüşür) ve başlıkta adı geçen yerin ürünleri. Zayıf eşleşme eklenmez; bloğu henüz yazılmamış
+ *     ürün başka yazıya konmaz.
  * İlk çalışmada hepsi; sonra saatte bir yalnızca son çalışmadan beri eklenen / değişen kayıtlar (panelde elle kaldırılan bağ geri gelmez).
  */
 class RelationsFill extends Command
@@ -24,8 +24,6 @@ class RelationsFill extends Command
     protected $description = 'Blog, aktivite ve yer arasındaki eksik bağlantıları doldurur';
 
     private const LAST_RUN = 'relations-fill:last-run';
-
-    private const PLACED = 'relations-fill:placed-activities';
 
     private const STOP = ['the', 'and', 'with', 'from', 'tour', 'tours', 'trip', 'ticket', 'tickets', 'entry', 'guided', 'guide', 'private',
         'small', 'group', 'day', 'half', 'full', 'hour', 'hours', 'skip', 'line', 'optional', 'hotel', 'pickup', 'pick', 'transfer',
@@ -41,9 +39,7 @@ class RelationsFill extends Command
         'chapel', 'theatre', 'theater', 'opera', 'opera house', 'stadium', 'arena', 'lighthouse', 'waterfall', 'waterfalls', 'caves', 'cave',
         'harem', 'ruins', 'citadel', 'acropolis', 'port', 'marina', 'promenade', 'viewpoint', 'observatory', 'library', 'cemetery'];
 
-    /** blog başına hedef ürün sayısı (az olan tamamlanır) ve üst sınır (yetim ürün eklerken) */
-    private const BLOG_MIN = 3;
-
+    /** blog başına en çok ürün */
     private const BLOG_MAX = 6;
 
     /** bu puan ve üstü "güçlü eşleşme": başlıkta adı geçen yerin ürünü (3) veya başlığı yazıyla en az 2 kelime örtüşen ürün (4) */
@@ -127,14 +123,12 @@ class RelationsFill extends Command
         // 2) ve 3) blog ↔ aktivite
         $blogCities = DB::table('blog_city')->get()->groupBy('blog_id')->map(fn ($rows) => $rows->pluck('city_id')->all());
         $linkCount = DB::table('activity_blog')->select('blog_id', DB::raw('count(*) as n'), DB::raw('max(sort_order) as m'))->groupBy('blog_id')->get()->keyBy('blog_id');
-        $activityHasBlog = DB::table('activity_blog')->distinct()->pluck('activity_id')->flip();
         $blogLinked = DB::table('activity_blog')->get(['blog_id', 'activity_id'])->groupBy('blog_id')->map(fn ($rows) => $rows->pluck('activity_id')->all());
 
         $blogAdds = 0;
-        $activityBest = []; // activity_id => [score, blog_id]
         Blog::query()->where(fn ($q) => $q->whereNull('kind')->orWhere('kind', '!=', 'news'))
             ->get(['id', 'city_id', 'title', 'content', 'updated_at'])
-            ->each(function (Blog $blog) use ($blogCities, $blogLinked, $byCity, $placesByCity, $placeActivities, $activities, &$linkCount, &$activityBest, &$blogAdds, $since, $dry) {
+            ->each(function (Blog $blog) use ($blogCities, $blogLinked, $byCity, $placesByCity, $placeActivities, $activities, &$linkCount, &$blogAdds, $since, $dry) {
                 $cityIds = array_values(array_unique(array_filter(array_merge([$blog->city_id], $blogCities->get($blog->id, [])))));
                 if (!$cityIds) {
                     return; // şehri olmayan genel yazı
@@ -170,64 +164,28 @@ class RelationsFill extends Command
                 }
                 uksort($scores, fn ($a, $b) => [$scores[$b], $activities[$b]['popular'], -$activities[$b]['sort']] <=> [$scores[$a], $activities[$a]['popular'], -$activities[$a]['sort']]);
 
+                // 2) yazıya yalnızca güçlü eşleşen ürünler (yazının kendi ürünü: başlığı ürün adıyla örtüşür; ya da başlıkta adı geçen yerin ürünü).
+                //    Zayıf eşleşme eklenmez; bloğu henüz yazılmamış ürün başka yazıya konmaz (kendi yazısı gelince bağlanır).
+                //    Eski yazıya sadece yeni eklenen ürün girer (panelde elle kaldırılan bağ geri gelmez). En çok 6 ürün; var olanlar yerinde kalır.
                 $fresh = $since === null || $blog->updated_at?->timestamp > $since;
+                $pick = array_keys(array_filter($scores, fn ($s, $id) => $s >= self::STRONG && ($fresh || $activities[$id]['new']), ARRAY_FILTER_USE_BOTH));
                 $count = (int) ($linkCount[$blog->id]->n ?? 0);
-
-                // 2) yazıya uygun ürünleri ekle (var olanlar yerinde kalır, yenileri sona):
-                //    güçlü eşleşenlerin hepsi (başlıkta adı geçen yerin ürünü / başlığı yazıyla örtüşen ürün), en çok 6'ya kadar;
-                //    yazıda hâlâ 3'ten az ürün varsa daha zayıf eşleşenlerle (metinde adı geçen yerin ürünü) 3'e tamamlanır
-                if ($fresh && $count < self::BLOG_MAX) {
-                    $strong = array_keys(array_filter($scores, fn ($s) => $s >= self::STRONG));
-                    $want = max(min(count($strong), self::BLOG_MAX - $count), self::BLOG_MIN - $count);
-                    $pick = array_slice(array_keys($scores), 0, max(0, $want));
+                $pick = array_slice($pick, 0, max(0, self::BLOG_MAX - $count));
+                if ($pick) {
                     $start = $count ? (int) $linkCount[$blog->id]->m + 1 : 0;
-                    if ($pick && !$dry) {
+                    if (!$dry) {
                         DB::table('activity_blog')->insertOrIgnore(array_map(fn ($id, $i) => ['activity_id' => $id, 'blog_id' => $blog->id, 'sort_order' => $start + $i], $pick, array_keys($pick)));
                     }
-                    if ($pick) {
-                        $linkCount[$blog->id] = (object) ['n' => $count + count($pick), 'm' => $start + count($pick) - 1];
-                        $blogAdds += count($pick);
-                    }
-                }
-
-                // 3) için aday: bu yazı, ürünün en uygun yazısı mı (eski yazılar da aday: yeni ürün eski rehbere girebilsin)
-                foreach ($scores as $actId => $score) {
-                    if (!isset($activityBest[$actId]) || $score > $activityBest[$actId][0]) {
-                        $activityBest[$actId] = [$score, $blog->id];
-                    }
+                    $linkCount[$blog->id] = (object) ['n' => $count + count($pick), 'm' => $start + count($pick) - 1];
+                    $blogAdds += count($pick);
                 }
             });
         $this->info('Blog → aktivite: ' . $blogAdds . ' yeni bağ');
-
-        // 3) hiçbir yazıya bağlı olmayan aktif ürünü en uygun yazısına ekle (yazı başına en çok 6 ürün).
-        // Her ürün bir kez yerleştirilir: panelde elle kaldırılırsa geri gelmez (sonradan aktif olan ürün de yakalanır).
-        $placed = Cache::get(self::PLACED, []);
-        $placedSet = array_flip($placed);
-        $activityAdds = 0;
-        $linkedNow = DB::table('activity_blog')->distinct()->pluck('activity_id')->flip();
-        arsort($activityBest);
-        foreach ($activityBest as $actId => [$score, $blogId]) {
-            if ($activityHasBlog->has($actId) || $linkedNow->has($actId) || isset($placedSet[$actId])) {
-                continue;
-            }
-            $current = $linkCount[$blogId] ?? (object) ['n' => 0, 'm' => -1];
-            if ($current->n >= self::BLOG_MAX) {
-                continue;
-            }
-            if (!$dry) {
-                DB::table('activity_blog')->insertOrIgnore(['activity_id' => $actId, 'blog_id' => $blogId, 'sort_order' => $current->m + 1]);
-            }
-            $linkCount[$blogId] = (object) ['n' => $current->n + 1, 'm' => $current->m + 1];
-            $placed[] = $actId;
-            $activityAdds++;
-        }
-        $this->info('Aktivite → blog: ' . $activityAdds . ' yeni bağ');
         // Günlük rapor son satırı gösterir
-        $this->line(($dry ? 'Deneme — ' : '') . 'Yeni bağ: ' . count($newPlaceLinks) . ' ürün↔yer, ' . ($blogAdds + $activityAdds) . ' blog↔ürün');
+        $this->line(($dry ? 'Deneme — ' : '') . 'Yeni bağ: ' . count($newPlaceLinks) . ' ürün↔yer, ' . $blogAdds . ' blog↔ürün');
 
         if (!$dry) {
             Cache::forever(self::LAST_RUN, $startedAt->timestamp);
-            Cache::forever(self::PLACED, $placed);
         }
 
         return self::SUCCESS;
