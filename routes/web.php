@@ -289,6 +289,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::get('/indexnow', [\App\Http\Controllers\IndexNowController::class, 'index'])->name('indexnow.index');
     Route::post('/indexnow/simdi', [\App\Http\Controllers\IndexNowController::class, 'sync'])->middleware('throttle:6,1')->name('indexnow.sync');
     Route::post('/indexnow/hepsi', [\App\Http\Controllers\IndexNowController::class, 'resend'])->middleware('throttle:3,10')->name('indexnow.resend');
+    // Tatil Takvimi: sitedeki /holidays sayfalarının bilgisi, ayda bir kendiliğinden güncellenir (App\Services\Holidays)
+    Route::get('/tatil-takvimi', [\App\Http\Controllers\HolidayController::class, 'index'])->name('holidays.index');
+    Route::post('/tatil-takvimi/guncelle', [\App\Http\Controllers\HolidayController::class, 'sync'])->middleware('throttle:3,10')->name('holidays.sync');
     // Pinterest: bağlantı, pano, günlük sayı; yayındaki bloglar sırayla pin olarak gider (App\Services\Pinterest)
     Route::get('/pinterest', [\App\Http\Controllers\PinterestController::class, 'index'])->name('pinterest.index');
     Route::put('/pinterest/uygulama', [\App\Http\Controllers\PinterestController::class, 'saveApp'])->name('pinterest.app');

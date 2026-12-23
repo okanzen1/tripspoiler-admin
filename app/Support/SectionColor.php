@@ -36,6 +36,7 @@ class SectionColor
         'tumblr' => 'blue',
         'channels' => 'sky',
         'indexnow' => 'sky',
+        'holidays' => 'sky',
         'search-console' => 'emerald',
         'locations' => 'cyan',
         'countries' => 'cyan',
