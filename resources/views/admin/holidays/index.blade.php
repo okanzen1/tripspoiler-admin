@@ -30,7 +30,7 @@
                         @elseif ($lastAt)
                             {{ __('Son güncelleme: :date', ['date' => $lastAt->format('d.m.Y H:i')]) }}
                         @else
-                            {{ __('Henüz güncellenmedi; ilk güncelleme bir saat içinde kendiliğinden başlar.') }}
+                            {{ __('Tatil bilgisi henüz çekilmedi; birkaç dakika içinde kendiliğinden başlar (ya da "Şimdi güncelle"ye bas).') }}
                         @endif
                     </p>
                 </div>
