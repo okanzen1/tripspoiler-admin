@@ -4,8 +4,8 @@ import { t } from './i18n';
 import { logoSvg } from './engine-logos';
 
 const STORE = 'ts-image-engine';
-export const MODES = ['chatgpt', 'gemini', 'flow'];
-const NAMES = { chatgpt: 'ChatGPT', gemini: 'Gemini', flow: 'Flow' };
+export const MODES = ['chatgpt', 'gemini', 'flow', 'aimode'];
+const NAMES = { chatgpt: 'ChatGPT', gemini: 'Gemini', flow: 'Flow', aimode: 'AI Mode' };
 const listeners = new Set();
 
 /** Satır düğmesinin aracı: 'chatgpt' ya da 'gemini' */
@@ -25,9 +25,15 @@ window.addEventListener('storage', (event) => { if (event.key === STORE) listene
 // Tarifi seçilen araçta açacak adres. Sıradaki işler ChatGPT adresiyle saklanır (?q=…&tsauto=1&tsup=…); Gemini adresten
 // tarif almadığı için tarif ts-q ile gider, Gemini'yi betik doldurur.
 // Flow (Google Flow) da adresten tarif almaz: aynı biçimde flow.google.com/?tsq=… açılır; betik tarifi yazar, Enter'a kullanıcı basar.
+// AI Mode (Google Arama, udm=50) tarifi adresten alıp kendisi gönderir: google.com/search?udm=50&q=…&tsauto=1&tsup=…
 export function urlFor(url, engine) {
-    if ((engine !== 'gemini' && engine !== 'flow') || !url.startsWith('https://chatgpt.com/')) return url;
+    if ((engine !== 'gemini' && engine !== 'flow' && engine !== 'aimode') || !url.startsWith('https://chatgpt.com/')) return url;
     const params = new URL(url).searchParams;
+    if (engine === 'aimode') {
+        const out = new URLSearchParams({ udm: '50', q: params.get('q') || '', tsauto: '1' });
+        if (params.get('tsup')) out.set('tsup', params.get('tsup'));
+        return 'https://www.google.com/search?' + out.toString();
+    }
     const out = new URLSearchParams();
     // Flow varsayılan olarak her tarifte 2 resim yapar; biz 1 tanesini kullanıyoruz: 1 resim istenir (daha hızlı biter)
     out.set('tsq', (params.get('q') || '') + (engine === 'flow' ? ' Generate exactly 1 image (1x), not 2.' : ''));
@@ -40,6 +46,7 @@ const TONE = {
     chatgpt: 'bg-emerald-600 text-white hover:bg-emerald-700',
     gemini: 'bg-blue-600 text-white hover:bg-blue-700',
     flow: 'bg-violet-600 text-white hover:bg-violet-700',
+    aimode: 'bg-cyan-600 text-white hover:bg-cyan-700',
 };
 const icon = (engine, size) => logoSvg(engine, size);
 
@@ -53,7 +60,7 @@ export function engineSwitch(look = 'small') {
     const draw = () => {
         const now = current();
         const name = engineName(now);
-        const tip = t('Satırdaki resim düğmesi :name sırasına ekler · basınca değişir (ChatGPT → Gemini → Flow)', { name });
+        const tip = t('Satırdaki resim düğmesi :name sırasına ekler · basınca değişir (ChatGPT → Gemini → Flow → AI Mode)', { name });
         button.dataset.tip = tip;
         button.setAttribute('aria-label', tip);
         if (look === 'small') {
@@ -65,7 +72,7 @@ export function engineSwitch(look = 'small') {
                 + '<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-slate-900"></span><span class="block text-xs text-slate-500"></span></span>';
             const [title, sub] = button.querySelectorAll('.flex-1 > span');
             title.textContent = t('Resim aracı: :name', { name });
-            sub.textContent = t('Basınca değişir: ChatGPT → Gemini → Flow');
+            sub.textContent = t('Basınca değişir: ChatGPT → Gemini → Flow → AI Mode');
         } else {
             button.className = 'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm transition ' + TONE[now];
             button.innerHTML = icon(now, 'size-4') + '<span></span>';

@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
-// @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      6.9
+// @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de, Gemini'de ya da Google AI Mode'da kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
+// @version      7.0
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
+// @match        https://www.google.com/search*
 // @match        https://admin.tripspoiler.com/*
 // @match        http://127.0.0.1:8003/*
 // @match        http://localhost:8003/*
@@ -30,14 +31,20 @@
 // ==/UserScript==
 
 (function () {
-    const SITE = location.hostname === 'chatgpt.com' ? 'chatgpt' : location.hostname === 'gemini.google.com' ? 'gemini' : location.hostname === 'flow.google.com' ? 'flow' : null;
-    const NAME = { chatgpt: 'ChatGPT', gemini: 'Gemini', flow: 'Flow' }[SITE];
+    // 7.0: Google Arama'daki AI Mode (www.google.com/search?udm=50). Betik orada SADECE panelin açtığı sekmede çalışır;
+    // kullanıcının kendi Google aramalarına hiç dokunmaz.
+    if (location.hostname === 'www.google.com') {
+        const own = /[?&](tsup|tsauto)=/.test(location.search) || !!sessionStorage.getItem('tripspoiler-job');
+        if (!own) return;
+    }
+    const SITE = location.hostname === 'chatgpt.com' ? 'chatgpt' : location.hostname === 'gemini.google.com' ? 'gemini' : location.hostname === 'flow.google.com' ? 'flow' : location.hostname === 'www.google.com' ? 'aimode' : null;
+    const NAME = { chatgpt: 'ChatGPT', gemini: 'Gemini', flow: 'Flow', aimode: 'AI Mode' }[SITE];
 
     // ---------- 0) Panelde: "resim üret" ChatGPT'yi / Gemini'yi arka sekmede açsın (panel önde kalır) ----------
     if (!SITE) {
         document.documentElement.dataset.tsHelper = GM_info.script.version; // panel betiğin kurulu olduğunu görsün
         document.addEventListener('tripspoiler-open', (event) => {
-            if (typeof event.detail === 'string' && /^https:\/\/(chatgpt\.com|gemini\.google\.com|flow\.google\.com)\//.test(event.detail)) {
+            if (typeof event.detail === 'string' && /^https:\/\/(chatgpt\.com|gemini\.google\.com|flow\.google\.com|www\.google\.com\/search)/.test(event.detail)) {
                 // 6.8: HİÇBİR araç öne açılmaz (kullanıcı başka ekranda / başka sekmede yazarken çekip almasın).
                 // Hepsi arka sekmede açılır; Gemini arkadayken de üretsin diye o sekmede "ekrandasın" denir (aşağıda).
                 // Flow'da Enter'a kullanıcı basar: ses + bildirim gelir, bildirime tıklayınca Flow sekmesine gidilir.
@@ -78,7 +85,18 @@
     // Google Flow: "Oluşturmaya başla"ya ve Enter'a sadece gerçek bir insan basabiliyor (Google'ın robot kontrolü; betiğin
     // tıklamasını yok sayıyor). Betik tarifi kutuya yazar ve panoya kopyalar, Enter'a kullanıcı basar; gerisi otomatik.
     const flow = SITE === 'flow';
-    const S = flow ? {
+    // AI Mode: tarif adresle (q=) gider, Google kendisi gönderir; betik sadece resmi alır, kaydeder, sohbeti siler.
+    const aimode = SITE === 'aimode';
+    const S = aimode ? {
+        box: 'ts-none-box',
+        send: null,
+        stop: null,
+        user: 'ts-none-user',
+        answer: 'ts-none-answer',
+        input: 'textarea',
+        chatId: () => 'aimode', // AI Mode adresinde sohbet numarası yok: sekme tek sohbettir
+        busyText: /$^/,
+    } : flow ? {
         box: '.ProseMirror[contenteditable="true"]',
         send: null, // betik basamaz
         stop: null,
@@ -171,7 +189,7 @@
             send = null;
         }
         if (send && Date.now() - send.at > (flow ? 15 : 5) * 60 * 1000) send = null;
-    } else if (params.has('tsauto')) {
+    } else if (params.has('tsauto') && !aimode) { // AI Mode tarifi adresten kendisi gönderir
         send = { q: params.get('q') || '' };
     }
 
@@ -304,7 +322,8 @@
             const json = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(params.get('tsup')), (c) => c.charCodeAt(0))));
             const old = JSON.parse(sessionStorage.getItem(KEY) || 'null');
             // Gemini adresteki tsup'u silmez: sayfa yenilenince aynı iş baştan başlamasın (resim iki kez gitmesin)
-            if (!old || old.u !== json.u) sessionStorage.setItem(KEY, JSON.stringify({ ...json, at: Date.now(), chat: null, sent: [] }));
+            // AI Mode: tarif saklanır (hata yazısını tariften ayırmak ve silinecek sohbeti tanımak için)
+            if (!old || old.u !== json.u) sessionStorage.setItem(KEY, JSON.stringify({ ...json, ...(aimode ? { q: params.get('q') || '' } : {}), at: Date.now(), chat: null, sent: [] }));
         } catch {
             // bozuk iş: yok say
         }
@@ -347,13 +366,24 @@
 
     // Flow: proje açıldıktan sonra resim gelene kadar "çalışıyor" sayılır
     // 6.7: düğmeye bakmak yetiyorsa yazıya hiç bakılmaz; bakılırsa da textContent (innerText bütün sayfayı yeniden ölçüp donduruyordu)
-    const busy = (shown = images()) => (flow ? inChat() && !shown.length : !!(document.querySelector(S.stop)
+    const busy = (shown = images()) => ((flow || aimode) ? inChat() && !shown.length : !!(document.querySelector(S.stop)
         || S.busyText.test(document.querySelector('main')?.textContent || '')));
 
     // Üretilen resim. ChatGPT: alt "Oluşturulan görsel 1" / "Generated image 1", adresi sayfaya gömülü (blob:).
     // Gemini: cevabın içindeki büyük resim (googleusercontent ya da blob:)
     // Flow: kitaplıktaki resim kutuları (her biri data-media-id taşır; ekrandaki 512 px, büyüğü "İndir" ile alınır)
-    const images = () => (flow
+    // AI Mode: üretilen resim alt="Yapay zekayla üretilmiş görüntü" / "AI-generated image" (data: adresli, 1344 px).
+    // Altındaki "ilham için gerçek fotoğraflar" başka alt yazılı ve küçük: onlar ASLA alınmaz.
+    // Aynı resmin bir de lens.usercontent kopyası var: sayfaya gömülü (data:) olan tercih edilir, indirmesi sorunsuz.
+    const aiImages = () => {
+        const all = [...document.querySelectorAll('img')].filter((img) => img.complete && img.naturalWidth >= 800
+            && /yapay zekayla (üretilmiş|oluşturulmuş)|ai[- ]generated|generated (by|with) ai/i.test(img.alt || ''));
+        const inline = all.filter((img) => /^(data|blob):/.test(img.currentSrc || img.src));
+        return inline.length ? inline : all;
+    };
+    const images = () => (aimode
+        ? aiImages()
+        : flow
         ? [...document.querySelectorAll('flow-image-tile img[data-media-id]')].filter((img) => img.complete && img.naturalWidth >= 200)
         : gemini
         ? [...document.querySelectorAll('model-response img, generated-image img, single-image img')].filter((img) => img.complete && img.naturalWidth >= 500 && !img.closest(S.user))
@@ -423,7 +453,7 @@
     // Resmi panelin istediği boyuta getir: oranı tutmayan kenarlar ortadan kırpılır.
     // Gemini sağ alt köşeye küçük yıldız işareti koyabiliyor: resmin sağından ve altından %4 kesilir, işaret görünmez.
     async function fit(image) {
-        const trim = gemini ? 0.04 : 0;
+        const trim = (gemini || aimode) ? 0.04 : 0; // AI Mode da köşeye işaret koyabilir
         const sw = image.width * (1 - trim);
         const sh = image.height * (1 - trim);
         const scale = Math.max(job.w / sw, job.h / sh);
@@ -488,7 +518,42 @@
         confirm.click();
         await wait(1500);
     }
+    // AI Mode: sohbet adreste yok; kenardaki "Son" listesinde bu sekmenin açtığı sohbet aranır.
+    // Google başlığı sonradan değiştiriyor (ör. "Best Rooftop Bars Lisbon"), o yüzden sayfa açılırken listede OLMAYAN
+    // ya da başlığı tarifle başlayan EN ÜSTTEKİ sohbet seçilir. Emin olunamazsa hiçbir şey silinmez (kullanıcının sohbetleri).
+    const aiMenus = () => [...document.querySelectorAll('button[aria-label]')]
+        .map((button) => ({ button, label: (button.getAttribute('aria-label') || '').match(/^(.+) için diğer seçenekler$|^More options for (.+)$/) }))
+        .filter((row) => row.label)
+        .map((row) => ({ button: row.button, title: (row.label[1] || row.label[2]).trim() }));
+    let aiBefore = null; // sayfa açılırken listede olan sohbetler
+    if (aimode) {
+        const wanted = (job?.q || '').replace(/\s+/g, ' ').slice(0, 25);
+        const snap = setInterval(() => {
+            const rows = aiMenus();
+            if (!rows.length) return;
+            aiBefore = new Set(rows.filter((row) => !wanted || !row.title.replace(/\s+/g, ' ').startsWith(wanted)).map((row) => row.title));
+            clearInterval(snap);
+        }, 300);
+        setTimeout(() => clearInterval(snap), 60000);
+    }
+    async function hideAimode() {
+        const prompt = (job?.q || '').replace(/\s+/g, ' ');
+        const rows = aiMenus();
+        const top = rows[0];
+        const ours = top && (prompt && prompt.startsWith(top.title.replace(/\s+/g, ' ').replace(/…$/, ''))
+            || (aiBefore && !aiBefore.has(top.title)));
+        if (!ours) throw new Error('AI Mode sohbeti emin olunamadı, silinmedi');
+        top.button.click();
+        const remove = await waitFor(() => [...document.querySelectorAll('[role="menuitem"]')].find((el) => el.offsetParent !== null && /^(Sil|Delete)$/i.test(el.textContent.trim())));
+        if (!remove) throw new Error('AI Mode "Sil" bulunamadı');
+        remove.click();
+        const confirm = await waitFor(() => [...document.querySelectorAll('button, [role="button"]')].filter((el) => el.offsetParent !== null && !el.closest('[role="menu"]') && /^(Sil|Delete)$/i.test(el.textContent.trim())).pop());
+        if (!confirm) throw new Error('AI Mode onay düğmesi bulunamadı');
+        confirm.click();
+        await wait(2000);
+    }
     async function hide(id) {
+        if (aimode) return hideAimode();
         if (flow) return hideFlow();
         if (gemini) return hideGemini(id);
         const session = await (await fetch('https://chatgpt.com/api/auth/session', { credentials: 'include' })).json();
@@ -517,7 +582,7 @@
             try {
                 if (!id) {
                     // önceki deneme hata saydı ama sohbet aslında silindi (Gemini boş sayfaya geçti): işi bitmiş say
-                    if (hadChat && (gemini || flow)) return closeTab();
+                    if (hadChat && (gemini || flow || aimode)) return closeTab();
                     throw new Error('sohbet bulunamadı');
                 }
                 hadChat = true;
@@ -664,6 +729,25 @@
         }
         return null;
     };
+    // AI Mode'un hata / sınır yazısı (bizim tarifin kendisi sayılmaz: tarif kutusundaki yazı tarifin bir parçasıdır)
+    const AIMODE_ERROR = /geçici olarak kullanılamıyor|temporarily unavailable|higher than usual demand|daha fazla talep|limit(ine|e)? ulaşt|sınır(ına|a)? ulaşt|reached (your|the)?.{0,30}limit|can.t (create|generate|make) (that|this|images?)|unable to (create|generate)|oluşturamıyorum|oluşturamadım|üretemiyorum|daha sonra tekrar deneyin|try again later/i;
+    const aimodeNote = () => {
+        const prompt = (job.q || '').replace(/\s+/g, ' ');
+        const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const text = node.data.replace(/\s+/g, ' ').trim();
+            if (!text || text.length > 400 || !AIMODE_ERROR.test(text)) continue;
+            if (prompt && prompt.includes(text)) continue;
+            const el = node.parentElement;
+            if (!el || el.closest('script, style, textarea, [contenteditable="true"]')) continue;
+            // sayfada gizli bekleyen uyarılar ("Panoya kopyalanamadı. Daha sonra tekrar deneyin.") sayılmaz: sadece görünen yazı
+            if (!(el.checkVisibility ? el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) : el.offsetParent !== null)) continue;
+            const box = node.parentElement?.closest('p, div') || node.parentElement;
+            const whole = (box?.textContent || text).replace(/\s+/g, ' ').trim();
+            return whole.length < 400 ? whole : text;
+        }
+        return null;
+    };
     setInterval(() => {
         tick++;
         if (Date.now() - job.at > 6 * 3600 * 1000 || uploading || failing) return;
@@ -677,8 +761,13 @@
             const note = flowLimitNote();
             if (note) return fail('Flow sınırı doldu: ' + note.slice(0, 280));
         }
+        // AI Mode resim yerine yazı verdi ("yoğunluk nedeniyle geçici olarak kullanılamıyor", sınır vb.): panele söyle
+        if (aimode && !shown.length && tick % 2 === 0) {
+            const note = aimodeNote();
+            if (note) return fail(note.slice(0, 300));
+        }
         // Gemini bazen resim bittikten sonra da "çalışıyor" görünüyor (sayfada gizli bir "Durdur" kalıyor): resim ekrandaysa beklemeyi bırak
-        const geminiReady = (gemini || flow) && shown.length > 0;
+        const geminiReady = (gemini || flow || aimode) && shown.length > 0;
         if (geminiReady) seenBusy = true;
         if (!geminiReady && busy(shown)) {
             busySince = busySince || Date.now();

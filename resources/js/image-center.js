@@ -27,8 +27,8 @@ if (root) {
         const old = have && latest && parseFloat(have) < parseFloat(latest);
         const tone = !have ? 'bg-red-50 text-red-800 ring-red-200' : old ? 'bg-amber-50 text-amber-900 ring-amber-200' : 'bg-emerald-50 text-emerald-800 ring-emerald-200';
         const text = !have ? t('Bu tarayıcıda betik kurulu değil (ya da Tampermonkey kapalı). Resimler kendiliğinden kaydedilmez.')
-            : old ? t('Betik eski (kurulu :have, güncel :latest). Flow için güncelle: Tampermonkey sayfasında "Güncelle"ye bas, sonra bu sayfayı yenile.', { have, latest })
-            : t('Betik kurulu ve güncel (:have). ChatGPT, Gemini ve Flow hazır.', { have });
+            : old ? t('Betik eski (kurulu :have, güncel :latest). Flow ve AI Mode için güncelle: Tampermonkey sayfasında "Güncelle"ye bas, sonra bu sayfayı yenile.', { have, latest })
+            : t('Betik kurulu ve güncel (:have). ChatGPT, Gemini, Flow ve AI Mode hazır.', { have });
         if (scriptBox.dataset.key === tone + text) return;
         scriptBox.dataset.key = tone + text;
         scriptBox.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-sm ring-1 ${tone}"><p class="font-medium">${esc(text)}</p>`
@@ -41,8 +41,9 @@ if (root) {
         chatgpt: { icon: 'from-emerald-500 to-emerald-700', ring: 'ring-emerald-200', num: 'text-emerald-600', run: 'bg-emerald-50/70', head: 'bg-emerald-50/50' },
         gemini: { icon: 'from-blue-500 to-indigo-600', ring: 'ring-blue-200', num: 'text-blue-600', run: 'bg-blue-50/70', head: 'bg-blue-50/50' },
         flow: { icon: 'from-violet-500 to-purple-700', ring: 'ring-violet-200', num: 'text-violet-600', run: 'bg-violet-50/70', head: 'bg-violet-50/50' },
+        aimode: { icon: 'from-cyan-500 to-cyan-700', ring: 'ring-cyan-200', num: 'text-cyan-600', run: 'bg-cyan-50/70', head: 'bg-cyan-50/50' },
     };
-    const BADGE = { chatgpt: 'bg-emerald-100 text-emerald-800', gemini: 'bg-blue-100 text-blue-800', flow: 'bg-violet-100 text-violet-800' };
+    const BADGE = { chatgpt: 'bg-emerald-100 text-emerald-800', gemini: 'bg-blue-100 text-blue-800', flow: 'bg-violet-100 text-violet-800', aimode: 'bg-cyan-100 text-cyan-800' };
     const SHOW = 60;
     const lanesBox = root.querySelector('[data-ic-lanes]');
     const panels = Object.fromEntries(ENGINES.map((engine) => {
@@ -89,7 +90,7 @@ if (root) {
             + `<div class="flex items-center gap-4 p-5 ${c.head}">`
             + `<span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-sm ${c.icon}">${running ? svg(SPIN, 'size-6 animate-spin') : logoSvg(engine, 'size-6')}</span>`
             + `<div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h2 class="text-base font-semibold text-slate-900">${esc(t(':engine sırası', { engine: name }))}</h2><span class="rounded-full px-2 py-0.5 text-[11px] font-semibold ${state[1]}">${esc(state[0])}</span></div>`
-            + `<p class="mt-0.5 text-xs text-slate-500">${esc(info.pausedUntil ? (info.pauseText && engine === 'flow' ? info.pauseText : t('Günlük sınır dolu, saat :time\'de kendiliğinden devam eder.', { time: info.pausedUntil })) : engine === 'flow' ? t('Flow sekmesi öne açılır, tarif yazılı gelir: Enter\'a sen basarsın, gerisi kendiliğinden.') : t('Bu sıraya eklenen resimleri sadece :engine yapar, tek tek.', { engine: name }))}</p></div>`
+            + `<p class="mt-0.5 text-xs text-slate-500">${esc(info.pausedUntil ? (info.pauseText && (engine === 'flow' || engine === 'aimode') ? info.pauseText : t('Günlük sınır dolu, saat :time\'de kendiliğinden devam eder.', { time: info.pausedUntil })) : engine === 'flow' ? t('Flow sekmesi öne açılır, tarif yazılı gelir: Enter\'a sen basarsın, gerisi kendiliğinden.') : t('Bu sıraya eklenen resimleri sadece :engine yapar, tek tek.', { engine: name }))}</p></div>`
             + `<div class="flex shrink-0 gap-5 text-right"><div><b class="block text-3xl font-bold leading-none tabular-nums ${left ? c.num : 'text-slate-300'}">${left}</b><span class="text-[11px] text-slate-500">${esc(t('sırada'))}</span></div>`
             + `<div><b class="block text-3xl font-bold leading-none tabular-nums text-slate-700">${info.done}</b><span class="text-[11px] text-slate-500">${esc(t('bugün yapıldı'))}</span></div></div></div>`
             // düğmeler

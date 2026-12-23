@@ -14,12 +14,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Yönetim › Resim üretim merkezi: ChatGPT, Gemini ve Flow hangi gün ne kadar resim üretti, takıldı mı, hata verdi mi;
+ * Yönetim › Resim üretim merkezi: ChatGPT, Gemini, Flow ve AI Mode hangi gün ne kadar resim üretti, takıldı mı, hata verdi mi;
  * iki sıra (tarayıcıdaki sıra, resources/js/image-center.js), son işler (küçük resim + kayda bağlantı), betiği kur / güncelle.
  */
 class ImageCenterController extends Controller
 {
-    public const ENGINES = ['chatgpt' => 'ChatGPT', 'gemini' => 'Gemini', 'flow' => 'Flow'];
+    public const ENGINES = ['chatgpt' => 'ChatGPT', 'gemini' => 'Gemini', 'flow' => 'Flow', 'aimode' => 'AI Mode'];
 
     public function index(Request $request)
     {
@@ -49,6 +49,7 @@ class ImageCenterController extends Controller
                     'chatgpt' => (int) $mine->where('engine', 'chatgpt')->where('status', 'saved')->sum('total'),
                     'gemini' => (int) $mine->where('engine', 'gemini')->where('status', 'saved')->sum('total'),
                     'flow' => (int) $mine->where('engine', 'flow')->where('status', 'saved')->sum('total'),
+                    'aimode' => (int) $mine->where('engine', 'aimode')->where('status', 'saved')->sum('total'),
                     'problems' => (int) $mine->where('status', '!=', 'saved')->sum('total'),
                 ]);
             }

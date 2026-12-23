@@ -7,13 +7,16 @@ import { t } from './i18n';
 import { toast } from './toast';
 import { current, engineName, urlFor } from './image-engine';
 
-export const ENGINES = ['chatgpt', 'gemini', 'flow'];
+export const ENGINES = ['chatgpt', 'gemini', 'flow', 'aimode'];
 const SLOT_MS = 6 * 60 * 1000;
 // Flow kullanıcının Enter'ını bekler (betik 12 dk bekler): sıra 20 dk'dan önce vazgeçmez
 const slotFor = (engine) => (engine === 'flow' ? 20 * 60 * 1000 : SLOT_MS);
 // Flow'da Enter'a basılmadı (başında kimse yok): iş başa döner, Flow sırası kullanıcı "Şimdi dene" diyene kadar bekler
 const NO_ENTER = /Enter'a basılmadı/;
-const LIMIT = /sınır|limit|too many|çok fazla/i; // günlük sınır yazısını tanımak için
+const LIMIT = /sınır|limit|too many|çok fazla/i;
+// Geçici yoğunluk (AI Mode: "normalden daha fazla talep nedeniyle geçici olarak kullanılamıyor"): iş kaybolmaz, sıranın
+// başına döner; o sıra 30 dk bekleyip yeniden dener
+const BUSY = /geçici olarak kullanılamıyor|temporarily unavailable|higher than usual demand|daha fazla talep/i; // günlük sınır yazısını tanımak için
 const DAILY = /günlük|daily|saat sonra|hours?\b|yenilenecek|resets?\b|bugün|today|yarın|tomorrow/i; // günlük sınır: saatlerce açılmaz, sıra durur
 // 2026-12-20: sıra yeni anahtara taşındı (adresler kısaltılmış saklanır); eski anahtar bir kez taşınıp silinir.
 // Yeni lider anahtarı: yenilenmemiş eski panel sekmeleri yeni sırayı yürütmesin.
@@ -119,10 +122,10 @@ const save = (queue) => {
 
 // Bu sekmedeki betik bu aracı açabilir mi (Gemini 5.0'dan, Flow 6.0'dan beri). Betik yoksa ChatGPT/Gemini yeni sekmede açılır;
 // Flow betiksiz işe yaramaz (Enter sonrası resmi panele betik gönderir).
-export const MIN_HELPER = { chatgpt: 0, gemini: 5, flow: 6 };
+export const MIN_HELPER = { chatgpt: 0, gemini: 5, flow: 6, aimode: 7 };
 export function helperKnows(engine) {
     const helper = document.documentElement.dataset.tsHelper;
-    if (!helper) return engine !== 'flow';
+    if (!helper) return engine !== 'flow' && engine !== 'aimode'; // ikisi de resmi betik olmadan panele gönderemez
     return parseFloat(helper) >= (MIN_HELPER[engine] ?? 0);
 }
 
@@ -205,6 +208,13 @@ async function pump() {
                     queue.paused[engineKey] = Date.now() + 24 * 3600 * 1000;
                     queue.pauseText = { ...(queue.pauseText || {}), [engineKey]: t('Flow sekmesinde Enter\'a basılmadı. Başına geçince "Şimdi dene"ye bas.') };
                     toast(t('Flow sekmesinde Enter\'a basılmadı. Flow sırası bekliyor; başına geçince "Şimdi dene"ye bas.'), true);
+                } else if (failed && BUSY.test(status.error || '')) {
+                    queue.waiting.unshift({ key: entry.key, spec: entry.spec, url: entry.url, engine: engineKey });
+                    delete queue.tried[entry.key];
+                    const wasPaused = pausedFor(queue, engineKey);
+                    queue.paused[engineKey] = Date.now() + 30 * 60 * 1000;
+                    queue.pauseText = { ...(queue.pauseText || {}), [engineKey]: String(status.error || '').slice(0, 300) };
+                    if (!wasPaused) toast(t(':engine şu an yoğun, resim yapmıyor. Resim sırada kaldı; :engine sırası saat :time\'de yeniden dener.', { engine, time: clock(queue.paused[engineKey]) }), true);
                 } else if (failed && LIMIT.test(status.error || '') && DAILY.test(status.error || '')) {
                     // Günlük sınır: bu sıra söylenen saate kadar bekler (diğer sıra devam eder)
                     const wasPaused = pausedFor(queue, engineKey);

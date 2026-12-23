@@ -215,6 +215,7 @@ function quickRow(input) {
     const ICON_OPEN = logoSvg('chatgpt', 'size-[18px]');
     const ICON_GEMINI = logoSvg('gemini', 'size-[18px]');
     const ICON_FLOW = logoSvg('flow', 'size-[18px]');
+    const ICON_AIMODE = logoSvg('aimode', 'size-[18px]');
     const ICON_PASTE = svg('<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>');
     const ICON_BUSY = svg('<path d="M21 12a9 9 0 1 1-6.2-8.6"/>').replace('class="size-[18px]"', 'class="size-[18px] animate-spin"');
     const ICON_WAIT = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -229,13 +230,16 @@ function quickRow(input) {
     gem.type = 'button';
     const flw = document.createElement('button'); // mor = Flow ile üret (Flow'da Enter'a sen basarsın)
     flw.type = 'button';
-    const buttons = { chatgpt: open, gemini: gem, flow: flw };
-    const IDLE_ICON = { chatgpt: ICON_OPEN, gemini: ICON_GEMINI, flow: ICON_FLOW };
+    const aim = document.createElement('button'); // turkuaz = Google AI Mode ile üret
+    aim.type = 'button';
+    const buttons = { chatgpt: open, gemini: gem, flow: flw, aimode: aim };
+    const IDLE_ICON = { chatgpt: ICON_OPEN, gemini: ICON_GEMINI, flow: ICON_FLOW, aimode: ICON_AIMODE };
     // renkler: ChatGPT yeşil, Gemini mavi, Flow mor
     const HUE = {
         chatgpt: { busy: ' bg-emerald-700 text-white ring-2 ring-emerald-200', soft: ' bg-white text-emerald-600 ring-1 ring-slate-200 hover:bg-emerald-50', full: ' bg-emerald-600 text-white hover:bg-emerald-700' },
         gemini: { busy: ' bg-blue-700 text-white ring-2 ring-blue-200', soft: ' bg-white text-blue-600 ring-1 ring-slate-200 hover:bg-blue-50', full: ' bg-blue-600 text-white hover:bg-blue-700' },
         flow: { busy: ' bg-violet-700 text-white ring-2 ring-violet-200', soft: ' bg-white text-violet-600 ring-1 ring-slate-200 hover:bg-violet-50', full: ' bg-violet-600 text-white hover:bg-violet-700' },
+        aimode: { busy: ' bg-cyan-700 text-white ring-2 ring-cyan-200', soft: ' bg-white text-cyan-600 ring-1 ring-slate-200 hover:bg-cyan-50', full: ' bg-cyan-600 text-white hover:bg-cyan-700' },
     };
     const idleTip = (engine) => t(':engine ile resim üret', { engine: engineName(engine) });
     let state = 'idle';
@@ -264,7 +268,7 @@ function quickRow(input) {
     paste.setAttribute('aria-label', t('Kopyaladığın resmi kaydet'));
     pasteIdle();
     paint(input.dataset.aiHasImage !== undefined);
-    slot.append(open, gem, flw, paste);
+    slot.append(open, gem, flw, aim, paste);
 
     ['pointerenter', 'click'].forEach((type) => row.addEventListener(type, () => (active = input)));
     const setOpen = (icon, tip, next, engine = stateEngine) => { stateIcon = icon; stateTip = tip; state = next; stateEngine = HUE[engine] ? engine : 'chatgpt'; paint(); };
@@ -360,7 +364,7 @@ function quickRow(input) {
     async function upload() {
         const file = input.files?.[0];
         if (!file) return;
-        paste.disabled = open.disabled = gem.disabled = flw.disabled = true;
+        paste.disabled = open.disabled = gem.disabled = flw.disabled = aim.disabled = true;
         paste.innerHTML = ICON_BUSY;
         paste.dataset.tip = t('Kaydediliyor…');
         const body = new FormData();
@@ -376,7 +380,7 @@ function quickRow(input) {
             showSaved(data);
             toast(data.message || t('Kapak resmi kaydedildi.'));
         } catch (error) {
-            paste.disabled = open.disabled = gem.disabled = flw.disabled = false;
+            paste.disabled = open.disabled = gem.disabled = flw.disabled = aim.disabled = false;
             pasteIdle();
             toast(error.message || t('Resim kaydedilemedi, tekrar dene.'), true);
         }
@@ -404,7 +408,7 @@ function quickRow(input) {
                 badge.textContent = t('Kapak resmi var');
             }
             // düğmeler yerinde kalır: istersen yeniden üretip tekrar kaydedebilirsin
-            paste.disabled = open.disabled = gem.disabled = flw.disabled = false;
+            paste.disabled = open.disabled = gem.disabled = flw.disabled = aim.disabled = false;
             pasteIdle();
             input.value = '';
             paint(true);
@@ -480,12 +484,13 @@ function allButton(holder) {
 
     // İki ayrı sıra, her biri kendi kartında: başlık + durum + kalan sayısı, altta "eksikleri ekle" ve "durdur" düğmeleri.
     // ChatGPT yeşil, Gemini mavi. Bir sıraya eklenen resmi sadece o araç yapar.
-    const ENGINE_LIST = ['chatgpt', 'gemini', 'flow'];
+    const ENGINE_LIST = ['chatgpt', 'gemini', 'flow', 'aimode'];
     const SPIN = '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>';
     const TONE = {
         chatgpt: { icon: 'from-emerald-500 to-emerald-700', ring: 'ring-emerald-200', num: 'text-emerald-600', add: 'bg-emerald-600 hover:bg-emerald-700', soft: 'text-emerald-700 ring-emerald-200 hover:bg-emerald-50' },
         gemini: { icon: 'from-blue-500 to-indigo-600', ring: 'ring-blue-200', num: 'text-blue-600', add: 'bg-blue-600 hover:bg-blue-700', soft: 'text-blue-700 ring-blue-200 hover:bg-blue-50' },
         flow: { icon: 'from-violet-500 to-purple-700', ring: 'ring-violet-200', num: 'text-violet-600', add: 'bg-violet-600 hover:bg-violet-700', soft: 'text-violet-700 ring-violet-200 hover:bg-violet-50' },
+        aimode: { icon: 'from-cyan-500 to-cyan-700', ring: 'ring-cyan-200', num: 'text-cyan-600', add: 'bg-cyan-600 hover:bg-cyan-700', soft: 'text-cyan-700 ring-cyan-200 hover:bg-cyan-50' },
     };
     // Bu sayfanın türü (blog, rehber alanı, yer…): düğme yazıları "850 blog resmini ekle" gibi açık olsun
     const TYPE_NAMES = { blog: t('blog'), section: t('rehber'), attraction: t('yer'), activity: t('aktivite'), partner_link: t('partner linki') };
@@ -599,6 +604,10 @@ inputs.forEach((input) => {
             ${logoSvg('flow', 'size-4')}
             <span></span>
         </button>
+        <button type="button" data-ai-aimode class="${size} inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-700">
+            ${logoSvg('aimode', 'size-4')}
+            <span></span>
+        </button>
         <button type="button" data-ai-paste class="${size} inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1" /><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /></svg>
             <span></span>
@@ -607,6 +616,7 @@ inputs.forEach((input) => {
     const paste = buttons.content.querySelector('[data-ai-paste]');
     const gem = buttons.content.querySelector('[data-ai-gemini]');
     const flw = buttons.content.querySelector('[data-ai-flow]');
+    const aim = buttons.content.querySelector('[data-ai-aimode]');
     paste.querySelector('span').textContent = t('Kopyaladığın resmi yapıştır');
     paste.title = t('ChatGPT\'de / Gemini\'de resmi kopyala, burada Ctrl+V (Mac: Cmd+V) yap.');
 
@@ -621,6 +631,7 @@ inputs.forEach((input) => {
         open.querySelector('span').textContent = label2('chatgpt');
         gem.querySelector('span').textContent = label2('gemini');
         flw.querySelector('span').textContent = label2('flow');
+        aim.querySelector('span').textContent = label2('aimode');
     }
     if (tiles) {
         const tile = (button, tone, label) => {
@@ -634,23 +645,24 @@ inputs.forEach((input) => {
         tile(open, 'bg-gradient-to-br from-emerald-500 to-emerald-700', label2('chatgpt'));
         tile(gem, 'bg-gradient-to-br from-blue-500 to-indigo-600', label2('gemini'));
         tile(flw, 'bg-gradient-to-br from-violet-500 to-purple-700', label2('flow'));
+        tile(aim, 'bg-gradient-to-br from-cyan-500 to-cyan-700', label2('aimode'));
         tile(paste, 'bg-gradient-to-br from-amber-400 to-orange-500', t('Yapıştır'));
         hint.className = 'mt-2 text-[11px] text-slate-400';
     }
 
     if (slot) {
         slot.className = 'grid gap-2';
-        slot.append(open, gem, flw, paste, hint);
+        slot.append(open, gem, flw, aim, paste, hint);
     } else if (tiles) {
-        label.after(open, gem, flw, paste);
+        label.after(open, gem, flw, aim, paste);
         row.after(hint);
     } else if (row && row.classList.contains('flex')) {
-        label.after(open, gem, flw, paste); // Resim seç · ChatGPT · Gemini · Flow ile üret · Yapıştır (Kaldır en sonda kalır)
+        label.after(open, gem, flw, aim, paste); // Resim seç · ChatGPT · Gemini · Flow · AI Mode ile üret · Yapıştır (Kaldır en sonda kalır)
         row.after(hint);
     } else {
         const wrap = document.createElement('div');
         wrap.className = 'flex flex-wrap items-center gap-2';
-        wrap.append(open, gem, flw, paste);
+        wrap.append(open, gem, flw, aim, paste);
         (label ?? input).after(wrap);
         wrap.after(hint);
     }
@@ -660,7 +672,7 @@ inputs.forEach((input) => {
     const area = input.closest('[data-image-upload], [data-cover]') ?? block.parentElement?.parentElement;
     ['pointerenter', 'click'].forEach((type) => area?.addEventListener(type, () => (active = input)));
 
-    [['chatgpt', open], ['gemini', gem], ['flow', flw]].forEach(([engine, button]) => button.addEventListener('click', () => {
+    [['chatgpt', open], ['gemini', gem], ['flow', flw], ['aimode', aim]].forEach(([engine, button]) => button.addEventListener('click', () => {
         active = input;
         const prompt = promptFor(input);
         navigator.clipboard?.writeText(prompt).catch(() => {}); // açılmazsa elle yapıştırılabilsin
