@@ -67,6 +67,7 @@ class Holidays
             return ['at' => time(), 'countries' => 0, 'holidays' => 0, 'translated' => 0, 'error' => 'Güncelleme zaten sürüyor.'];
         }
         Cache::put(self::LOCK . ':running', true, 3 * 3600);
+        Setting::put('holidays_force', null);
 
         try {
             $result = $this->run($progress);

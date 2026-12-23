@@ -55,11 +55,13 @@ Schedule::command('social:publish')->everyMinute()->withoutOverlapping(10)->runI
 
 // Tatil Takvimi: resmi tatiller ve uzun hafta sonları ayda bir (bu yıl + gelecek yıl; App\Services\Holidays).
 // Saat başı bakılır, son güncelleme 30 günden eskiyse (ya da hiç yapılmadıysa: kurulumdan sonraki ilk saat) çalışır.
-Schedule::command('holidays:sync')->hourlyAt(53)->withoutOverlapping(180)
-    ->when(fn () => \Illuminate\Support\Facades\Schema::hasTable('public_holidays')
-        && (\App\Services\Holidays::last()['at'] ?? 0) < now()->subDays(30)->timestamp);
+// Panelde "Şimdi güncelle"ye basılınca (holidays_force) 5 dk içinde başlar. Ayrı süreçte çalışır (runInBackground):
+// çeviri molalarıyla ~1 saat sürer, diğer görevleri ve çeviri sırasını bekletmez.
+Schedule::command('holidays:sync')->everyFiveMinutes()->withoutOverlapping(180)->runInBackground()
+    ->when(fn () => \Illuminate\Support\Facades\Schema::hasTable('public_holidays') && !\App\Services\Holidays::running()
+        && (\App\Models\Setting::get('holidays_force') || (\App\Services\Holidays::last()['at'] ?? 0) < now()->subDays(30)->timestamp));
 // Çevirisi yarım kalan tatil adları (sunucu işi kestiyse, Google cevap vermediyse) bir ay beklemesin: saatte bir tamamlanır
-Schedule::command('holidays:sync --names')->hourlyAt(57)->withoutOverlapping(180)
+Schedule::command('holidays:sync --names')->hourlyAt(57)->withoutOverlapping(180)->runInBackground()
     ->when(fn () => \Illuminate\Support\Facades\Schema::hasTable('holiday_names') && !\App\Services\Holidays::running()
         && \Illuminate\Support\Facades\DB::table('holiday_names')->where(fn ($q) => $q->whereNull('translations')->orWhere('translations', 'not like', '%"zh"%'))->exists());
 

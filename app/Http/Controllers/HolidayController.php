@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Jobs\SyncHolidays;
+use App\Models\Setting;
 use App\Services\Holidays;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -44,7 +44,7 @@ class HolidayController extends Controller
             'countries' => $countries,
             'selected' => $selected,
             'last' => Holidays::last(),
-            'running' => Holidays::running() || DB::table('jobs')->where('payload', 'like', '%SyncHolidays%')->exists(),
+            'running' => Holidays::running() || (bool) Setting::get('holidays_force'),
             'holidayCount' => DB::table('public_holidays')->where('year', $year)->count(),
             'names' => $names,
             'untranslated' => $names ? DB::table('holiday_names')->whereNull('translations')->count() : 0,
@@ -52,13 +52,16 @@ class HolidayController extends Controller
         ]);
     }
 
-    /** Şimdi güncelle: arka plana alınır (bütün ülkeler birkaç dakika sürer) */
+    /**
+     * Şimdi güncelle: zamanlayıcı 5 dakika içinde ayrı süreçte başlatır (routes/console.php). Çeviri sırasına girmez;
+     * Google yorulmasın diye çeviri molalı, toplam ~1 saat sürer.
+     */
     public function sync()
     {
-        if (!Holidays::running() && !DB::table('jobs')->where('payload', 'like', '%SyncHolidays%')->exists()) {
-            SyncHolidays::dispatch();
+        if (!Holidays::running()) {
+            Setting::put('holidays_force', '1');
         }
 
-        return back()->with('success', __('Güncelleme başladı. Birkaç dakika sürer; bu sayfa kendiliğinden yenilenir.'));
+        return back()->with('success', __('Güncelleme 5 dakika içinde başlar. Ülkeler birkaç dakikada, tatil adlarının çevirisi (Google yorulmasın diye yavaş) yaklaşık 1 saatte biter; bu sayfa kendiliğinden yenilenir.'));
     }
 }
