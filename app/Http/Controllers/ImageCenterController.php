@@ -83,10 +83,10 @@ class ImageCenterController extends Controller
             $ids = $rows->pluck('model_id')->unique()->all();
             $models = match ($type) {
                 'blog' => Blog::whereIn('id', $ids)->get(),
-                'section' => CityGuideSection::whereIn('id', $ids)->get(),
+                'section' => CityGuideSection::with('city')->whereIn('id', $ids)->get(),
                 'attraction' => Attraction::whereIn('id', $ids)->get(),
                 'activity' => Activity::with(['images' => fn ($q) => $q->reorder()->latest('id')])->whereIn('id', $ids)->get(),
-                'partner_link' => PartnerLink::whereIn('id', $ids)->get(),
+                'partner_link' => PartnerLink::with('city')->whereIn('id', $ids)->get(),
                 default => collect(),
             };
             foreach ($models as $model) {
@@ -105,7 +105,17 @@ class ImageCenterController extends Controller
                     $model instanceof PartnerLink => route('partner-links.index'),
                     default => null,
                 }, null, false);
-                $out[$type . ':' . $model->getKey()] = ['thumb' => $thumb, 'edit' => $edit];
+                // Sitede göründüğü sayfa (İngilizce): rehber alanı ve partner linki şehir sayfasında görünür
+                $path = fn (string $kind, ?string $slug) => $slug ? config('site.url') . strtr(config("site.paths.{$kind}"), ['{locale}' => 'en', '{slug}' => $slug]) : null;
+                $site = rescue(fn () => match (true) {
+                    $model instanceof Blog => $path('blog', $model->slug),
+                    $model instanceof Activity => $path('activity', $model->slug),
+                    $model instanceof Attraction => $path('attraction', $model->slug),
+                    $model instanceof CityGuideSection => $path('city', $model->city?->slug),
+                    $model instanceof PartnerLink => $model->city ? $path('city', $model->city->slug) : config('site.url') . '/en/activities',
+                    default => null,
+                }, null, false);
+                $out[$type . ':' . $model->getKey()] = ['thumb' => $thumb, 'edit' => $edit, 'site' => $site];
             }
         }
 
