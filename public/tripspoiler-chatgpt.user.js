@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de ya da Gemini'de kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      6.8
+// @version      6.9
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
@@ -116,6 +116,36 @@
         try {
             const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
             const proto = page.Document.prototype;
+            const realHidden = Object.getOwnPropertyDescriptor(proto, 'hidden')?.get;
+            const reallyHidden = () => { try { return !!realHidden?.call(page.document); } catch { return false; } };
+            // 6.9: "ekrandasın" demek yetmiyor: Chrome arka sekmede ekran çizimini (requestAnimationFrame) hiç çalıştırmıyor,
+            // Gemini cevabı/resmi ekrana koymak için bunu bekleyip takılıyordu (sekmeye tıklayınca yürüyordu).
+            // Sekme gerçekten arkadayken çizim sırası zamanlayıcıyla yürütülür; öndeyken Chrome'un kendisi kullanılır.
+            const realRaf = page.requestAnimationFrame.bind(page);
+            const realCancel = page.cancelAnimationFrame.bind(page);
+            const fake = new Map();
+            let fakeId = 1e9;
+            page.requestAnimationFrame = function (callback) {
+                if (!reallyHidden()) return realRaf(callback);
+                const id = ++fakeId;
+                fake.set(id, page.setTimeout(() => { fake.delete(id); callback(page.performance.now()); }, 16));
+                return id;
+            };
+            page.cancelAnimationFrame = function (id) {
+                if (fake.has(id)) { page.clearTimeout(fake.get(id)); fake.delete(id); return; }
+                realCancel(id);
+            };
+            // Arka sekmede "tembel" (lazy) resimler hiç yüklenmiyor: hepsi hemen yüklensin
+            const eager = (root) => root.querySelectorAll?.('img[loading="lazy"]').forEach((img) => { img.loading = 'eager'; });
+            new MutationObserver((records) => {
+                for (const record of records) for (const node of record.addedNodes) {
+                    if (node.nodeType !== 1) continue;
+                    if (node.tagName === 'IMG' && node.loading === 'lazy') node.loading = 'eager';
+                    else eager(node);
+                }
+            }).observe(document.documentElement, { childList: true, subtree: true });
+            // Chrome uzun süre arkada kalan sekmeyi donduruyor; kilit tutan sekmeyi dondurmaz
+            try { navigator.locks?.request('tripspoiler-keep-awake', () => new Promise(() => {})); } catch { /* yok say */ }
             Object.defineProperty(proto, 'hidden', { get: () => false, configurable: true });
             Object.defineProperty(proto, 'visibilityState', { get: () => 'visible', configurable: true });
             Object.defineProperty(proto, 'webkitHidden', { get: () => false, configurable: true });
