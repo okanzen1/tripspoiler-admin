@@ -13,7 +13,7 @@ class SyncHolidays implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 1500;
+    public int $timeout = 3 * 3600;
 
     public function handle(Holidays $holidays): void
     {

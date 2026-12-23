@@ -30,6 +30,9 @@ class Holidays
     /** Tatil adı çevirisinde bağlam ipucu (çeviriden sonra iki noktaya kadar olan kısım atılır) */
     private const HINT = 'Public holiday: ';
 
+    /** Çeviri paketleri arası bekleme (saniye) */
+    private const TRANSLATE_PAUSE = 20;
+
     /** Çalışırken düğmeye tekrar basılırsa ikinci kez başlamasın */
     private const LOCK = 'holidays:sync';
 
@@ -59,11 +62,11 @@ class Holidays
      */
     public function sync(?\Closure $progress = null): array
     {
-        $lock = Cache::lock(self::LOCK, 3600);
+        $lock = Cache::lock(self::LOCK, 3 * 3600);
         if (!$lock->get()) {
             return ['at' => time(), 'countries' => 0, 'holidays' => 0, 'translated' => 0, 'error' => 'Güncelleme zaten sürüyor.'];
         }
-        Cache::put(self::LOCK . ':running', true, 3600);
+        Cache::put(self::LOCK . ':running', true, 3 * 3600);
 
         try {
             $result = $this->run($progress);
@@ -212,6 +215,10 @@ class Holidays
         foreach ($locales as $locale) {
             $todo = $all->filter(fn ($row) => blank((json_decode((string) $row->translations, true) ?: [])[$locale] ?? null))->values();
             foreach ($todo->chunk(60) as $chunk) {
+                // Google'ı yormamak için paketler arasında 20 sn (kullanıcı: hız değil güvenlik; ~150 paket ≈ 50 dk)
+                if ($count > 0) {
+                    sleep(self::TRANSLATE_PAUSE);
+                }
                 try {
                     // "Public holiday: …" ipucuyla çevrilir, sonra ipucu atılır: tek başına kısa ad yanlış anlaşılıyor
                     // ("Assumption Day" → "Varsayım Günü", "Whit Monday" → "Pazartesi"; ipucuyla "Göğe Kabul Günü")
