@@ -76,8 +76,10 @@ class Holidays
         }
 
         Setting::put(self::RESULT_KEY, json_encode($result));
-        // Site önbelleğindeki ülke listesi yenilensin (front: App\Support\Holidays)
+        // Site önbelleğindeki ülke listesi hemen yenilensin (front: App\Support\Holidays). Site ile panel aynı
+        // önbellek tablosunu farklı önekle kullanıyor; Cache::forget sitenin anahtarına ulaşmaz, satır doğrudan silinir.
         Cache::forget('holidays:countries');
+        rescue(fn () => DB::table(config('cache.stores.database.table', 'cache'))->where('key', 'like', '%holidays:countries')->delete(), null, false);
 
         return $result;
     }
@@ -213,11 +215,17 @@ class Holidays
                 try {
                     // "Public holiday: …" ipucuyla çevrilir, sonra ipucu atılır: tek başına kısa ad yanlış anlaşılıyor
                     // ("Assumption Day" → "Varsayım Günü", "Whit Monday" → "Pazartesi"; ipucuyla "Göğe Kabul Günü")
+                    // 60 ad tek istekte (satır satır): tek tek göndermek 747 ad × 11 dilde saatler sürüyordu
+                    $hinted = $chunk->map(fn ($row) => self::HINT . str_replace(["\r", "\n"], ' ', $row->name))->values()->all();
+                    $lines = preg_split('/\R/u', trim((string) ($translator->translate([implode("\n", $hinted)], $locale)[0] ?? '')));
+                    if (count($lines) !== count($hinted)) {
+                        $lines = $translator->translate($hinted, $locale); // satır sayısı tutmadıysa tek tek
+                    }
                     $out = array_map(function ($text) {
                         $parts = preg_split('/[:：]/u', (string) $text, 2);
 
                         return trim(count($parts) === 2 ? $parts[1] : $parts[0]);
-                    }, $translator->translate($chunk->map(fn ($row) => self::HINT . $row->name)->all(), $locale));
+                    }, $lines);
                 } catch (Throwable $e) {
                     report($e);
 
