@@ -53,13 +53,13 @@ Schedule::command('instagram:sync')->hourlyAt(23)->withoutOverlapping(15);
 // Sosyal medya: saati gelen planlı paylaşımlar Instagram / TikTok'a gider (Metricool yerine; bağlı platform yoksa hemen biter)
 Schedule::command('social:publish')->everyMinute()->withoutOverlapping(10)->runInBackground();
 
-// Tatil Takvimi: resmi tatiller ve uzun hafta sonları ayda bir (bu yıl + gelecek yıl; App\Services\Holidays).
-// Saat başı bakılır, son güncelleme 30 günden eskiyse (ya da hiç yapılmadıysa: kurulumdan sonraki ilk saat) çalışır.
+// Tatil Takvimi: resmi tatiller ve uzun hafta sonları haftada bir (bu yıl + gelecek yıl; App\Services\Holidays).
+// Son güncelleme 7 günden eskiyse (ya da hiç yapılmadıysa) çalışır; yalnızca yeni tatil adları çevrilir.
 // Panelde "Şimdi güncelle"ye basılınca (holidays_force) 5 dk içinde başlar. Ayrı süreçte çalışır (runInBackground):
 // çeviri molalarıyla ~1 saat sürer, diğer görevleri ve çeviri sırasını bekletmez.
 Schedule::command('holidays:sync')->everyFiveMinutes()->withoutOverlapping(180)->runInBackground()
     ->when(fn () => \Illuminate\Support\Facades\Schema::hasTable('public_holidays') && !\App\Services\Holidays::running()
-        && (\App\Models\Setting::get('holidays_force') || (\App\Services\Holidays::last()['at'] ?? 0) < now()->subDays(30)->timestamp));
+        && (\App\Models\Setting::get('holidays_force') || (\App\Services\Holidays::last()['at'] ?? 0) < now()->subDays(7)->timestamp));
 // Çevirisi yarım kalan tatil adları (sunucu işi kestiyse, Google cevap vermediyse) bir ay beklemesin: saatte bir tamamlanır
 Schedule::command('holidays:sync --names')->hourlyAt(57)->withoutOverlapping(180)->runInBackground()
     ->when(fn () => \Illuminate\Support\Facades\Schema::hasTable('holiday_names') && !\App\Services\Holidays::running()
@@ -76,6 +76,10 @@ Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('notifications')->
 
 // Menüdeki "çevirisi eksik" / "SEO'su eksik" sayıları: bir kayıt değiştiyse arka planda yeniden hesaplanır (panel beklemez)
 Schedule::command('panel:refresh-counters')->everyMinute()->withoutOverlapping(10)->runInBackground();
+
+// İlişkiler: blog ↔ aktivite ↔ yer arasındaki eksik bağlar (App\Console\Commands\RelationsFill). İlk çalışmada hepsi,
+// sonra saatte bir yalnızca yeni / değişen kayıtlar; hiçbir bağ silinmez
+Schedule::command('relations:fill')->hourlyAt(43)->withoutOverlapping(30);
 
 // Sıradaki işler (ör. Diller ve çeviri › toplu çeviri): her dakika işlenir, sırada iş yoksa hemen biter.
 // Paylaşımlı sunucuda sürekli çalışan kuyruk işçisi olmadığı için (cron: * * * * * php artisan schedule:run)

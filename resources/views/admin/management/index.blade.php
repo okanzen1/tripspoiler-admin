@@ -343,7 +343,7 @@
             [
                 'key' => 'holidays',
                 'title' => 'Tatil Takvimi',
-                'description' => 'Sitedeki ülke ülke resmi tatil ve uzun hafta sonu sayfaları; bilgi ayda bir kendiliğinden güncellenir.',
+                'description' => 'Sitedeki ülke ülke resmi tatil ve uzun hafta sonu sayfaları; bilgi haftada bir kendiliğinden güncellenir.',
                 'url' => route('holidays.index'),
                 'stat' => \Illuminate\Support\Facades\Schema::hasTable('public_holidays')
                     ? (($hl = \App\Services\Holidays::last()) && !$hl['error']

@@ -11,7 +11,7 @@
 
 @section('header')
     <x-admin.page-header :title="__('Tatil Takvimi')" :breadcrumb="['Yönetim' => route('management.index')]"
-        :description="__('Sitedeki Tatil Takvimi sayfalarının (tripspoiler.com/en/holidays) bilgisi: ülkelerin resmi tatilleri ve uzun hafta sonları. Ücretsiz Nager.Date servisinden ayda bir kendiliğinden güncellenir, tatil adları sitenin dillerine çevrilir. Elle yazılacak bir şey yok.')">
+        :description="__('Sitedeki Tatil Takvimi sayfalarının (tripspoiler.com/en/holidays) bilgisi: ülkelerin resmi tatilleri ve uzun hafta sonları. Ücretsiz Nager.Date servisinden haftada bir kendiliğinden güncellenir, tatil adları sitenin dillerine çevrilir. Elle yazılacak bir şey yok.')">
         <x-slot:icon><rect x="3" y="4.5" width="18" height="16" rx="2.5" /><path d="M3 9.5h18M8 3v3M16 3v3" /><path d="m12 12.2.9 1.9 2.1.3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2.1-.3z" /></x-slot:icon>
     </x-admin.page-header>
 @endsection
@@ -48,7 +48,7 @@
                 @foreach ([
                     [__('Tatil (:year)', ['year' => $year]), $fmt($holidayCount)],
                     [__('Çevrilen tatil adı'), $fmt($names - $untranslated) . ' / ' . $fmt($names)],
-                    [__('Otomatik güncelleme'), __('Ayda bir')],
+                    [__('Otomatik güncelleme'), __('Haftada bir')],
                     [__('Kaynak'), 'Nager.Date'],
                 ] as [$label, $value])
                     <div class="rounded-2xl bg-white/12 px-4 py-3 ring-1 ring-white/20">
