@@ -21,6 +21,9 @@ class Holidays
 {
     public const API = 'https://date.nager.at/api/v3';
 
+    /** Hiç gösterilmeyen ülkeler (kullanıcı kararı, 2026-12-23: İsrail tanıtılmaz). Kaynak eklese de çekilmez. */
+    public const EXCLUDED = ['IL'];
+
     /** Son çalışmanın özeti (Setting, JSON): at, countries, holidays, translated, error */
     public const RESULT_KEY = 'holidays_last_result';
 
@@ -91,7 +94,7 @@ class Holidays
         $total = 0;
         foreach ($countries as $country) {
             $code = strtoupper((string) ($country['countryCode'] ?? ''));
-            if (!preg_match('/^[A-Z]{2}$/', $code)) {
+            if (!preg_match('/^[A-Z]{2}$/', $code) || in_array($code, self::EXCLUDED, true)) {
                 continue;
             }
             $found = false;
@@ -109,6 +112,9 @@ class Holidays
                 $progress($code);
             }
         }
+
+        DB::table('public_holidays')->whereIn('country_code', self::EXCLUDED)->delete();
+        DB::table('holiday_long_weekends')->whereIn('country_code', self::EXCLUDED)->delete();
 
         // Geçmiş yıllar artık gösterilmiyor
         DB::table('public_holidays')->where('year', '<', $years[0])->delete();
