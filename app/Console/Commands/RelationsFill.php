@@ -25,6 +25,12 @@ class RelationsFill extends Command
 
     private const LAST_RUN = 'relations-fill:last-run';
 
+    /** eşleştirme kuralları değişince artırılır: bir sonraki çalışma bütün kayıtlara bakar */
+    private const RULES = 2;
+
+    /** yer adının sonundan atılabilen ekler ("Ephesus Ancient City" → "ephesus"; "Acropolis Museum" gibi adlara dokunulmaz) */
+    private const SUFFIXES = ['ancient city', 'archaeological site', 'ruins', 'national park', 'national marine park', 'nature park'];
+
     private const STOP = ['the', 'and', 'with', 'from', 'tour', 'tours', 'trip', 'ticket', 'tickets', 'entry', 'guided', 'guide', 'private',
         'small', 'group', 'day', 'half', 'full', 'hour', 'hours', 'skip', 'line', 'optional', 'hotel', 'pickup', 'pick', 'transfer',
         'your', 'for', 'into', 'including', 'included', 'best', 'travel', 'what', 'know', 'how', 'visit', 'visiting', 'tips', 'complete',
@@ -48,7 +54,7 @@ class RelationsFill extends Command
     public function handle(): int
     {
         $dry = (bool) $this->option('dry');
-        $since = $this->option('all') ? null : Cache::get(self::LAST_RUN);
+        $since = $this->option('all') || Cache::get('relations-fill:rules') !== self::RULES ? null : Cache::get(self::LAST_RUN);
         $startedAt = now();
 
         $cityCountry = DB::table('cities')->pluck('country_id', 'id')->all();
@@ -66,8 +72,10 @@ class RelationsFill extends Command
             'full' => preg_replace('/^the /', '', $this->norm((string) $a->getTranslation('name', 'en', false))),
             // şehrin kendi adı yer adı sayılmaz ("Monaco" yeri "… from Monaco" turlarının hepsine bağlanmasın)
             'variants' => array_values(array_diff($this->variants((string) $a->getTranslation('name', 'en', false)), [$cityNames[$a->city_id] ?? ''])),
+            'core' => $this->core(preg_replace('/^the /', '', $this->norm((string) $a->getTranslation('name', 'en', false)))),
             'new' => $since === null || $a->created_at?->timestamp > $since,
         ]);
+        $allCityNames = array_flip(array_filter($cityNames));
         // başka şehirden eşleşme için ad ülkede tek olmalı (iki "National Museum" varsa hangisi belli değil)
         $nameCount = $attractions->countBy(fn ($p) => $p['country'] . '|' . $p['full'])->all();
 
@@ -99,7 +107,10 @@ class RelationsFill extends Command
             if ($place['country'] && mb_strlen($place['full']) >= 10 && !in_array($place['full'], self::GENERIC, true)
                 && ($nameCount[$place['country'] . '|' . $place['full']] ?? 0) === 1 && $place['full'] !== ($cityNames[$place['city']] ?? '')) {
                 foreach ($byCountry->get($place['country'], collect()) as $act) {
-                    if ($act['city'] !== $place['city'] && ($place['new'] || $act['new']) && str_contains($act['title'], ' ' . $place['full'] . ' ')) {
+                    // tam ad ya da eki atılmış ad ("Ephesus in a Day from Istanbul" → Ephesus Ancient City); şehir adı olan kısa ad sayılmaz
+                    $core = $place['core'] && mb_strlen($place['core']) >= 6 && !isset($allCityNames[$place['core']]) ? $place['core'] : null;
+                    if ($act['city'] !== $place['city'] && ($place['new'] || $act['new'])
+                        && (str_contains($act['title'], ' ' . $place['full'] . ' ') || ($core && str_contains($act['title'], ' ' . $core . ' ')))) {
                         $newPlaceLinks[$act['id'] . ':' . $place['id']] = ['activity_id' => $act['id'], 'attraction_id' => $place['id']];
                     }
                 }
@@ -186,6 +197,7 @@ class RelationsFill extends Command
 
         if (!$dry) {
             Cache::forever(self::LAST_RUN, $startedAt->timestamp);
+            Cache::forever('relations-fill:rules', self::RULES);
         }
 
         return self::SUCCESS;
@@ -217,7 +229,28 @@ class RelationsFill extends Command
 
         // tam ad her zaman aranır; parçalardan genel kelimeler ("museum", "old town") atılır
         return collect($parts)->map(fn ($p) => preg_replace('/^the /', '', $this->norm($p)))
+            ->flatMap(function ($p) {
+                foreach (self::SUFFIXES as $suffix) {
+                    if (str_ends_with($p, ' ' . $suffix)) {
+                        return [$p, trim(mb_substr($p, 0, -mb_strlen($suffix)))];
+                    }
+                }
+
+                return [$p];
+            })
             ->filter(fn ($p) => mb_strlen($p) >= 5 && ($p === $full || !in_array($p, self::GENERIC, true)))->unique()->values()->all();
+    }
+
+    /** adın sonundaki genel eki atar ("ephesus ancient city" → "ephesus"); ek yoksa null */
+    private function core(string $full): ?string
+    {
+        foreach (self::SUFFIXES as $suffix) {
+            if (str_ends_with($full, ' ' . $suffix)) {
+                return trim(mb_substr($full, 0, -mb_strlen($suffix)));
+            }
+        }
+
+        return null;
     }
 
     private function mentions(string $paddedText, array $variants): bool
