@@ -31,6 +31,7 @@ class CronRuns
         'instagram:sync' => ['Instagram kutusu', 'Sitedeki Instagram sayılarını ve son paylaşımları çeker (saat başı)'],
         'indexnow:sync' => ['IndexNow', 'Yeni / değişen sayfaları Bing, Yandex\'e bildirir (saat başı)'],
         'gsc:sync' => ['Search Console', 'Google arama verisini panele çeker (her sabah)'],
+        'relations:fill' => ['Blog / ürün / yer eşleştirme', 'Yeni ürünleri bloglara ve yerlere bağlar (saat başı, :43)'],
         'wiki:refresh' => ['Popülerlik (Wikipedia)', 'Aktivitelerin ilgi puanını günceller (her gece)'],
         'queue:work' => ['Sıradaki işler', 'Çeviri ve e-posta gibi sıradaki işleri yapar (her dakika)'],
         'shop:relay' => ['Mağaza aracı maili', 'Mağaza taleplerini satıcıya iletir (her dakika)'],
