@@ -173,16 +173,18 @@
                                         @else
                                             <span class="text-slate-800">{{ $log->title ?: '#' . $log->model_id }}</span>
                                         @endif
+                                    </td>
+                                    <td class="whitespace-nowrap px-3 py-2 font-medium {{ $engineText[$log->engine] ?? 'text-emerald-700' }}">{{ $engines[$log->engine] ?? $log->engine }}</td>
+                                    <td class="whitespace-nowrap px-3 py-2">
+                                        <span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 {{ $info[1] }}">{{ __($info[0]) }}</span>
                                         @if ($target['site'] ?? null)
                                             <a href="{{ $target['site'] }}" target="_blank" rel="noopener" data-tip="{{ __('Sitede göründüğü sayfayı aç') }}"
-                                                class="ml-2 inline-flex items-center gap-1 rounded-md bg-brand-900 px-2 py-0.5 align-middle text-[11px] font-semibold text-white transition hover:bg-brand-700">
+                                                class="ml-1.5 inline-flex items-center gap-1 rounded-md bg-brand-900 px-2 py-0.5 align-middle text-[11px] font-semibold text-white transition hover:bg-brand-700">
                                                 <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg>
                                                 {{ __('Sitede gör') }}
                                             </a>
                                         @endif
                                     </td>
-                                    <td class="whitespace-nowrap px-3 py-2 font-medium {{ $engineText[$log->engine] ?? 'text-emerald-700' }}">{{ $engines[$log->engine] ?? $log->engine }}</td>
-                                    <td class="whitespace-nowrap px-3 py-2"><span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 {{ $info[1] }}">{{ __($info[0]) }}</span></td>
                                     <td class="max-w-md px-6 py-2 text-xs text-slate-500">{{ \Illuminate\Support\Str::limit((string) $log->message, 220) }}</td>
                                 </tr>
                             @endforeach
