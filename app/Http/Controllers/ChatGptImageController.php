@@ -44,6 +44,10 @@ class ChatGptImageController extends Controller
             return response()->json(['message' => $reason], 500);
         }
         Cache::forget(self::errorKey($type, $id));
+        // aktivite resim yeri (1-6) yapıldı: öbür Chrome profilinin sırası aynı yeri bir daha yapmasın (bkz. status → slot_done)
+        if ($slot = $request->integer('slot')) {
+            Cache::put(self::slotKey($type, $id, $slot), true, now()->addDays(3));
+        }
         self::log($request, $type, $model, 'saved');
 
         return response()->json(['message' => __('Kapak kaydedildi.'), 'url' => QuickCover::url($model)]);
@@ -90,6 +94,8 @@ class ChatGptImageController extends Controller
             // saniye cinsinden "en son ne zaman haber verdi" (saat farkı sorun olmasın diye sunucuda hesaplanır)
             'alive_ago' => $alive ? round((now()->getTimestampMs() - $alive['at']) / 1000, 1) : null,
             'closed' => (bool) ($alive['closed'] ?? false),
+            // aktivite: bu resim yeri son 3 günde (başka profilde de olsa) yapıldı mı
+            'slot_done' => $request->integer('slot') ? Cache::has(self::slotKey($type, $id, $request->integer('slot'))) : null,
             // betiğin resmi göndereceği imzalı adres: sıra bunu saklamaz, açarken buradan alır (6 saat geçerli, hep taze)
             'auto' => QuickCover::autoUrl($type, $id, $request->integer('slot') ?: null),
         ]);
@@ -98,6 +104,11 @@ class ChatGptImageController extends Controller
     private static function aliveKey(string $type, int $id): string
     {
         return "chatgpt-image-alive:{$type}:{$id}";
+    }
+
+    private static function slotKey(string $type, int $id, int $slot): string
+    {
+        return "chatgpt-image-slot:{$type}:{$id}:{$slot}";
     }
 
     private static function errorKey(string $type, int $id): string

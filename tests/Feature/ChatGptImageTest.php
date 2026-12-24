@@ -58,4 +58,18 @@ class ChatGptImageTest extends TestCase
         $this->post(route('quick-cover.store', ['attraction', $topkapi->id]), ['image' => UploadedFile::fake()->image('c.jpg', 1600, 900)], ['Accept' => 'application/json'])->assertUnauthorized();
         $this->post(QuickCover::autoUrl('attraction', $topkapi->id), ['image' => UploadedFile::fake()->image('c.jpg', 1600, 900)], ['Accept' => 'application/json'])->assertOk();
     }
+
+    public function test_saved_slot_is_marked_done_for_other_profiles(): void
+    {
+        Storage::fake('media');
+        $blog = Blog::create(['title' => ['en' => 'Rome tips'], 'slug' => 'rome-tips']);
+        $this->actingAs(User::factory()->create());
+        $status = fn (int $slot) => $this->getJson(route('chatgpt-image.status', ['blog', $blog->id, 'slot' => $slot]))->json('slot_done');
+
+        $this->assertFalse($status(3));
+        $this->post(QuickCover::autoUrl('blog', $blog->id, 3), ['image' => UploadedFile::fake()->image('c.jpg', 1600, 900)], ['Accept' => 'application/json'])->assertOk();
+        $this->assertTrue($status(3));
+        $this->assertFalse($status(4));
+        $this->assertNull($this->getJson(route('chatgpt-image.status', ['blog', $blog->id]))->json('slot_done'));
+    }
 }

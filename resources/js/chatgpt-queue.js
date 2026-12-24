@@ -148,7 +148,7 @@ async function statusOf(url) {
         if (!response.ok) return null;
         const data = await response.json();
         const aliveAt = data.alive_ago == null ? null : Date.now() - data.alive_ago * 1000;
-        return { url: data.url ?? '', errorAt: data.error_at ?? null, error: data.error ?? '', aliveAt, closed: !!data.closed, auto: data.auto ?? '' };
+        return { url: data.url ?? '', errorAt: data.error_at ?? null, error: data.error ?? '', aliveAt, closed: !!data.closed, slotDone: !!data.slot_done, auto: data.auto ?? '' };
     } catch {
         return null;
     }
@@ -255,7 +255,8 @@ async function pump() {
                 }
                 // 2) Toplu (eksik resim) işi: bu arada resmi gelmişse (başka profil yaptı) hiç üretme.
                 //    Aktivitelerde durum adresi son resmi verir (ek açılar için yanıltır), onlara uygulanmaz.
-                if (!entry.manual && baseline.url && !/\/activity\//.test(entry.key)) {
+                //    Aktivitede ise resim yeri (slot) bazında bakılır: o yer başka profilde yapıldıysa atlanır.
+                if (!entry.manual && (/\/activity\//.test(entry.key) ? baseline.slotDone : baseline.url)) {
                     delete queue.failed[entry.key];
                     continue;
                 }
