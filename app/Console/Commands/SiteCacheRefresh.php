@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Http;
  *  2) Ana sayfaları (her dil) ve son 14 günün en çok ziyaret edilen sayfalarını açar: hazır değilse site o an hazırlar,
  *     böylece ziyaretçi 1-2 sn'lik hazırlanmamış sayfaya değil 0,3 sn'lik hazır sayfaya denk gelir.
  *     Hazır olan sayfa için istek ucuzdur (~0,3 sn). Ziyaret sayımına girmez (sayım sayfadaki betikle yapılır).
+ *  3) Arama dizinini her dil için hazırlatır (ilk arama ~1 sn sürmesin).
  * Zamanlayıcı: 10 dk'da bir (routes/console.php).
  */
 class SiteCacheRefresh extends Command
@@ -53,6 +54,14 @@ class SiteCacheRefresh extends Command
                     $miss++;
                 }
             }
+        }
+
+        // arama dizini her dil için bir kez hazırlanır (ön yüz App\Support\SearchIndex): ilk arayan beklemesin
+        $codes = Language::active()->pluck('code');
+        foreach ($codes->chunk(3) as $chunk) {
+            Http::pool(fn (Pool $pool) => $chunk->map(fn ($code) => $pool
+                ->withHeaders(['User-Agent' => 'TripSpoilerCacheWarm/1.0', 'Accept' => 'application/json'])
+                ->timeout(60)->get($base . '/' . $code . '/search', ['q' => 'paris']))->all());
         }
 
         $this->info(($flushed ? 'Bekleyen değişiklikler yansıtıldı. ' : '') . "{$paths->count()} sayfa kontrol edildi, {$miss} tanesi yeniden hazırlandı.");
