@@ -22,6 +22,7 @@ class AnalyticsSettingsController extends Controller
             'blocked' => $blocked,
             'counts' => AnalyticsIps::counts(array_values(array_unique([...$auto, ...$blocked]))),
             'myIp' => $request->ip(),
+            'dropped' => AnalyticsIps::dropped(),
         ]);
     }
 

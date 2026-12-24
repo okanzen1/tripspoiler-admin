@@ -124,4 +124,33 @@ class AnalyticsController extends Controller
             ? __(':ip yeniden sayılıyor.', ['ip' => $data['ip']])
             : __(':ip artık analitikte sayılmıyor.', ['ip' => $data['ip']]));
     }
+
+    /** Ziyaretçi tablosu: bu kişiyi trafikten düşür (kayıtları 30 gün kenara alınır, IP'si istenmeyenlere eklenir) */
+    public function dropVisitor(\Illuminate\Http\Request $request)
+    {
+        $data = $request->validate(['who' => ['required', 'string', 'max:128'], 'ip' => ['nullable', 'ip']]);
+        $id = \App\Support\AnalyticsIps::dropVisitor($data['who'], $data['ip'] ?? null);
+        $this->bumpAnalytics();
+        if (!$id) {
+            return back()->with('success', __('Bu ziyaretçinin kaydı kalmamış.'));
+        }
+
+        return back()->with('success', __('Ziyaretçi trafikten düşürüldü. 30 gün içinde geri alabilirsin (Analitik ayarları › Düşürülenler).'))
+            ->with('undo', ['action' => route('analytics.restore-visitor', $id), 'label' => __('Geri al')]);
+    }
+
+    /** Düşürülen ziyaretçiyi geri al */
+    public function restoreVisitor(int $dropped)
+    {
+        $ok = \App\Support\AnalyticsIps::restoreVisitor($dropped);
+        $this->bumpAnalytics();
+
+        return back()->with($ok ? 'success' : 'error', $ok ? __('Ziyaretçi geri alındı, yeniden sayılıyor.') : __('Bu kayıt bulunamadı (30 gün geçmiş olabilir).'));
+    }
+
+    /** analitik özetleri yeniden hesaplansın */
+    private function bumpAnalytics(): void
+    {
+        \Illuminate\Support\Facades\Cache::forever('analytics:version', (int) \Illuminate\Support\Facades\Cache::get('analytics:version', 0) + 1);
+    }
 }

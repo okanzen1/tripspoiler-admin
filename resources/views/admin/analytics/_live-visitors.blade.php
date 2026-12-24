@@ -13,7 +13,8 @@
         <table class="w-full min-w-[1000px] text-left text-sm">
             <thead class="border-y border-sky-100 bg-gradient-to-r from-sky-50 via-indigo-50 to-violet-50 text-xs font-semibold text-indigo-900/70">
                 <tr>
-                    <th class="px-6 py-2.5 font-medium">{{ __('Son görülme') }}</th>
+                    <th class="w-10 py-2.5 pl-3 pr-1"><span class="sr-only">{{ __('Trafikten düşür') }}</span></th>
+                    <th class="py-2.5 pl-2 pr-6 font-medium">{{ __('Son görülme') }}</th>
                     <th class="px-3 py-2.5 font-medium">{{ __('Konum') }}</th>
                     <th class="px-3 py-2.5 font-medium">{{ __('IP') }}</th>
                     <th class="px-3 py-2.5 font-medium">{{ __('Gezinti') }}</th>
@@ -32,8 +33,18 @@
                         $online = $at->gte(now()->subMinutes(5));
                         $url = route('analytics.visitor', rawurlencode($visitor->who));
                     @endphp
-                    <tr class="cursor-pointer align-top transition odd:bg-white even:bg-slate-50/50 hover:bg-sky-50/70" onclick="if (!event.target.closest('a')) location.href = this.dataset.href" data-href="{{ $url }}">
-                        <td class="whitespace-nowrap px-6 py-2.5">
+                    <tr class="cursor-pointer align-top transition odd:bg-white even:bg-slate-50/50 hover:bg-sky-50/70" onclick="if (!event.target.closest('a,form,button')) location.href = this.dataset.href" data-href="{{ $url }}">
+                        <td class="whitespace-nowrap py-2.5 pl-3 pr-1 align-middle">
+                            {{-- trafikten düşür: bu kişinin ziyaretleri ve partner tıklamaları 30 gün kenara alınır (geri alınabilir), IP'si artık sayılmaz --}}
+                            <form method="POST" action="{{ route('analytics.drop-visitor') }}" data-confirm="{{ __(':who trafikten düşürülsün mü? :views sayfa ziyareti ve :clicks partner tıklaması sayılmaktan çıkar; bu IP\'den gelen yeni ziyaretler de sayılmaz. 30 gün içinde geri alabilirsin.', ['who' => $last->ip ?? __('Bu ziyaretçi'), 'views' => $visitor->views, 'clicks' => $visitor->clicks]) }}" data-confirm-title="{{ __('Trafikten düşür') }}" data-confirm-button="{{ __('Düşür') }}" data-confirm-tone="danger">
+                                @csrf <input type="hidden" name="who" value="{{ $visitor->who }}"> @if ($last->ip) <input type="hidden" name="ip" value="{{ $last->ip }}"> @endif
+                                <button type="submit" title="{{ __('Trafikten düşür (sayılmasın)') }}" aria-label="{{ __('Trafikten düşür') }}"
+                                    class="grid size-7 place-items-center rounded-lg text-slate-300 ring-1 ring-slate-200 transition hover:bg-red-50 hover:text-red-600 hover:ring-red-200">
+                                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></svg>
+                                </button>
+                            </form>
+                        </td>
+                        <td class="whitespace-nowrap py-2.5 pl-2 pr-6">
                             <span class="flex items-center gap-1.5 font-medium tabular-nums text-slate-800" title="{{ $at->translatedFormat('j F Y H:i:s') }}">
                                 <span @class(['size-2 rounded-full', 'bg-emerald-500 ring-4 ring-emerald-100' => $online, 'bg-sky-300' => !$online && $at->isToday(), 'bg-slate-300' => !$online && !$at->isToday()]) @if ($online) title="{{ __('Şu an sitede') }}" @endif></span>
                                 {{ $at->format('H:i:s') }}
@@ -108,7 +119,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="px-6 py-14 text-center text-sm text-slate-400">{{ __('Bu filtreye uyan ziyaretçi yok.') }}</td></tr>
+                    <tr><td colspan="9" class="px-6 py-14 text-center text-sm text-slate-400">{{ __('Bu filtreye uyan ziyaretçi yok.') }}</td></tr>
                 @endforelse
             </tbody>
         </table>

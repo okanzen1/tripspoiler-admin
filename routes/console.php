@@ -94,6 +94,8 @@ Schedule::command('site:cache-refresh')->everyTenMinutes()->withoutOverlapping(1
 Schedule::command('queue:work --queue=' . \App\Support\Queues::worker() . ' --stop-when-empty --max-time=50 --tries=3')->everyMinute()->withoutOverlapping(20);
 
 // Günlük rapor: 1 yıldan eski görev kayıtları silinir
+// Trafikten düşürülen ziyaretçiler 30 gün geri alınabilir, sonra silinir
+Schedule::call(fn () => \App\Support\AnalyticsIps::pruneDropped())->dailyAt('04:55')->name('dropped-visitors-prune');
 Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('cron_runs')->where('date', '<', now()->subYear()->toDateString())->delete())->dailyAt('04:50')->name('cron-runs-prune');
 
 // Günlük rapor: komut görevlerinin çıktısı saklanır, son satırı raporda "ne yaptı" olarak görünür (her çalışmada üzerine yazılır)

@@ -127,5 +127,37 @@
                 </ul>
             @endif
         </x-admin.card>
+
+        {{-- DÜŞÜRÜLENLER (ziyaretçi tablosundaki düğme; 30 gün geri alınabilir) --}}
+        <x-admin.card class="p-6 lg:col-span-2">
+            <div class="flex items-start gap-3">
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600">
+                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+                </span>
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-900">{{ __('Trafikten düşürülenler') }}</h2>
+                    <p class="text-xs text-slate-500">{{ __('Ziyaretçi tablosunda düşürdüklerin. :days gün içinde geri alabilirsin, sonra kalıcı silinir.', ['days' => \App\Support\AnalyticsIps::DROP_KEEP_DAYS]) }}</p>
+                </div>
+            </div>
+            <ul class="mt-5 divide-y divide-slate-100">
+                @forelse ($dropped as $row)
+                    @php $at = \Carbon\Carbon::parse($row->created_at); $left = max(0, \App\Support\AnalyticsIps::DROP_KEEP_DAYS - (int) $at->diffInDays(now())); @endphp
+                    <li class="flex flex-wrap items-center gap-3 py-2.5 text-sm">
+                        <span class="text-lg leading-none">{{ \App\Services\Analytics::flag($row->country) }}</span>
+                        <span class="font-mono text-xs font-semibold text-slate-800">{{ $row->ip ?? \Illuminate\Support\Str::limit($row->who, 12) }}</span>
+                        @if ($row->city) <span class="text-xs text-slate-400">{{ $row->city }}</span> @endif
+                        <span class="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">{{ __(':count sayfa', ['count' => $row->views]) }}</span>
+                        @if ($row->clicks) <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">{{ __(':count partner tıklaması', ['count' => $row->clicks]) }}</span> @endif
+                        <span class="ml-auto text-xs text-slate-400">{{ $at->translatedFormat('j M H:i') }} · {{ __(':n gün kaldı', ['n' => $left]) }}</span>
+                        <form method="POST" action="{{ route('analytics.restore-visitor', $row->id) }}">
+                            @csrf
+                            <button type="submit" class="rounded-lg px-2.5 py-1 text-xs font-semibold text-sky-700 ring-1 ring-sky-200 transition hover:bg-sky-50">{{ __('Geri al') }}</button>
+                        </form>
+                    </li>
+                @empty
+                    <li class="rounded-xl bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">{{ __('Düşürülen ziyaretçi yok.') }}</li>
+                @endforelse
+            </ul>
+        </x-admin.card>
     </div>
 @endsection

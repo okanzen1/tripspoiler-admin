@@ -230,7 +230,13 @@
                     <svg class="size-5 shrink-0 text-emerald-600" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                         <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.86-9.86a.75.75 0 0 0-1.22-.88l-3.24 4.5-1.6-1.6a.75.75 0 1 0-1.06 1.06l2.22 2.22a.75.75 0 0 0 1.14-.09l3.76-5.2Z" clip-rule="evenodd" />
                     </svg>
-                    {{ session('success') }}
+                    <span class="flex-1">{{ session('success') }}</span>
+                    @if (session('undo'))
+                        <form method="POST" action="{{ session('undo')['action'] }}" class="shrink-0">
+                            @csrf
+                            <button type="submit" class="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-300 transition hover:bg-emerald-100">{{ session('undo')['label'] }}</button>
+                        </form>
+                    @endif
                 </div>
             @endif
 

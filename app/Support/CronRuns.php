@@ -43,6 +43,7 @@ class CronRuns
         'model:prune' => ['Eski kayıt temizliği', 'Eski ziyaret, tıklama ve işlem kayıtlarını siler (her gece)'],
         'notifications-prune' => ['Eski bildirim temizliği', '90 günden eski bildirimleri siler (her gece)'],
         'cron-runs-prune' => ['Eski rapor temizliği', '1 yıldan eski görev kayıtlarını siler (her gece)'],
+        'dropped-visitors-prune' => ['Düşürülen ziyaretçi temizliği', 'Trafikten düşürülüp 30 günü geçenleri kalıcı siler (her gece)'],
         'auth:clear-resets' => ['Şifre sıfırlama temizliği', 'Eski şifre sıfırlama kayıtlarını siler (saat başı)'],
         'scheduler-heartbeat' => ['Nabız', 'Zamanlayıcının çalıştığını gösterir (her dakika)'],
         'passport-keys' => ['Claude bağlantı anahtarı', 'Claude bağlantısının anahtarlarını kontrol eder (her dakika)'],
