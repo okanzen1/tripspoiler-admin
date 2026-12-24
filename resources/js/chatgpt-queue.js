@@ -142,13 +142,25 @@ export function openChatGpt(url, engine = current()) {
 }
 
 // Satırın durumu: { url, errorAt, error } (betik hatayı bildirince errorAt değişir)
-async function statusOf(url) {
+// Bu Chrome profilinin kalıcı kimliği (profilin bütün sekmeleri aynı): sunucuda "bu resmi kim aldı" kaydı için
+const PROFILE = (() => {
     try {
+        let id = localStorage.getItem('ts-image-profile');
+        if (!id) localStorage.setItem('ts-image-profile', (id = Math.random().toString(36).slice(2, 12)));
+        return id;
+    } catch {
+        return me;
+    }
+})();
+
+async function statusOf(url, claim = false) {
+    try {
+        if (claim) url += (url.includes('?') ? '&' : '?') + 'claim=' + PROFILE;
         const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
         if (!response.ok) return null;
         const data = await response.json();
         const aliveAt = data.alive_ago == null ? null : Date.now() - data.alive_ago * 1000;
-        return { url: data.url ?? '', errorAt: data.error_at ?? null, error: data.error ?? '', aliveAt, closed: !!data.closed, slotDone: !!data.slot_done, auto: data.auto ?? '' };
+        return { url: data.url ?? '', errorAt: data.error_at ?? null, error: data.error ?? '', aliveAt, closed: !!data.closed, claimed: data.claimed !== false, auto: data.auto ?? '' };
     } catch {
         return null;
     }
@@ -241,23 +253,23 @@ async function pump() {
                 const next = queue.waiting.findIndex((entry) => engineOf(entry) === engine && (!entry.notBefore || entry.notBefore <= Date.now()));
                 if (next === -1) continue engines;
                 const [entry] = queue.waiting.splice(next, 1);
-                const baseline = await statusOf(entry.statusUrl || entry.key);
+                const baseline = await statusOf(entry.statusUrl || entry.key, true);
                 if (!baseline || (entry.spec && (!builder || !baseline.auto))) {
                     // panele ulaşılamadı (ya da sayfa henüz hazır değil): iş sırada kalsın, az sonra yeniden denensin
                     queue.waiting.splice(next, 0, entry);
                     continue engines;
                 }
                 // Birden çok Chrome profili (her birinin kendi sırası var) aynı siteye resim üretebilir:
-                // 1) Başka bir profil/sekme bu resmi ŞU AN üretiyorsa (betik son 40 sn'de haber verdi) aynısını açma, 10 dk sonra bak.
-                if (baseline.aliveAt && !baseline.closed && Date.now() - baseline.aliveAt < 40 * 1000) {
-                    queue.waiting.push({ ...entry, notBefore: Date.now() + 10 * 60 * 1000 });
+                // 1) Toplu (eksik resim) işi: bu arada resmi gelmişse (başka profil yaptı) hiç üretme.
+                //    Aktivitede durum resim yerine (slot) göredir: o yere resim geldiyse atlanır; aynı aktivitenin öbür resimleri etkilenmez.
+                if (!entry.manual && baseline.url) {
+                    delete queue.failed[entry.key];
                     continue;
                 }
-                // 2) Toplu (eksik resim) işi: bu arada resmi gelmişse (başka profil yaptı) hiç üretme.
-                //    Aktivitelerde durum adresi son resmi verir (ek açılar için yanıltır), onlara uygulanmaz.
-                //    Aktivitede ise resim yeri (slot) bazında bakılır: o yer başka profilde yapıldıysa atlanır.
-                if (!entry.manual && (/\/activity\//.test(entry.key) ? baseline.slotDone : baseline.url)) {
-                    delete queue.failed[entry.key];
+                // 2) Bu resmi başka profil aldı (sunucu ilk sorana verir, 25 dk) ya da başka bir sekme ŞU AN üretiyor
+                //    (betik son 40 sn'de haber verdi): aynısını açma, 10 dk sonra bak.
+                if (!baseline.claimed || (baseline.aliveAt && !baseline.closed && Date.now() - baseline.aliveAt < 40 * 1000)) {
+                    queue.waiting.push({ ...entry, notBefore: Date.now() + 10 * 60 * 1000 });
                     continue;
                 }
                 const url = entry.spec ? builder(entry.spec, baseline.auto) : entry.url;

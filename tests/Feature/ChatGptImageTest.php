@@ -59,17 +59,36 @@ class ChatGptImageTest extends TestCase
         $this->post(QuickCover::autoUrl('attraction', $topkapi->id), ['image' => UploadedFile::fake()->image('c.jpg', 1600, 900)], ['Accept' => 'application/json'])->assertOk();
     }
 
-    public function test_saved_slot_is_marked_done_for_other_profiles(): void
+    public function test_profiles_share_work_per_slot(): void
     {
         Storage::fake('media');
         $blog = Blog::create(['title' => ['en' => 'Rome tips'], 'slug' => 'rome-tips']);
         $this->actingAs(User::factory()->create());
-        $status = fn (int $slot) => $this->getJson(route('chatgpt-image.status', ['blog', $blog->id, 'slot' => $slot]))->json('slot_done');
+        $status = fn (int $slot, string $claim = '') => $this->getJson(route('chatgpt-image.status', ['blog', $blog->id, 'slot' => $slot] + ($claim ? ['claim' => $claim] : [])))->json();
+        $post = fn (int $slot, array $data) => $this->post(QuickCover::autoUrl('blog', $blog->id, $slot), $data, ['Accept' => 'application/json'])->assertOk();
 
-        $this->assertFalse($status(3));
-        $this->post(QuickCover::autoUrl('blog', $blog->id, 3), ['image' => UploadedFile::fake()->image('c.jpg', 1600, 900)], ['Accept' => 'application/json'])->assertOk();
-        $this->assertTrue($status(3));
-        $this->assertFalse($status(4));
-        $this->assertNull($this->getJson(route('chatgpt-image.status', ['blog', $blog->id]))->json('slot_done'));
+        // ilk soran profil alır, öbürü alamaz; başka resim yeri serbest
+        $this->assertTrue($status(3, 'okan')['claimed']);
+        $this->assertTrue($status(3, 'okan')['claimed']);
+        $this->assertFalse($status(3, 'okan2')['claimed']);
+        $this->assertTrue($status(4, 'okan2')['claimed']);
+
+        // 4. yerin hatası / "buradayım"ı 3. yeri etkilemez
+        $post(4, ['error' => 'rate limit']);
+        $post(4, ['alive' => 'closed']);
+        $this->assertNull($status(3)['error_at']);
+        $this->assertFalse($status(3)['closed']);
+        $this->assertNotNull($status(4)['error_at']);
+        $this->assertTrue($status(4, 'okan3')['claimed']); // hata verince başka profil alabilir
+
+        // 3. yere resim gelince sadece o yer "yapıldı" olur
+        $this->assertSame('', $status(3)['url']);
+        $post(3, ['image' => UploadedFile::fake()->image('c.jpg', 1600, 900)]);
+        $this->assertTrue($status(3)['slot_done']);
+        $this->assertNotSame('', $status(3)['url']);
+        $this->assertFalse($status(5)['slot_done']);
+        $this->assertSame('', $status(5)['url']);
+        $this->assertNull($status(3, 'okan2')['error_at']);
+        $this->assertTrue($status(3, 'okan2')['claimed']); // resim geldi: kilit kalktı (elle yeniden üretim olabilir)
     }
 }
