@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de, Gemini'de ya da Google AI Mode'da kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      7.1
+// @version      7.2
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
@@ -413,7 +413,27 @@
         : [...document.querySelectorAll('main img')].filter((img) => img.complete && img.naturalWidth >= 700
             && (/oluşturulan görsel|generated image|görsel|image/i.test(img.alt) || /^blob:|estuary|oaiusercontent/i.test(img.currentSrc || img.src))));
 
-    const request = (options) => new Promise((resolve, reject) => GM_xmlhttpRequest({ ...options, onload: resolve, onerror: reject, ontimeout: reject }));
+    // 7.2: her isteğin süre sınırı var. Tampermonkey'in arka planı (Chrome eklentiyi uyutunca) isteği yolda kaybedebiliyor:
+    // cevap hiç gelmiyordu, betik sonsuza kadar "panele gönderiliyor" deyip bekliyor, sekme kapanmıyordu.
+    const request = (options, ms = 60000) => new Promise((resolve, reject) => {
+        let done = false;
+        let handle = null;
+        const finish = (fn) => (value) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            fn(value);
+        };
+        const timer = setTimeout(() => {
+            try { handle?.abort?.(); } catch { /* yok say */ }
+            finish(reject)(new Error('panel ' + Math.round(ms / 1000) + ' sn cevap vermedi'));
+        }, ms);
+        try {
+            handle = GM_xmlhttpRequest({ ...options, timeout: ms, onload: finish(resolve), onerror: finish(reject), ontimeout: finish(reject), onabort: finish(reject) });
+        } catch (error) {
+            finish(reject)(error);
+        }
+    });
 
     // Resmin kendisi (ekrandaki çizim değil): arkadaki sekmede Chrome resmi çizmediği için ekrandan alınca siyah çıkıyordu
     async function bitmapOf(img) {
@@ -486,7 +506,21 @@
         const context = canvas.getContext('2d');
         context.imageSmoothingQuality = 'high';
         context.drawImage(image, 0, 0, sw, sh, (job.w - sw * scale) / 2, (job.h - sh * scale) / 2, sw * scale, sh * scale);
-        return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+        // toBlob arka sekmede geç dönebiliyor: 20 sn'de dönmezse resim başka yoldan (toDataURL) dosyaya çevrilir
+        return new Promise((resolve) => {
+            let done = false;
+            const timer = setTimeout(() => {
+                if (done) return;
+                done = true;
+                fetch(canvas.toDataURL('image/jpeg', 0.9)).then((r) => r.blob()).then(resolve, () => resolve(null));
+            }, 20000);
+            canvas.toBlob((blob) => {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                resolve(blob);
+            }, 'image/jpeg', 0.9);
+        });
     }
 
     // Kaydettikten sonra: ChatGPT sohbetini sil (geçmiş kalabalık olmasın) ve sekmeyi kapat.
@@ -696,19 +730,28 @@
             const file = await fit(bitmap);
             if (!file) throw new Error('Resim okunamadı');
             // Panel kaydedemezse (ör. sunucu anlık hata verdi) 2 kez daha dener
+            // 7.2: cevap gelmezse (zaman aşımı / bağlantı koptu) de yeniden dener
             let response;
+            let lost = null;
             for (let attempt = 1; attempt <= 3; attempt++) {
                 const body = new FormData();
                 body.append('image', new File([file], SITE + '.jpg', { type: 'image/jpeg' }));
                 body.append('engine', SITE);
                 if (job.t) body.append('title', job.t);
-                response = await request({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } });
+                try {
+                    response = await request({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } }, 90000);
+                    lost = null;
+                } catch (error) {
+                    response = { status: 0, responseText: '' };
+                    lost = error;
+                }
                 if ((response.status >= 200 && response.status < 300) || response.status === 403 || response.status === 422) break;
                 if (attempt < 3) {
-                    say('Panel kaydedemedi (' + response.status + '), ' + (attempt + 1) + '. kez deneniyor…', 'error');
+                    say('Panel kaydedemedi (' + (lost ? (lost.message || 'bağlantı koptu') : response.status) + '), ' + (attempt + 1) + '. kez deneniyor…', 'error');
                     await new Promise((resolve) => setTimeout(resolve, 5000));
                 }
             }
+            if (lost) throw new Error(lost.message || 'panel cevap vermedi');
             let reason = '';
             try {
                 reason = JSON.parse(response.responseText || '{}').message || '';
