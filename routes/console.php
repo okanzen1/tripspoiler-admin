@@ -6,6 +6,9 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command('media:prune')->dailyAt('04:00')->withoutOverlapping();
 // Dosyası olmayan resim kayıtlarını boşalt (site boş kutu yerine varsayılan resmi gösterir)
 Schedule::command('media:clear-missing')->dailyAt('04:15')->withoutOverlapping();
+// Resim klasörünün tam yolu siteye bildirilir (ortak veritabanı, Setting media_disk_root): site kendi media:link
+// komutuyla tripspoiler.com/media → bu klasör bağlantısını kurar, resimler ana alan adından da açılır (Google Görseller)
+Schedule::command('media:beacon')->hourlyAt(41)->withoutOverlapping(5);
 
 // Eski kayıtları sil: işlem kayıtları 1 yıl, ziyaret ve partner tıklamaları 6 ay, yardım talepleri 12 ay (modellerin prunable())
 Schedule::command('model:prune', ['--model' => [\App\Models\ActivityLog::class, \App\Models\Visit::class, \App\Models\AffiliateClick::class, \App\Models\PageClick::class, \App\Models\HelpRequest::class, \App\Models\ShopRequest::class]])->dailyAt('04:30');

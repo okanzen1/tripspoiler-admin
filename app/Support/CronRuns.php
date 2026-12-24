@@ -40,6 +40,7 @@ class CronRuns
         'panel:refresh-counters' => ['Menü sayaçları', 'Çevirisi / SEO\'su eksik sayıları (her dakika)'],
         'media:prune' => ['Resim temizliği', 'Hiçbir yerde kullanılmayan resim dosyalarını siler (her gece)'],
         'media:clear-missing' => ['Kayıp resim kontrolü', 'Dosyası olmayan resim kayıtlarını boşaltır (her gece)'],
+        'media:beacon' => ['Resim klasörü bildirimi', 'Resim klasörünün yerini siteye bildirir; site resimleri kendi adresinden verir (saat başı)'],
         'model:prune' => ['Eski kayıt temizliği', 'Eski ziyaret, tıklama ve işlem kayıtlarını siler (her gece)'],
         'notifications-prune' => ['Eski bildirim temizliği', '90 günden eski bildirimleri siler (her gece)'],
         'cron-runs-prune' => ['Eski rapor temizliği', '1 yıldan eski görev kayıtlarını siler (her gece)'],
