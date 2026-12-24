@@ -1,6 +1,7 @@
 <?php
 
 use App\Mcp\Servers\TripSpoilerServer;
+use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
 
 // Claude uygulaması (web, masaüstü, telefon): Ayarlar › Bağlayıcılar › "Özel bağlayıcı ekle" →
@@ -17,6 +18,14 @@ Mcp::web('/mcp/social', \App\Mcp\Servers\SocialServer::class)->middleware(['auth
 // HERKESE AÇIK site bağlantısı: yapay zekâ asistanları sitede yayında olanı arar (sadece okur, giriş yok).
 // Tanıtım kartı ön yüzde: https://tripspoiler.com/.well-known/mcp/server-card.json
 Mcp::web('/mcp/site', \App\Mcp\Site\SiteServer::class)->middleware(['throttle:60,1']);
+
+// OpenAI uygulama dizini (ChatGPT) alan adı doğrulaması: jeton panel ayarında (openai_apps_challenge); yoksa 404
+Route::get('/.well-known/openai-apps-challenge', function () {
+    $token = \App\Models\Setting::get('openai_apps_challenge');
+    abort_if(blank($token), 404);
+
+    return response(trim($token), 200, ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store']);
+});
 
 // Bu bilgisayarda deneme (yerel veritabanı): "php artisan mcp:start tripspoiler"
 Mcp::local('tripspoiler', TripSpoilerServer::class);

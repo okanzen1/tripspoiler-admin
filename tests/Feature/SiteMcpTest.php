@@ -55,6 +55,12 @@ class SiteMcpTest extends TestCase
         SiteServer::tool(Site\SearchGuides::class, ['query' => 'Rome'])->assertOk()
             ->assertSee('3 days in Rome')->assertSee('/en/blog/3-days-in-rome')->assertDontSee('Rome draft post')->assertDontSee('Rome without cover');
 
+        // Asistanlar küçük harfle ve uzun cümleyle arar: harf duyarsız, sözcük sözcük; hepsi tutmazsa biri yeter
+        SiteServer::tool(Site\SearchActivities::class, ['query' => 'best colosseum skip-the-line entry'])->assertOk()
+            ->assertSee('Colosseum Skip-the-Line Tickets')->assertDontSee('secret-draft');
+        SiteServer::tool(Site\SearchGuides::class, ['query' => 'rome itinerary for 3 days', 'city' => 'rome'])->assertOk()
+            ->assertSee('3 days in Rome');
+
         SiteServer::tool(Site\ListCities::class)->assertOk()->assertSee('Rome')->assertSee('https://tripspoiler.com/en/cities/rome');
     }
 

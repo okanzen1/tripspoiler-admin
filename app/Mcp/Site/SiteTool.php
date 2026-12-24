@@ -21,7 +21,7 @@ abstract class SiteTool extends PanelTool
     /** Sitedeki sayfa adresi (config/site.php paths) */
     protected function siteUrl(string $type, string $slug, string $locale): string
     {
-        return config('site.url') . strtr(config("site.paths.{$type}"), ['{locale}' => $locale, '{slug}' => $slug]);
+        return config('site.url').strtr(config("site.paths.{$type}"), ['{locale}' => $locale, '{slug}' => $slug]);
     }
 
     /** Kaydın o dildeki adresi (aktivite / blog: dile göre slug, yoksa İngilizce slug) */
@@ -43,6 +43,44 @@ abstract class SiteTool extends PanelTool
     /** Arama sözcükleri (LIKE için kaçışlı) */
     protected function like(string $search): string
     {
-        return '%' . addcslashes(trim($search), '%_\\') . '%';
+        return '%'.addcslashes(trim($search), '%_\\').'%';
+    }
+
+    /** Aramadaki anlamlı sözcükler (küçük harf; "to", "the", "in" gibi dolgu sözcükler atılır) */
+    protected function words(string $search): array
+    {
+        $stop = ['the', 'and', 'for', 'from', 'with', 'what', 'how', 'best', 'tour', 'tours', 'ticket', 'tickets', 'things', 'thing', 'do', 'in', 'to', 'of', 'a', 'an', 'at', 'on', 'is', 'are', 'my', 'me', 'i'];
+        $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower(trim($search)), -1, PREG_SPLIT_NO_EMPTY);
+        $words = array_values(array_unique(array_filter($words, fn ($w) => mb_strlen($w) >= 2 && ! in_array($w, $stop, true))));
+
+        // Hepsi dolgu sözcükse (ör. "tours") aramayı boşaltma, ilk sözcükle ara
+        return $words ?: array_slice(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower(trim($search)), -1, PREG_SPLIT_NO_EMPTY), 0, 1);
+    }
+
+    /**
+     * Her sözcük, verilen JSON çeviri alanlarından (ve düz sütunlardan) en az birinde geçmeli. Büyük/küçük harf duyarsız:
+     * canlıda JSON alanı ikili karşılaştırılıyor, "airport" "Airport"u bulmuyordu.
+     *
+     * @param  array<int, array{0:string,1:?string}>  $fields  [sütun, dil anahtarı] — dil null ise düz sütun
+     */
+    protected function matchWords($query, array $fields, string $search, bool $all = true): void
+    {
+        // Testler SQLite'ta: orada JSON_UNQUOTE yok, json_extract zaten düz metin döner
+        $json = $query->getConnection()->getDriverName() === 'sqlite' ? 'LOWER(json_extract(`%s`, ?))' : 'LOWER(JSON_UNQUOTE(JSON_EXTRACT(`%s`, ?)))';
+        $match = function ($q, string $word) use ($fields, $json) {
+            $like = '%'.addcslashes($word, '%_\\').'%';
+            $q->where(function ($q) use ($fields, $like, $json) {
+                foreach ($fields as [$column, $key]) {
+                    $key === null
+                        ? $q->orWhereRaw("LOWER(`{$column}`) LIKE ?", [$like])
+                        : $q->orWhereRaw(sprintf($json, $column).' LIKE ?', ['$."'.$key.'"', $like]);
+                }
+            });
+        };
+
+        // $all: her sözcük geçmeli; değilse (ilk arama boş dönünce ikinci deneme) sözcüklerden biri yeter
+        $all
+            ? collect($this->words($search))->each(fn ($word) => $match($query, $word))
+            : $query->where(fn ($q) => collect($this->words($search))->each(fn ($word) => $q->orWhere(fn ($q) => $match($q, $word))));
     }
 }

@@ -18,6 +18,7 @@ class SettingKeys
         'reviews_hero_cards' => 'Reviews page banner cards: empty = automatic, "0" = hidden, or comma-separated review ids (max 3).',
         'sections_disabled' => 'Home sections hidden on the site, comma-separated from: steps, blog, features, announcements, intro, social, reviews, city_entry, partners, home_popular, home_faq (these two hide only the home page section). Empty = all visible.',
         'site_settings_order' => 'Order of the cards on the panel "Bölümler" page (comma-separated card keys).',
+        'openai_apps_challenge' => 'OpenAI app (ChatGPT plugin) domain verification token, served as plain text at admin.tripspoiler.com/.well-known/openai-apps-challenge. Paste exactly what the OpenAI dashboard shows; null = not served (404).',
         'mailbox_signature' => 'E-mail signature used when replying from the panel mailbox.',
     ];
 
