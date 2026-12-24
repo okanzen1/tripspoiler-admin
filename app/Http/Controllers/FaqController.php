@@ -195,7 +195,7 @@ class FaqController extends Controller
      */
     /**
      * "Toplu ekle": yapıştırılan sorular aynı yere, sırayla eklenir. Zamanlayıcı (cron) çalışıyorsa her biri
-     * sıraya alınıp diğer dillere çevrilir (App\Jobs\TranslateModel).
+     * sıraya alınıp diğer dillere çevrilir (App\Support\TranslationQueue).
      */
     private function storeMany(FaqRequest $request)
     {
@@ -215,7 +215,8 @@ class FaqController extends Controller
         $queued = \Illuminate\Support\Facades\Cache::get('scheduler:last_run', 0) > time() - 180;
         if ($queued) {
             foreach ($faqs as $faq) {
-                \App\Jobs\TranslateModel::dispatch($faq)->onQueue(\App\Support\Queues::DEFAULT);
+                // kaydına aitse kaydıyla birlikte (tek satır) çevrilir
+                \App\Support\TranslationQueue::push($faq, \App\Support\TranslationQueue::DEFAULT);
             }
         }
 

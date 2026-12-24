@@ -2,8 +2,6 @@
 
 namespace App\Support;
 
-use App\Jobs\TranslateModel;
-use App\Services\Translation\ModelTranslator;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -19,31 +17,17 @@ class BulkTranslation
     private const FAILED = 'bulk-translation:failed';
 
     /**
-     * Kayıtları toplu çeviri sırasına alır. Hangi dillerin eksik olduğu iş çalışırken hesaplanır; burada ağır hesap
-     * yapılmaz (istek hemen döner).
+     * Kayıtları toplu çeviri sırasına alır (App\Support\TranslationQueue: kayıt başına tek satır; kaç kez basılırsa basılsın
+     * kayıt sırada bir kez durur). SSS'ler kaydıyla birlikte çevrilir. Hangi dillerin eksik olduğu çevirirken hesaplanır.
+     * Not: tek dil seçilse de kaydın eksik bütün dilleri çevrilir (hepsi zaten çevrilecek; satır bir tane kalsın diye).
      *
      * @param  list<string>  $keys  "tür:id" (ör. "blog:12")
-     * @param  string|null  $locale  yalnızca bu dil; null: eksik / eskimiş bütün diller
-     * @return int sıraya alınan kayıt sayısı
+     * @param  string|null  $locale  (eski parametre; sıra kaydın eksik bütün dillerini çevirir)
+     * @return int sırada olan kayıt sayısı
      */
     public static function queue(array $keys, ?string $locale, ?int $userId): int
     {
-        $ids = [];
-        foreach (array_unique($keys) as $key) {
-            [$type, $id] = array_pad(explode(':', (string) $key, 2), 2, null);
-            if (isset(ModelTranslator::TYPES[$type]) && ctype_digit((string) $id)) {
-                $ids[$type][] = (int) $id;
-            }
-        }
-
-        $count = 0;
-        foreach ($ids as $type => $list) {
-            // sadece numara: iş çalışırken kaydın güncel hali okunur
-            foreach (ModelTranslator::TYPES[$type]::query()->select('id')->whereIn('id', $list)->orderBy('id')->get() as $model) {
-                dispatch(new TranslateModel($model, $locale ? [$locale] : null));
-                $count++;
-            }
-        }
+        $count = TranslationQueue::pushKeys($keys, TranslationQueue::BULK, revive: true);
         if ($count && $userId) {
             Cache::forever(self::USERS, array_values(array_unique([...Cache::get(self::USERS, []), $userId])));
         }
@@ -51,13 +35,13 @@ class BulkTranslation
         return $count;
     }
 
-    /** Çevirisi eksik bütün kayıtlar (panelin hazır listesinden), istenirse tek dil için */
+    /** Çevirisi eksik bütün kayıtlar (panelin hazır listesinden), istenirse tek dil için. SSS'ler kaydının anahtarıyla. */
     public static function pendingKeys(?string $locale = null): array
     {
         return TranslationTodo::items()
             ->filter(fn ($item) => $locale === null || in_array($locale, $item['missing'] ?? [$locale], true))
-            ->map(fn ($item) => $item['type'] . ':' . $item['id'])
-            ->values()->all();
+            ->map(fn ($item) => $item['parent'] ?? $item['type'] . ':' . $item['id'])
+            ->unique()->values()->all();
     }
 
     public static function recordDone(): void
@@ -75,8 +59,7 @@ class BulkTranslation
     /** Toplu sırada iş kalmadıysa: başlatanlara bildirim, sayaçlar sıfırlanır */
     public static function finishIfEmpty(): void
     {
-        // Bu iş hâlâ tabloda (çalışırken silinmez) olabilir: 1'e kadar boş sayılır
-        if (Queues::bulkCount() > 1) {
+        if (Queues::bulkCount() > 0) {
             return;
         }
         $users = Cache::pull(self::USERS, []);

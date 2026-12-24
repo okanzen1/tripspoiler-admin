@@ -13,6 +13,7 @@ use App\Models\Page;
 use App\Models\SectionText;
 use App\Models\Step;
 use App\Models\TranslationState;
+use App\Support\SiteCompleteness;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -127,54 +128,111 @@ class ModelTranslator
             $locales = $this->fullPending($model);
             $force = false;
         }
-        $own = $this->status($model);
         $children = $this->children($model);
-        $source = $this->source($model);
-        $hash = $this->hash($model);
-
-        $group = $this->group($model);
+        // SSS'lerin durumu bir kez okunur (dil başına her SSS için ayrı sorgu gitmesin)
+        $childStatus = $children->map(fn (Model $child) => $this->hashStatus($child))->all();
+        $ownStatus = $this->hashStatus($model);
 
         foreach ($locales as $locale) {
-            // alt kayıtlar (SSS'ler): yalnızca o dilde eksik/eskimiş olanlar
-            foreach ($children as $child) {
-                if (($this->status($child)[$locale] ?? 'ok') !== 'ok') {
-                    $this->translate($child, [$locale]);
-                }
-            }
-            if (!$force && ($own[$locale] ?? 'missing') === 'ok') {
-                $onLocale && $onLocale($locale);
-                continue;
-            }
-            if ($group) {
-                foreach ($this->translateGroup($model, $group, $locale) as $field => $value) {
-                    filled($value) ? $model->setTranslation($field, $locale, $value) : $model->forgetTranslation($field, $locale);
-                }
-            }
-
-            // İngilizcesi boşaltılan alanın eski çevirisi kalmasın (ör. kaldırılan 3. başlık satırı)
-            foreach (array_diff($model->getTranslatableAttributes(), array_keys($source), $group) as $field) {
-                $model->forgetTranslation($field, $locale);
-            }
-
-            foreach (array_diff_key($source, array_flip($group)) as $field => $value) {
-                $texts = is_array($value) ? array_values($value) : [$value];
-                // "description" bazı kayıtlarda HTML (aktivite, blog), bazılarında düz metin (bölüm yazıları):
-                // içinde etiket yoksa düz metin çevrilir, satır sonları ve "- " maddeleri korunur
-                $html = in_array($field, self::HTML_FIELDS, true)
-                    && collect($texts)->contains(fn ($text) => preg_match('/<[a-z][^>]*>/i', (string) $text));
-                $translated = $this->google->translate($texts, $locale, $html);
-
-                $model->setTranslation($field, $locale, is_array($value) ? $translated : $translated[0]);
-            }
-
-            $model->saveQuietly();
-            $this->markCurrent($model, $locale, $hash);
+            $this->translateLocale($model, $children, $locale, $force, $childStatus, $ownStatus);
             if ($onLocale) {
                 $onLocale($locale);
             }
         }
 
         return $locales;
+    }
+
+    /**
+     * Tek dil: kaydın ve o dilde eksik SSS'lerinin bütün metinleri TEK çeviri turunda (GoogleTranslator::translateMany)
+     * gider; her alan ayrı istek değil. Kaydedilir ve "bu İngilizceden çevrildi" işaretlenir.
+     *
+     * @param  Collection<int, Model>  $children
+     */
+    private function translateLocale(Model $model, Collection $children, string $locale, bool $force, array $childStatus, array $ownStatus): void
+    {
+        /** @var list<array{0: Model, 1: true|list<string>}> $work  kayıt → bütün alanlar (true) ya da yalnızca bu alanlar */
+        $work = [];
+        foreach ($children as $i => $child) {
+            if (($fields = $this->fieldsToTranslate($child, $locale, false, $childStatus[$i] ?? null)) !== null) {
+                $work[] = [$child, $fields];
+            }
+        }
+        if (($fields = $this->fieldsToTranslate($model, $locale, $force, $ownStatus)) !== null) {
+            $work[] = [$model, $fields];
+        }
+        if ($work === []) {
+            return;
+        }
+
+        // Bütün metinler tek havuzda: [iş sırası, alan, dizi mi, kaç parça]
+        $items = [];
+        $slots = [];
+        foreach ($work as $w => [$record, $fields]) {
+            $source = $this->source($record);
+            $group = $this->group($record);
+            foreach (array_diff_key($source, array_flip($group)) as $field => $value) {
+                if ($fields !== true && !in_array($field, $fields, true)) {
+                    continue;
+                }
+                $texts = is_array($value) ? array_values($value) : [$value];
+                // "description" bazı kayıtlarda HTML (aktivite, blog), bazılarında düz metin (bölüm yazıları):
+                // içinde etiket yoksa düz metin çevrilir, satır sonları ve "- " maddeleri korunur
+                $html = in_array($field, self::HTML_FIELDS, true)
+                    && collect($texts)->contains(fn ($text) => preg_match('/<[a-z][^>]*>/i', (string) $text));
+                $slots[] = [$w, $field, is_array($value), count($texts)];
+                foreach ($texts as $text) {
+                    $items[] = ['text' => (string) $text, 'html' => $html];
+                }
+            }
+        }
+        $translated = $items === [] ? [] : $this->google->translateMany($items, $locale);
+
+        $offset = 0;
+        $values = [];
+        foreach ($slots as [$w, $field, $isArray, $count]) {
+            $part = array_slice($translated, $offset, $count);
+            $offset += $count;
+            $values[$w][$field] = $isArray ? $part : ($part[0] ?? '');
+        }
+
+        foreach ($work as $w => [$record, $fields]) {
+            $hash = $this->hash($record);
+            if ($fields === true) {
+                $group = $this->group($record);
+                if ($group) {
+                    foreach ($this->translateGroup($record, $group, $locale) as $field => $value) {
+                        filled($value) ? $record->setTranslation($field, $locale, $value) : $record->forgetTranslation($field, $locale);
+                    }
+                }
+                // İngilizcesi boşaltılan alanın eski çevirisi kalmasın (ör. kaldırılan 3. başlık satırı)
+                foreach (array_diff($record->getTranslatableAttributes(), array_keys($this->source($record)), $group) as $field) {
+                    $record->forgetTranslation($field, $locale);
+                }
+            }
+            foreach ($values[$w] ?? [] as $field => $value) {
+                $record->setTranslation($field, $locale, $value);
+            }
+            $record->saveQuietly();
+            // yalnızca sitenin kuralına takılan alanlar düzeltildiyse parmak izi zaten güncel; yine de yazmak zararsız
+            $this->markCurrent($record, $locale, $hash);
+        }
+    }
+
+    /**
+     * Bu dilde neyin çevrileceği: true = bütün alanlar (zorla, eksik ya da İngilizce değişmiş), alan listesi = parmak izi
+     * güncel ama sitenin kuralına takılan alanlar (İngilizce kalmış, yarım), null = bir şey yapma.
+     *
+     * @return true|list<string>|null
+     */
+    private function fieldsToTranslate(Model $record, string $locale, bool $force, ?array $hashStatus = null): true|array|null
+    {
+        if ($force || (($hashStatus ?? $this->hashStatus($record))[$locale] ?? 'ok') !== 'ok') {
+            return true;
+        }
+        $failing = SiteCompleteness::failingFields($record, $locale);
+
+        return $failing ?: null;
     }
 
     /**
@@ -362,11 +420,32 @@ class ModelTranslator
     }
 
     /**
-     * Dil kodu → ok | stale | missing (kaynak dil hariç aktif diller)
+     * Dil kodu → ok | stale | missing (kaynak dil hariç aktif diller). Parmak izi güncel olsa da sitenin "gerçekten
+     * çevrilmiş mi" kuralına (App\Support\SiteCompleteness, sitedeki Translated::isComplete) takılan dil "stale" sayılır:
+     * İngilizceden kopya / yarım çeviri panelde güncel görünüp hiç tekrar sıraya girmiyordu.
      *
      * @return array<string, string>
      */
     public function status(Model $model, ?Collection $states = null): array
+    {
+        $status = $this->hashStatus($model, $states);
+        if (SiteCompleteness::applies($model)) {
+            foreach ($status as $locale => $state) {
+                if ($state === 'ok' && !SiteCompleteness::isComplete($model, $locale)) {
+                    $status[$locale] = 'stale';
+                }
+            }
+        }
+
+        return $status;
+    }
+
+    /**
+     * Yalnızca parmak izine göre: bu dil şu anki İngilizceden mi çevrildi
+     *
+     * @return array<string, string>
+     */
+    public function hashStatus(Model $model, ?Collection $states = null): array
     {
         $hash = $this->hash($model);
         $states ??= TranslationState::where('translatable_type', $model->getMorphClass())->where('translatable_id', $model->getKey())->pluck('source_hash', 'locale');
@@ -377,6 +456,52 @@ class ModelTranslator
             blank($model->getTranslation($main, $language->code, false)) => 'missing',
             default => 'stale',
         }])->all();
+    }
+
+    /**
+     * Sitenin kuralına göre tam olmayan diller ve ilk sebepleri (panel durumu, onarım komutu)
+     *
+     * @return array<string, string>
+     */
+    public function siteIssues(Model $model): array
+    {
+        if (!SiteCompleteness::applies($model)) {
+            return [];
+        }
+        $issues = [];
+        foreach (Language::targets() as $language) {
+            if ($reason = SiteCompleteness::reason($model, $language->code)) {
+                $issues[$language->code] = $reason;
+            }
+        }
+
+        return $issues;
+    }
+
+    /**
+     * SSS bir kayda aitse ("blog:12"), o kayıtla birlikte çevrilir: sıraya ayrıca girmez.
+     */
+    public static function parentKey(Model $model): ?string
+    {
+        if (!$model instanceof Faq) {
+            return null;
+        }
+
+        return match (true) {
+            (bool) $model->activity_id => 'activity:' . $model->activity_id,
+            (bool) $model->blog_id => 'blog:' . $model->blog_id,
+            (bool) $model->attraction_id => 'attraction:' . $model->attraction_id,
+            (bool) ($model->shop_product_id ?? null) => 'shop-product:' . $model->shop_product_id,
+            default => null,
+        };
+    }
+
+    /** Kaydın paneldeki tür adı ("blog") */
+    public static function typeOf(Model $model): ?string
+    {
+        $type = array_search($model::class, self::TYPES, true);
+
+        return $type === false ? null : $type;
     }
 
     /**

@@ -88,13 +88,21 @@ Schedule::command('relations:fill')->hourlyAt(43)->withoutOverlapping(30);
 // hazırlar (App\Console\Commands\SiteCacheRefresh); ziyaretçi hazırlanmamış yavaş sayfaya denk gelmesin
 Schedule::command('site:cache-refresh')->everyTenMinutes()->withoutOverlapping(15)->runInBackground();
 
-// Sıradaki işler (ör. Diller ve çeviri › toplu çeviri): her dakika işlenir, sırada iş yoksa hemen biter.
+// Sıradaki işler (panelden tek kayıt "Çevir", e-posta…): her dakika işlenir, sırada iş yoksa hemen biter.
 // Paylaşımlı sunucuda sürekli çalışan kuyruk işçisi olmadığı için (cron: * * * * * php artisan schedule:run)
 // EN SONDA: uzun bir çeviri dakikalarca sürebilir; zamanlayıcı işleri sırayla çalıştırdığı için yukarıdakiler
 // (nabız, gece işleri) onu beklemeden önce çalışır. Önceki işçi sürerken yenisi başlamaz (withoutOverlapping).
 // Kilit en fazla 20 dk: işçi sunucu tarafından yarıda öldürülürse kilit 24 saat kalıp sırayı dondurmasın
 // Sıralar öncelikle: tek kayıt çevirisi (high) → diğer işler → toplu çevirinin yarım kalan kaydı → toplu çeviri (App\Support\Queues)
 Schedule::command('queue:work --queue=' . \App\Support\Queues::worker() . ' --stop-when-empty --max-time=50 --tries=3')->everyMinute()->withoutOverlapping(20);
+
+// Çeviri sırası (App\Support\TranslationQueue: kayıt başına TEK satır, sıra boyu hiçbir zaman kayıt sayısını geçmez).
+// Her dakika en fazla 40 sn yeni dil başlatılır (paylaşımlı sunucu yorulmasın), tek süreç; Google "çok istek" derse
+// devre kesici 5–60 dk bekletir. Panelden basılan tek kayıt çevirisi (high) bekliyorsa önce o (queue:work) biter.
+Schedule::command('translations:work --max-time=40')->everyMinute()->withoutOverlapping(10);
+// Tarama: sitenin kuralına göre çevirisi eksik / yarım her kayıt sırada mı (hazır listeden, hafif); unutulan kalmasın.
+// "Olmadı" satırları yalnızca İngilizce değişince ya da 1 gün sonra bir kez daha denenir (sonsuz deneme yok)
+Schedule::command('translations:repair --sweep')->everyTenMinutes()->withoutOverlapping(15);
 
 // Günlük rapor: 1 yıldan eski görev kayıtları silinir
 // Trafikten düşürülen ziyaretçiler 30 gün geri alınabilir, sonra silinir

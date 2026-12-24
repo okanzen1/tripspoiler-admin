@@ -238,6 +238,10 @@ class Holidays
                     }, $lines);
                 } catch (Throwable $e) {
                     report($e);
+                    // Google "çok istek" dedi (devre kesici açık): diğer dilleri de deneme, saatlik tamamlama sürdürür
+                    if (\App\Support\TranslationThrottle::open()) {
+                        break 2;
+                    }
 
                     continue 2; // bu dil sonraki çalışmaya kalsın
                 }

@@ -36,7 +36,7 @@
     $sentTotal = $channels->sum('sent');
     $errorTotal = $channels->sum('errors');
     $workTotal = $team->sum('total');
-    $problems = $tasksBad + $active->whereIn('status', ['error', 'missing'])->count() + $failedJobs->count();
+    $problems = $tasksBad + $active->whereIn('status', ['error', 'missing'])->count() + $failedJobs->count() + (($translation['stalled'] ?? false) ? 1 : 0);
 @endphp
 
 @section('header')
@@ -106,6 +106,20 @@
                 <p class="mt-2 text-3xl font-semibold tabular-nums text-slate-900">{{ number_format($clicks, 0, ',', '.') }}</p>
                 <p class="mt-1 text-xs text-slate-500">{{ __('satın alma sayfasına gidiş') }}</p>
             </x-admin.card>
+            {{-- Çeviri: o gün çevrilen kayıt / dil, şu an sırada olan ve tahmini bitiş (App\Support\TranslationQueue) --}}
+            @if ($translation)
+                <a href="{{ route('translations.index') }}" class="group block">
+                    <x-admin.card @class(['h-full p-5 transition group-hover:ring-1 group-hover:ring-purple-200', 'ring-2 ring-red-300' => $translation['stalled']])>
+                        <p class="text-sm font-medium text-slate-500">{{ __('Çeviri') }}</p>
+                        <p class="mt-2 text-3xl font-semibold tabular-nums text-slate-900">{{ number_format($translation['records'], 0, ',', '.') }}</p>
+                        <p class="mt-1 text-xs text-slate-500">{{ __('kayıt çevrildi · :l dil', ['l' => number_format($translation['locales'], 0, ',', '.')]) }}</p>
+                        <p @class(['mt-0.5 text-xs', 'font-semibold text-red-600' => $translation['stalled'], 'text-slate-500' => !$translation['stalled']])>
+                            {{ $translation['stalled'] ? __('Sıra durdu! :n kayıt bekliyor', ['n' => $translation['pending']]) : __('sırada :n · saatte :r', ['n' => number_format($translation['pending'], 0, ',', '.'), 'r' => $translation['rate']]) }}
+                            @if ($translation['errors'] || $translation['throttled']) · {{ __(':e hata, :t Google yavaşlatma', ['e' => $translation['errors'], 't' => $translation['throttled']]) }} @endif
+                        </p>
+                    </x-admin.card>
+                </a>
+            @endif
             {{-- Yapay zekâ: botların okuduğu sayfa (soru üzerine olanlar ayrı) ve ChatGPT, Perplexity… gönderdiği kişiler --}}
             <a href="{{ route('ai-visibility.index') }}" class="group block" title="{{ $ai['bots']->map(fn ($h, $b) => $b . ': ' . $h)->implode(' · ') }}">
                 <x-admin.card class="h-full p-5 transition group-hover:ring-1 group-hover:ring-fuchsia-200">

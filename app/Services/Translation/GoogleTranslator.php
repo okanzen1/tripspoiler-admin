@@ -6,6 +6,7 @@ use DOMDocument;
 use DOMElement;
 use DOMNode;
 use DOMText;
+use App\Support\TranslationThrottle;
 use RuntimeException;
 use Stichoza\GoogleTranslate\GoogleTranslate;
 use Throwable;
@@ -14,7 +15,8 @@ use Throwable;
  * Ücretsiz Google Çeviri (anahtar / kota yok). Eski sistemdeki hatalar burada çözülür:
  * - HTML'e dokunulmaz: her paragraf/başlık/madde ayrı çevrilir, içindeki <strong>, <a href> gibi etiketler
  *   yer tutucuyla (#{0}) korunur; link adresleri ve görseller hiç çeviriye gitmez.
- * - Kısa metinler tek istekte toplu gönderilir, istekler arasında beklenir (Google engellemesin).
+ * - Bir kaydın bütün alanları (ve SSS'leri) tek havuzda toplanıp ~4.500 karakterlik isteklerle gider, istekler arasında
+ *   beklenir; Google "çok istek" derse devre kesici açılır (App\Support\TranslationThrottle).
  */
 class GoogleTranslator
 {
@@ -34,10 +36,18 @@ class GoogleTranslator
 
     private ?GoogleTranslate $client = null;
 
+    /** Bozuk yer tutuculu paragrafı tek başına yeniden çevirme hakkı (bir çeviri turunda) */
+    private const MAX_RETRIES = 5;
+
+    private int $retries = self::MAX_RETRIES;
+
     private bool $first = true;
 
     /** Her istekte çağrılır (arka plandaki çeviri "hâlâ çalışıyorum" desin diye) */
     public ?\Closure $heartbeat = null;
+
+    /** Guzzle istek seçenekleri (testte sahte HTTP cevabı vermek için 'handler') */
+    public array $httpOptions = [];
 
     /**
      * Metinleri İngilizceden çevirir; sıra korunur, boş metin boş kalır.
@@ -47,65 +57,107 @@ class GoogleTranslator
      */
     public function translate(array $texts, string $locale, bool $html = false): array
     {
-        return array_map(fn ($text) => trim((string) $text) === '' ? '' : ($html ? $this->html($text, $locale) : $this->plain($text, $locale)), $texts);
+        return $this->translateMany(array_map(fn ($text) => ['text' => (string) $text, 'html' => $html], array_values($texts)), $locale);
+    }
+
+    /**
+     * Bir kaydın (ve SSS'lerinin) bütün alanlarını TEK turda çevirir: her alanın parçaları (paragraflar, maddeler,
+     * satırlar) bir havuzda toplanır, havuz ~4.500 karakterlik isteklerle gider. Eskiden her alan ayrı istekti
+     * (blog + 8 SSS = dil başına ~21 istek); şimdi metnin uzunluğu kadar (çoğu kayıtta dil başına 1–3 istek).
+     *
+     * @param  list<array{text: string, html: bool}>  $items
+     * @return list<string>
+     */
+    public function translateMany(array $items, string $locale): array
+    {
+        $pool = [];
+        $builders = [];
+        $this->retries = self::MAX_RETRIES;
+        foreach (array_values($items) as $i => $item) {
+            $text = (string) $item['text'];
+            $builders[$i] = match (true) {
+                trim($text) === '' => fn () => '',
+                (bool) $item['html'] => $this->planHtml($text, $locale, $pool),
+                default => $this->planPlain($text, $pool),
+            };
+        }
+        $done = $pool === [] ? [] : $this->batch($pool, $locale);
+
+        return array_map(fn ($build) => $build($done), $builders);
+    }
+
+    /** Parçayı havuza ekler, sırasını döndürür */
+    private function add(array &$pool, string $text): int
+    {
+        $pool[] = $text;
+
+        return array_key_last($pool);
     }
 
     /**
      * Düz metin. ":city" gibi yer tutucular çevrilmesin diye #{n} ile korunur ("Things to do in :city");
      * Google onları bozarsa İngilizcesi kalır (":şehir" sitede şehir adına dönüşmez).
+     * Çok satırlı metin (ör. "- " ile başlayan maddeler): satırlar ayrı parça, satır sonları ve madde işaretleri aynen kalır.
      */
-    private function plain(string $text, string $locale): string
+    private function planPlain(string $text, array &$pool): \Closure
     {
-        // Çok satırlı metin (ör. "- " ile başlayan maddeler): satırlar ayrı ayrı çevrilir, satır sonları ve
-        // madde işaretleri aynen kalır (yoksa Google hepsini tek paragrafa çevirir)
-        if (preg_match('/\R/u', trim($text))) {
-            return $this->lines($text, $locale);
+        if (!preg_match('/\R/u', trim($text))) {
+            return $this->planLine($text, $pool);
         }
 
+        $rows = preg_split('/\R/u', trim($text));
+        $parts = array_map(fn ($row) => preg_match('/^(\s*(?:[-•*]\s+)?)(.*)$/u', $row, $m) ? [$m[1], trim($m[2])] : ['', trim($row)], $rows);
+        $plans = [];
+        foreach ($parts as $p) { // döngü: ok fonksiyonu havuzu kopyalar, parçalar kaybolurdu
+            $plans[] = $p[1] === '' ? null : $this->planLine($p[1], $pool);
+        }
+
+        return fn (array $done) => implode("\n", array_map(
+            fn ($p, $plan) => $plan === null ? rtrim($p[0]) : $p[0] . $plan($done),
+            $parts,
+            $plans,
+        ));
+    }
+
+    /** Tek satır: yer tutucular (":city") maskelenir; bozulursa satırın İngilizcesi kalır */
+    private function planLine(string $text, array &$pool): \Closure
+    {
         $pattern = '/(?<![\w:]):[a-z][a-z_]*/';
         if (!preg_match_all($pattern, $text, $found)) {
-            return $this->batch([$this->clean($text)], $locale)[0];
+            $at = $this->add($pool, $this->clean($text));
+
+            return fn (array $done) => $done[$at] ?? $text;
         }
 
         $i = 0;
         $masked = preg_replace_callback($pattern, function () use (&$i) {
             return '#{' . $i++ . '}';
         }, $text);
-        $translated = preg_replace('/#\s*\{\s*(\d+)\s*\}/u', '#{$1}', $this->batch([$this->clean($masked)], $locale)[0]);
+        $at = $this->add($pool, $this->clean($masked));
 
-        foreach ($found[0] as $n => $token) {
-            if (substr_count($translated, '#{' . $n . '}') !== 1) {
-                return $text;
+        return function (array $done) use ($at, $found, $text) {
+            $translated = self::normalizePlaceholders($done[$at] ?? '');
+            foreach ($found[0] as $n => $token) {
+                if (substr_count($translated, '#{' . $n . '}') !== 1) {
+                    return $text;
+                }
+                $translated = str_replace('#{' . $n . '}', $token, $translated);
             }
-            $translated = str_replace('#{' . $n . '}', $token, $translated);
-        }
 
-        return $translated;
+            return $translated;
+        };
     }
 
-    /** Her satır kendi başına çevrilir; boş satırlar ve satır başındaki "- " / "• " işaretleri korunur */
-    private function lines(string $text, string $locale): string
+    /** Google yer tutucuyu bazen boşluklu ya da tam genişlikli yazar ("# { 0 }", "＃｛0｝"): düzeltilir */
+    private static function normalizePlaceholders(string $text): string
     {
-        $rows = preg_split('/\R/u', trim($text));
-        $parts = array_map(fn ($row) => preg_match('/^(\s*(?:[-•*]\s+)?)(.*)$/u', $row, $m) ? [$m[1], trim($m[2])] : ['', trim($row)], $rows);
-
-        // Yer tutucusu (":city") olmayan satırlar tek istekte, olanlar tek tek (korunarak)
-        $simple = array_filter($parts, fn ($p) => $p[1] !== '' && !preg_match('/(?<![\w:]):[a-z][a-z_]*/', $p[1]));
-        $done = $simple ? array_combine(array_keys($simple), $this->batch(array_map(fn ($p) => $this->clean($p[1]), $simple), $locale)) : [];
-
-        return implode("\n", array_map(function ($p, $i) use ($done, $locale) {
-            if ($p[1] === '') {
-                return rtrim($p[0]);
-            }
-
-            return $p[0] . ($done[$i] ?? $this->plain($p[1], $locale));
-        }, $parts, array_keys($parts)));
+        return (string) preg_replace('/[#＃]\s*[\{｛]\s*(\d+)\s*[\}｝]/u', '#{$1}', $text);
     }
 
     /**
-     * HTML: yaprak bloklar (p, h2, li…) ayrı ayrı çevrilir, iskelet aynen kalır.
+     * HTML: yaprak bloklar (p, h2, li…) ayrı parça, iskelet aynen kalır.
      */
-    private function html(string $html, string $locale): string
+    private function planHtml(string $html, string $locale, array &$pool): \Closure
     {
         $doc = new DOMDocument();
         libxml_use_internal_errors(true);
@@ -116,22 +168,50 @@ class GoogleTranslator
         $segments = [];
         $this->collect($root, $segments, root: true);
         if ($segments === []) {
-            return self::localizeLinks($html, $locale);
+            return fn () => self::localizeLinks($html, $locale);
         }
-
-        $translated = $this->batch(array_map(fn ($segment) => $segment['text'], $segments), $locale);
 
         $out = '';
         foreach ($root->childNodes as $child) {
             $out .= $doc->saveHTML($child);
         }
-
-        // İşaretlerin yerine çeviri (yer tutucular bozulduysa o parçanın aslı kalır)
-        foreach ($segments as $i => $segment) {
-            $out = str_replace(self::marker($i), $this->restore($translated[$i], $segment) ?? $this->restore($segment['text'], $segment), $out);
+        $at = [];
+        foreach ($segments as $segment) {
+            $at[] = $this->add($pool, $segment['text']);
         }
 
-        return self::localizeLinks($out, $locale);
+        return function (array $done) use ($segments, $at, $out, $locale) {
+            foreach ($segments as $i => $segment) {
+                $out = str_replace(self::marker($i), $this->restoreOrRetry($done[$at[$i]] ?? '', $segment, $locale), $out);
+            }
+
+            return self::localizeLinks($out, $locale);
+        };
+    }
+
+    /**
+     * Çeviriyi HTML'e geri çevirir. Yer tutucular (satır içi etiketler) bozulduysa parça bir kez TEK BAŞINA çevrilir;
+     * yine bozuksa etiketsiz çeviri kullanılır (kalın yazı / link kaybolur ama paragraf İngilizce kalmaz: site yarım
+     * çeviriyi noindex yapıyor). Çeviri hiç gelmediyse İngilizcesi kalır.
+     */
+    private function restoreOrRetry(string $translated, array $segment, string $locale): string
+    {
+        if (trim($translated) !== '' && ($html = $this->restore($translated, $segment)) !== null) {
+            return $html;
+        }
+        if ($segment['tags'] !== [] && trim($translated) !== '') {
+            // bir turda en fazla birkaç tekrar: Google bir dilde etiketleri hep bozuyorsa istek sayısı patlamasın
+            $again = $this->retries-- > 0 ? $this->request($segment['text'], $locale) : $translated;
+            if (($html = $this->restore($again, $segment)) !== null) {
+                return $html;
+            }
+            $plain = trim((string) preg_replace('/#\{\d+\}/', '', self::normalizePlaceholders($again)));
+            if ($plain !== '') {
+                return htmlspecialchars($plain, ENT_NOQUOTES);
+            }
+        }
+
+        return $this->restore($segment['text'], $segment) ?? htmlspecialchars($segment['text'], ENT_NOQUOTES);
     }
 
     /**
@@ -218,7 +298,7 @@ class GoogleTranslator
      */
     private function restore(string $translated, array $segment): ?string
     {
-        $translated = preg_replace('/#\s*\{\s*(\d+)\s*\}/u', '#{$1}', $translated);
+        $translated = self::normalizePlaceholders($translated);
         preg_match_all('/#\{(\d+)\}/', $translated, $found);
         $expected = array_keys($segment['tags']);
         $foundIds = array_map('intval', $found[1]);
@@ -236,7 +316,8 @@ class GoogleTranslator
     }
 
     /**
-     * Metinleri satır satır birleştirip az istekle çevirir; satır sayısı tutmazsa tek tek çevirir.
+     * Metinleri satır satır birleştirip az istekle çevirir. Dönen satır sayısı tutmazsa (Google iki satırı birleştirdi)
+     * parça ikiye bölünüp ayrı ayrı denenir; eskiden bütün satırlar tek tek gidiyordu (30 satır = 30 istek).
      *
      * @param  list<string>  $texts  (satır sonu içermez)
      * @return list<string>
@@ -248,19 +329,15 @@ class GoogleTranslator
         $size = 0;
 
         $flush = function () use (&$chunk, &$size, &$result, $locale) {
-            if ($chunk === []) {
-                return;
+            if ($chunk !== []) {
+                array_push($result, ...$this->lines($chunk, $locale));
             }
-            $lines = explode("\n", (string) $this->request(implode("\n", $chunk), $locale));
-            if (count($lines) !== count($chunk)) {
-                $lines = array_map(fn ($text) => (string) $this->request($text, $locale), $chunk);
-            }
-            array_push($result, ...array_map('trim', $lines));
             $chunk = [];
             $size = 0;
         };
 
         foreach ($texts as $text) {
+            $text = str_replace(["\r", "\n"], ' ', (string) $text);
             if ($chunk !== [] && $size + mb_strlen($text) + 1 > self::CHUNK) {
                 $flush();
             }
@@ -270,6 +347,24 @@ class GoogleTranslator
         $flush();
 
         return $result;
+    }
+
+    /**
+     * @param  list<string>  $lines
+     * @return list<string>
+     */
+    private function lines(array $lines, string $locale): array
+    {
+        $out = explode("\n", (string) $this->request(implode("\n", $lines), $locale));
+        if (count($out) === count($lines)) {
+            return array_map('trim', $out);
+        }
+        if (count($lines) === 1) {
+            return [trim(implode(' ', $out))];
+        }
+        $half = intdiv(count($lines), 2);
+
+        return [...$this->lines(array_slice($lines, 0, $half), $locale), ...$this->lines(array_slice($lines, $half), $locale)];
     }
 
     protected function request(string $text, string $locale): string
@@ -287,21 +382,28 @@ class GoogleTranslator
         // Marka adı çevrilmesin ("TripSpoiler" → "Gezi Spoyleri", "旅行剧透"…): Google'ın dokunmadığı bir işaretle korunur
         $text = preg_replace('/trip\s?spoiler/i', self::BRAND_TOKEN, $text);
 
-        $client = $this->client ??= (new GoogleTranslate())->setSource('en')->setOptions(['timeout' => 30]);
+        $client = $this->client ??= (new GoogleTranslate())->setSource('en')->setOptions(['timeout' => 30] + $this->httpOptions);
         $client->setTarget(self::TARGETS[$locale] ?? $locale);
 
-        // Google çok sık istekte kısa süre engel koyar: sabırla tekrar dene
-        foreach ([0, 3, 10, 30] as $wait) {
-            sleep($wait);
+        // Google "çok istek" derse (429/503, 5xx) tekrar tekrar denenmez: devre kesici açılır, toplu çeviri birkaç dakika
+        // durur (App\Support\TranslationThrottle). Ağ kopması gibi tek seferlik hatada 3 sn sonra bir kez daha denenir.
+        $last = null;
+        foreach ([0, 3] as $wait) {
+            $wait && sleep($wait);
             $this->heartbeat && ($this->heartbeat)();
             try {
-                return str_ireplace(self::BRAND_TOKEN, 'TripSpoiler', (string) $client->translate($text));
+                $translated = (string) $client->translate($text);
+
+                return str_ireplace(self::BRAND_TOKEN, 'TripSpoiler', $translated);
             } catch (Throwable $e) {
+                if (TranslationThrottle::isThrottle($e)) {
+                    throw TranslationThrottle::trip($e);
+                }
                 $last = $e;
             }
         }
 
-        throw new RuntimeException(__('Google Çeviri şu an yanıt vermiyor (çok sık istek olabilir); birkaç dakika sonra tekrar dene.'), previous: $last);
+        throw new RuntimeException(__('Google Çeviri şu an yanıt vermiyor; birkaç dakika sonra tekrar dene.') . ' (' . $last?->getMessage() . ')', previous: $last);
     }
 
     /**

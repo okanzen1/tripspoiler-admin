@@ -71,41 +71,41 @@ class TranslationTest extends TestCase
     public function test_queued_job_skips_languages_already_translated_by_another_job(): void
     {
         $faq = \App\Models\Faq::create(['activity_id' => $this->activity->id, 'question' => ['en' => 'Open?'], 'answer' => ['en' => 'Yes.']]);
-        // toplu çeviri: aktivite (sorusuyla birlikte) ve soru ayrı ayrı sıraya girer
-        $faqJob = new TranslateModel($faq, ['de', 'tr']);
-        (new TranslateModel($this->activity, ['de', 'tr']))->handle(app(ModelTranslator::class));
-        $translated = $faq->fresh()->getTranslation('question', 'tr');
+        // toplu çeviri: aktivite ve sorusu ayrı ayrı sıraya alınsa da soru aktivitenin satırına katlanır (tek satır)
+        \App\Support\TranslationQueue::push($faq);
+        \App\Support\TranslationQueue::push($this->activity);
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('translation_queue')->count());
 
-        $this->google->requests = [];
-        $faqJob->handle(app(ModelTranslator::class));
-
-        $this->assertSame([], $this->google->requests); // soru zaten çevrilmişti: Google'a gidilmedi
-        $this->assertSame($translated, $faq->fresh()->getTranslation('question', 'tr'));
+        $this->artisan('translations:work')->assertSuccessful();
+        $sent = collect($this->google->requests)->pluck('text')->implode("\n");
+        $this->assertSame(2, substr_count($sent, 'Open?')); // de + tr, birer kez (iki kez çevrilmedi)
+        $this->assertSame('[tr] Open?', $faq->fresh()->getTranslation('question', 'tr'));
+        $this->assertSame(0, \Illuminate\Support\Facades\DB::table('translation_queue')->count());
     }
-
     public function test_bulk_job_translates_one_record_language_by_language_before_the_next(): void
     {
         \Illuminate\Support\Facades\Queue::fake();
-        $job = new TranslateModel($this->activity, ['de', 'tr']);
-        $this->assertSame(\App\Support\Queues::BULK, $job->queue);
-        $job->handle(app(ModelTranslator::class));
+        \App\Support\TranslationQueue::push($this->activity);
+        $this->artisan('translations:work')->assertSuccessful();
 
-        // iki dil de bu işte çevrildi, sıranın sonuna dil işi eklenmedi (kayıt bitmeden sıradakine geçilmez)
+        // iki dil de bu turda çevrildi, jobs tablosuna iş eklenmedi; her dilde kaydın bütün alanları TEK istekte
         $this->assertSame(['de', 'tr'], array_values(array_unique(array_column($this->google->requests, 'locale'))));
+        $this->assertCount(2, $this->google->requests);
         \Illuminate\Support\Facades\Queue::assertNothingPushed();
+        $this->assertSame([], app(ModelTranslator::class)->fullPending($this->activity->fresh()));
     }
-
     public function test_finished_queue_translation_shows_on_background_jobs_page(): void
     {
-        (new TranslateModel($this->activity, ['tr']))->handle(app(ModelTranslator::class));
+        \App\Support\TranslationQueue::push($this->activity);
+        $this->artisan('translations:work')->assertSuccessful();
 
         $this->assertSame('TR', \App\Support\RecentTranslations::all()[0]['locales']);
         $this->actingAs(\App\Models\User::factory()->admin()->create())
             ->get(route('queue.index'))->assertOk()
             ->assertSee('Son çevrilenler')
+            ->assertSee('Çeviri sırası')
             ->assertSee(\App\Support\ActivityLogger::label($this->activity));
     }
-
     public function test_stuck_running_job_is_marked_and_can_be_removed(): void
     {
         $id = \Illuminate\Support\Facades\DB::table('jobs')->insertGetId(['queue' => 'default', 'payload' => '{}', 'attempts' => 2,
@@ -119,13 +119,13 @@ class TranslationTest extends TestCase
 
     public function test_pending_only_job_does_not_force_retranslation(): void
     {
-        (new TranslateModel($this->activity, ['tr']))->handle(app(ModelTranslator::class));
+        app(ModelTranslator::class)->translate($this->activity, ['tr']);
         $this->google->requests = [];
         // "eksikleri çevir" (dil verilmeden): güncel olan tr tekrar çevrilmez, sadece eskimiş de
-        (new TranslateModel($this->activity))->handle(app(ModelTranslator::class));
+        \App\Support\TranslationQueue::push($this->activity->fresh());
+        $this->artisan('translations:work')->assertSuccessful();
         $this->assertSame(['de'], array_values(array_unique(array_column($this->google->requests, 'locale'))));
     }
-
     public function test_panel_translation_runs_language_by_language_in_the_queue_when_cron_is_alive(): void
     {
         $admin = \App\Models\User::factory()->admin()->create();
@@ -150,29 +150,28 @@ class TranslationTest extends TestCase
         $admin = \App\Models\User::factory()->admin()->create();
         $faq = \App\Models\Faq::create(['question' => ['en' => 'Open?'], 'answer' => ['en' => 'Yes.']]);
         \Illuminate\Support\Facades\Queue::fake();
+        $rows = fn () => \Illuminate\Support\Facades\DB::table('translation_queue')->orderBy('id')->get()->map(fn ($r) => $r->type . ':' . $r->record_id)->all();
 
         $this->actingAs($admin)->get(route('faqs.index'))->assertSee(route('translations.list'), false)->assertSee('Open?');
         // form kayıtları tek tek göndermez (on binlerce olunca istek reddediliyordu), sadece kapsamı
         $this->actingAs($admin)->get(route('faqs.index'))->assertDontSee('name="items[]"', false)->assertSee('name="types[]" value="faq"', false);
         $this->actingAs($admin)->post(route('translations.list'), ['types' => ['faq']])->assertSessionHas('success');
-        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\TranslateModel::class, 1);
+        $this->assertSame(['faq:' . $faq->id], $rows());
 
         // kapsam verilmezse (Diller ve çeviri sayfası) bütün eksikler
-        \Illuminate\Support\Facades\Queue::fake();
         $this->actingAs($admin)->post(route('translations.list'))->assertSessionHas('success');
-        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\TranslateModel::class, fn ($job) => $job->model->is($this->activity));
+        $this->assertContains('activity:' . $this->activity->id, $rows());
 
-        // çok kayıt (canlıda 24.000+): sıraya alma da arka planda, tek iş
-        \Illuminate\Support\Facades\Queue::fake();
+        // çok kayıt (canlıda 24.000+): istekte, hızlı; jobs tablosuna iş yazılmaz
         foreach (range(1, 301) as $i) {
             \App\Models\Faq::create(['question' => ['en' => "Q{$i}?"], 'answer' => ['en' => 'A.']]);
         }
         \App\Support\TranslationTodo::refresh(force: true);
+        \Illuminate\Support\Once::flush();
         $this->actingAs($admin)->post(route('translations.list'), ['types' => ['faq']])->assertSessionHas('success');
-        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\QueueTranslations::class, fn ($job) => count($job->keys) === 302);
-        \Illuminate\Support\Facades\Queue::assertNotPushed(\App\Jobs\TranslateModel::class);
+        $this->assertCount(302, array_filter($rows(), fn ($key) => str_starts_with($key, 'faq:'))); // her soru bir kez
+        \Illuminate\Support\Facades\Queue::assertNothingPushed();
     }
-
     public function test_translates_missing_and_stale_languages_keeping_html_and_slug(): void
     {
         $translator = app(ModelTranslator::class);
@@ -258,14 +257,14 @@ class TranslationTest extends TestCase
         Queue::fake();
         $admin = User::factory()->create(['role' => Role::Admin]);
 
-        $this->actingAs($admin)->get(route('translations.index'))->assertOk()->assertSee('German')->assertSee(__(':count kayıt bekliyor', ['count' => 1]));
+        $this->actingAs($admin)->get(route('translations.index'))->assertOk()->assertSee('German')
+            ->assertSee(__(':count kayıt bekliyor', ['count' => 1]))->assertSee('Çeviri sırası');
 
+        // tek dil seçilse de kayıt sıraya bir kez girer (eksik bütün dilleri çevrilir)
         $this->actingAs($admin)->post(route('translations.all'), ['locale' => 'tr'])->assertSessionHas('success');
-        Queue::assertPushed(TranslateModel::class, fn (TranslateModel $job) => $job->locales === ['tr']);
-
         $this->actingAs($admin)->post(route('translations.all'))->assertSessionHas('success');
-        // diller iş çalışırken hesaplanır (istek ağır hesap yapmaz)
-        Queue::assertPushed(TranslateModel::class, fn (TranslateModel $job) => $job->locales === null && $job->queue === \App\Support\Queues::BULK);
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('translation_queue')->where('type', 'activity')->where('record_id', $this->activity->id)->count());
+        Queue::assertNothingPushed();
 
         $de = Language::where('code', 'de')->first();
         $this->actingAs($admin)->patchJson(route('languages.toggle', $de))->assertJson(['active' => false]);
@@ -333,12 +332,8 @@ class TranslationTest extends TestCase
         \App\Support\TranslationTodo::forget();
         $this->assertTrue(\App\Support\TranslationTodo::has('activity', $this->activity->id));
 
-        // toplu çeviri işi sırada (cron henüz işlemedi): listede "eksik" değil "sırada"
-        \Illuminate\Support\Facades\DB::table('jobs')->insert([
-            'queue' => 'bulk', 'attempts' => 0, 'available_at' => time(), 'created_at' => time(),
-            'payload' => json_encode(['displayName' => TranslateModel::class, 'data' => ['commandName' => TranslateModel::class, 'command' => serialize(new TranslateModel($this->activity))]]),
-        ]);
-        \Illuminate\Support\Facades\Cache::forget('queues:translation-keys');
+        // toplu çeviri sırasında (henüz işlenmedi): listede "eksik" değil "sırada"
+        \App\Support\TranslationQueue::push($this->activity);
         \Illuminate\Support\Once::flush();
         \App\Support\TranslationTodo::forget();
 

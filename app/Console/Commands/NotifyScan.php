@@ -47,8 +47,35 @@ class NotifyScan extends Command
         });
 
         $this->failedJobs();
+        $this->translationStall();
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Çeviri sırası durdu mu: sırada kayıt var ama 2 saattir hiçbir kayıt çevrilmedi (App\Support\TranslationQueue::status).
+     * Adminlere en fazla 6 saatte bir bildirim; sıra yeniden akınca sayaç sıfırlanır.
+     */
+    private function translationStall(): void
+    {
+        if (!\App\Support\TranslationQueue::ready()) {
+            return;
+        }
+        $status = \App\Support\TranslationQueue::status();
+        if (!$status['stalled']) {
+            Cache::forget('notify:translation-stall');
+
+            return;
+        }
+        if (!Cache::add('notify:translation-stall', now()->getTimestamp(), 6 * 3600)) {
+            return;
+        }
+        $why = match (true) {
+            \App\Support\TranslationThrottle::open() => __('Google çeviriyi yavaşlattı; devre kesici açık.'),
+            !\App\Support\Queues::schedulerAlive() => __('Zamanlayıcı (cron) çalışmıyor.'),
+            default => __('Sebep için Diller ve çeviri › Çeviri sırası kutusuna bak.'),
+        };
+        Notify::admins('translation_failed', __('Çeviri sırası durdu: :n kayıt bekliyor, 2 saattir çeviri yok', ['n' => $status['pending']]), $why, route('translations.index'));
     }
 
     /** Son görülen numaradan sonraki kayıtlar (en fazla 20; arada çok birikirse tek tek boğmasın) */

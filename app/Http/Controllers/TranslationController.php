@@ -45,6 +45,7 @@ class TranslationController extends Controller
             'types' => $types,
             'pendingByLocale' => $pendingByLocale,
             'queued' => Queues::bulkCount(),
+            'queueStatus' => \App\Support\TranslationQueue::status(),
         ]);
     }
 
@@ -81,16 +82,11 @@ class TranslationController extends Controller
             'types' => ['nullable', 'array', 'max:30'], 'types.*' => ['string', Rule::in(array_keys(ModelTranslator::TYPES))],
             'under' => ['nullable', 'array', 'max:30'], 'under.*' => ['string', 'max:500'],
         ]);
+        // SSS'ler kaydıyla birlikte çevrilir: kaydın anahtarı (25.000 satırlık liste ~1.500 kayda iner)
         $keys = \App\Support\TranslationTodo::scope(\App\Support\TranslationTodo::items(), $data['types'] ?? null, $data['under'] ?? null)
-            ->map(fn ($item) => $item['type'] . ':' . $item['id'])->unique()->values()->all();
+            ->map(fn ($item) => $item['parent'] ?? $item['type'] . ':' . $item['id'])->unique()->values()->all();
 
-        // Az kayıt hemen sıraya girer; çoksa sıraya alma da arka planda yapılır (istek beklemez, zaman aşımına düşmez)
-        if (count($keys) > 300) {
-            \App\Jobs\QueueTranslations::dispatch($keys, $request->user()?->id)->onQueue(Queues::HIGH);
-
-            return $this->queued(count($keys));
-        }
-
+        // Sıra tablosunda kayıt başına tek satır: kaç kez basılırsa basılsın kayıt bir kez sırada durur
         return $this->queued(BulkTranslation::queue($keys, null, $request->user()?->id));
     }
 

@@ -44,10 +44,9 @@ class Translate extends PanelTool
             return ['translated' => 'already up to date', 'status' => $translator->status($model)];
         }
 
-        // Panel isteğinde çevrilmez (dakikalar sürer, paneli kilitler): öncelikli sıraya alınır, arka planda çevrilir
-        $job = new \App\Jobs\TranslateModel($model, $locales);
-        $job->force = $locales !== null;
-        dispatch($job->onQueue(\App\Support\Queues::HIGH));
+        // Panel isteğinde çevrilmez (dakikalar sürer, paneli kilitler): öncelikli sıraya alınır, arka planda çevrilir.
+        // Kayıt başına tek satır: aynı kayıt için tekrar çağrılsa da sırada bir kez durur (App\Support\TranslationQueue)
+        \App\Support\TranslationQueue::push($model, \App\Support\TranslationQueue::HIGH, $locales);
 
         return ['queued' => $pending, 'note' => 'Translation queued in the background (usually 1–3 minutes). Check again with get-record; the panel shows it under Bildirimler.'];
     }

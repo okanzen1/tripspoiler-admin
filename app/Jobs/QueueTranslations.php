@@ -7,8 +7,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 /**
- * "Tümünü sırayla çevir" çok kayıtlıysa (ör. 25.000): kayıtları toplu çeviri sırasına arka planda alır.
- * Panel isteği bunu beklemez; binlerce iş tek istekte yazılınca istek zaman aşımına düşebilirdi.
+ * ESKİ: "Tümünü sırayla çevir" çok kayıtlıysa kayıtları arka planda sıraya alıyordu. Artık sıraya alma hızlı
+ * (App\Support\TranslationQueue, kayıt başına tek satır) ve istekte yapılıyor; bu sınıf yalnızca jobs tablosunda kalmış
+ * eski işler için durur (translations:repair onları da taşır).
  */
 class QueueTranslations implements ShouldQueue
 {

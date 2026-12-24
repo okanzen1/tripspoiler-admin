@@ -56,7 +56,28 @@ class DailyReportController extends Controller
             // Yapay zekâ: botların okuduğu sayfa ve asistanlardan gelen kişiler (App\Services\AiVisibility)
             'ai' => \App\Services\AiVisibility::day($day),
             'failedLogins' => ActivityLog::where('action', 'login_failed')->whereBetween('created_at', $range)->count(),
+            'translation' => $this->translation($range),
         ]);
+    }
+
+    /**
+     * Çeviri: o gün kaç kayıt / dil çevrildi (translation_stats), şu an sırada kaç kayıt, sıra durmuş mu.
+     *
+     * @return array{records: int, locales: int, errors: int, throttled: int, pending: int, failed: int, rate: float, eta_hours: ?float, stalled: bool}|null
+     */
+    private function translation(array $range): ?array
+    {
+        if (!\App\Support\TranslationQueue::ready()) {
+            return null;
+        }
+        $day = DB::table('translation_stats')->whereBetween('hour', $range)
+            ->selectRaw('COALESCE(SUM(records),0) records, COALESCE(SUM(locales),0) locales, COALESCE(SUM(errors),0) errors, COALESCE(SUM(throttled),0) throttled')->first();
+        $now = \App\Support\TranslationQueue::status();
+
+        return [
+            'records' => (int) $day->records, 'locales' => (int) $day->locales, 'errors' => (int) $day->errors, 'throttled' => (int) $day->throttled,
+            'pending' => $now['pending'], 'failed' => $now['failed'], 'rate' => $now['rate'], 'eta_hours' => $now['eta_hours'], 'stalled' => $now['stalled'],
+        ];
     }
 
     /** Kontrol listesi: zamanlayıcıdaki her görev o gün kaç kez çalışmalıydı, kaç kez çalıştı */

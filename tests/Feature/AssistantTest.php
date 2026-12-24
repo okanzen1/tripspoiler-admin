@@ -107,6 +107,10 @@ class AssistantTest extends TestCase
         Language::create(['code' => 'en', 'name' => 'English', 'native_name' => 'English']);
         Language::create(['code' => 'de', 'name' => 'German', 'native_name' => 'Deutsch']);
         TripSpoilerServer::tool(Tools\Translate::class, ['type' => 'activity', 'id' => 'hagia-sophia'])->assertOk()->assertSee('de');
+        // aynı kayıt tekrar istenirse sırada yine tek satır (öncelikli)
+        TripSpoilerServer::tool(Tools\Translate::class, ['type' => 'activity', 'id' => 'hagia-sophia'])->assertOk();
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('translation_queue')->where('priority', \App\Support\TranslationQueue::HIGH)->count());
+        $this->artisan('translations:work')->assertSuccessful();
         $this->assertSame('[de] Hagia Sophia', $activity->fresh()->getTranslation('name', 'de'));
     }
 }

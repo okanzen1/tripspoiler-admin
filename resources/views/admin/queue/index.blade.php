@@ -20,6 +20,8 @@
 
 @section('content')
     <div class="space-y-6" data-live="queue-page" data-busy="{{ $busy ? '1' : '0' }}">
+        {{-- Toplu çeviri artık kendi sırasında (kayıt başına tek satır): durumu burada da görünsün --}}
+        <x-admin.translation-queue-status :status="\App\Support\TranslationQueue::status()" class="!mb-0" />
 
         {{-- Durum özeti --}}
         <div class="grid gap-4 sm:grid-cols-3">
