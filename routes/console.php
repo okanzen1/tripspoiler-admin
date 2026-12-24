@@ -96,6 +96,10 @@ Schedule::command('queue:work --queue=' . \App\Support\Queues::worker() . ' --st
 // Günlük rapor: 1 yıldan eski görev kayıtları silinir
 // Trafikten düşürülen ziyaretçiler 30 gün geri alınabilir, sonra silinir
 Schedule::call(fn () => \App\Support\AnalyticsIps::pruneDropped())->dailyAt('04:55')->name('dropped-visitors-prune');
+// Yapay zekâ tarayıcı sayaçları (günlük toplam satırlar) 180 gün saklanır (App\Services\AiVisibility::KEEP_DAYS)
+Schedule::call(fn () => \Illuminate\Support\Facades\Schema::hasTable('ai_crawler_hits')
+    && \Illuminate\Support\Facades\DB::table('ai_crawler_hits')->where('date', '<', now()->subDays(\App\Services\AiVisibility::KEEP_DAYS)->toDateString())->delete())
+    ->dailyAt('04:40')->name('ai-crawler-hits-prune');
 Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('cron_runs')->where('date', '<', now()->subYear()->toDateString())->delete())->dailyAt('04:50')->name('cron-runs-prune');
 
 // Günlük rapor: komut görevlerinin çıktısı saklanır, son satırı raporda "ne yaptı" olarak görünür (her çalışmada üzerine yazılır)

@@ -80,7 +80,7 @@
             </p>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <x-admin.card class="p-5">
                 <p class="text-sm font-medium text-slate-500">{{ __('Görevler (cron)') }}</p>
                 <p class="mt-2 text-3xl font-semibold tabular-nums {{ $tasksBad ? 'text-red-700' : 'text-slate-900' }}">{{ $tasksOk }}<span class="text-lg text-slate-400">/{{ $tasks->count() }}</span></p>
@@ -106,6 +106,15 @@
                 <p class="mt-2 text-3xl font-semibold tabular-nums text-slate-900">{{ number_format($clicks, 0, ',', '.') }}</p>
                 <p class="mt-1 text-xs text-slate-500">{{ __('satın alma sayfasına gidiş') }}</p>
             </x-admin.card>
+            {{-- Yapay zekâ: botların okuduğu sayfa (soru üzerine olanlar ayrı) ve ChatGPT, Perplexity… gönderdiği kişiler --}}
+            <a href="{{ route('ai-visibility.index') }}" class="group block" title="{{ $ai['bots']->map(fn ($h, $b) => $b . ': ' . $h)->implode(' · ') }}">
+                <x-admin.card class="h-full p-5 transition group-hover:ring-1 group-hover:ring-fuchsia-200">
+                    <p class="text-sm font-medium text-slate-500">{{ __('Yapay zekâ') }}</p>
+                    <p class="mt-2 text-3xl font-semibold tabular-nums text-slate-900">{{ number_format($ai['hits'], 0, ',', '.') }}</p>
+                    <p class="mt-1 text-xs text-slate-500">{{ __('bot okuması (:u soru üzerine)', ['u' => number_format($ai['kinds']['user'], 0, ',', '.')]) }}</p>
+                    <p class="mt-0.5 text-xs {{ $ai['visitors'] ? 'font-medium text-fuchsia-700' : 'text-slate-500' }}">{{ __(':n kişi asistandan geldi · :c tıklama', ['n' => $ai['visitors'], 'c' => $ai['clicks']]) }}</p>
+                </x-admin.card>
+            </a>
         </div>
 
         {{-- 1. Görevler: kontrol listesi --}}

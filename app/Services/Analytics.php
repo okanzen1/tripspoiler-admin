@@ -152,9 +152,12 @@ class Analytics
     {
         $landings = $this->visits($this->start, $this->end)->selectRaw('MIN(id)')->groupBy('session_id');
 
+        // Yapay zekâ asistanları adıyla (chatgpt.com → ChatGPT; App\Support\AiAssistants)
+        [$label, $bindings] = \App\Support\AiAssistants::sqlLabel('COALESCE(utm_source, referrer_host)');
+
         return $this->share(
             Visit::query()->whereIn('id', $landings)
-                ->selectRaw('COALESCE(utm_source, referrer_host) as label, COUNT(*) as total')
+                ->selectRaw("{$label} as label, COUNT(*) as total", $bindings)
                 ->groupBy('label'),
             fn ($label) => $label ?: __('Doğrudan'),
             limit: 6,

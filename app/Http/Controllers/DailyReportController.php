@@ -53,6 +53,8 @@ class DailyReportController extends Controller
             'visits' => Visit::human()->whereBetween('created_at', $range)->count(),
             'visitors' => Visit::human()->whereBetween('created_at', $range)->distinct()->count(DB::raw('COALESCE(ip_hash, visitor_id)')),
             'clicks' => AffiliateClick::whereBetween('created_at', $range)->count(),
+            // Yapay zekâ: botların okuduğu sayfa ve asistanlardan gelen kişiler (App\Services\AiVisibility)
+            'ai' => \App\Services\AiVisibility::day($day),
             'failedLogins' => ActivityLog::where('action', 'login_failed')->whereBetween('created_at', $range)->count(),
         ]);
     }

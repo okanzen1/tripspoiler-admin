@@ -13,6 +13,7 @@ class SectionColor
         'analytics-settings' => 'sky',
         'analytics' => 'sky',
         'content-stats' => 'indigo',
+        'ai-visibility' => 'fuchsia',
         'activities' => 'emerald',
         'partner-links' => 'emerald',
         'shop-products' => 'fuchsia',
