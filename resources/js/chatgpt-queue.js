@@ -231,25 +231,41 @@ async function pump() {
             }
         }
         // her sıra kendi sıradakini açar (sınırda olan sıra bekler; bekleme süresi dolmamış işler atlanır)
-        for (const engine of ENGINES) {
-            if (pausedFor(queue, engine) || queue.running.some((entry) => engineOf(entry) === engine)) continue;
-            // Bu sekmedeki betik bu aracı açmayı bilmiyor (sekme betik güncellenmeden önce açılmış): iş yanmasın, sırada beklesin.
-            // Sayfa yenilenince betiğin yeni sürümü gelir ve açılır.
-            if (!helperKnows(engine)) continue;
-            const next = queue.waiting.findIndex((entry) => engineOf(entry) === engine && (!entry.notBefore || entry.notBefore <= Date.now()));
-            if (next === -1) continue;
-            const [entry] = queue.waiting.splice(next, 1);
-            const baseline = await statusOf(entry.statusUrl || entry.key);
-            if (!baseline || (entry.spec && (!builder || !baseline.auto))) {
-                // panele ulaşılamadı (ya da sayfa henüz hazır değil): iş sırada kalsın, az sonra yeniden denensin
-                queue.waiting.splice(next, 0, entry);
-                continue;
+        engines: for (const engine of ENGINES) {
+            // hop: başka profilin yaptığı / yapmakta olduğu işler atlanınca aynı turda sıradakine geçilir (en fazla 25)
+            for (let hop = 0; hop < 25; hop++) {
+                if (pausedFor(queue, engine) || queue.running.some((entry) => engineOf(entry) === engine)) continue engines;
+                // Bu sekmedeki betik bu aracı açmayı bilmiyor (sekme betik güncellenmeden önce açılmış): iş yanmasın, sırada beklesin.
+                // Sayfa yenilenince betiğin yeni sürümü gelir ve açılır.
+                if (!helperKnows(engine)) continue engines;
+                const next = queue.waiting.findIndex((entry) => engineOf(entry) === engine && (!entry.notBefore || entry.notBefore <= Date.now()));
+                if (next === -1) continue engines;
+                const [entry] = queue.waiting.splice(next, 1);
+                const baseline = await statusOf(entry.statusUrl || entry.key);
+                if (!baseline || (entry.spec && (!builder || !baseline.auto))) {
+                    // panele ulaşılamadı (ya da sayfa henüz hazır değil): iş sırada kalsın, az sonra yeniden denensin
+                    queue.waiting.splice(next, 0, entry);
+                    continue engines;
+                }
+                // Birden çok Chrome profili (her birinin kendi sırası var) aynı siteye resim üretebilir:
+                // 1) Başka bir profil/sekme bu resmi ŞU AN üretiyorsa (betik son 40 sn'de haber verdi) aynısını açma, 10 dk sonra bak.
+                if (baseline.aliveAt && !baseline.closed && Date.now() - baseline.aliveAt < 40 * 1000) {
+                    queue.waiting.push({ ...entry, notBefore: Date.now() + 10 * 60 * 1000 });
+                    continue;
+                }
+                // 2) Toplu (eksik resim) işi: bu arada resmi gelmişse (başka profil yaptı) hiç üretme.
+                //    Aktivitelerde durum adresi son resmi verir (ek açılar için yanıltır), onlara uygulanmaz.
+                if (!entry.manual && baseline.url && !/\/activity\//.test(entry.key)) {
+                    delete queue.failed[entry.key];
+                    continue;
+                }
+                const url = entry.spec ? builder(entry.spec, baseline.auto) : entry.url;
+                queue.running.push({ key: entry.key, spec: entry.spec, url: entry.spec ? undefined : entry.url, engine, retries: entry.retries || 0, baseline: baseline.url ?? '', baselineError: baseline.errorAt ?? null, startedAt: Date.now() });
+                queue.tried[entry.key] = Date.now(); // "Eksik resimleri üret" bunu bir daha almasın
+                save(queue); // önce kaydet: başka sekme aynısını açmasın
+                openChatGpt(url, engine);
+                continue engines;
             }
-            const url = entry.spec ? builder(entry.spec, baseline.auto) : entry.url;
-            queue.running.push({ key: entry.key, spec: entry.spec, url: entry.spec ? undefined : entry.url, engine, retries: entry.retries || 0, baseline: baseline.url ?? '', baselineError: baseline.errorAt ?? null, startedAt: Date.now() });
-            queue.tried[entry.key] = Date.now(); // "Eksik resimleri üret" bunu bir daha almasın
-            save(queue); // önce kaydet: başka sekme aynısını açmasın
-            openChatGpt(url, engine);
         }
         save(queue);
     } finally {
@@ -274,7 +290,8 @@ export function generate(entry, engine = current()) {
         return toast(t('Sıradan çıkarıldı.'));
     }
     delete queue.failed[entry.key]; // kırmızıydı: yeniden dene
-    queue.waiting.push({ ...entry, engine });
+    // manual: elle basıldı → resmi olsa da yeniden üretilir (toplu işler resmi gelmişse atlanır, bkz. pump)
+    queue.waiting.push({ ...entry, engine, manual: 1 });
     if (!save(queue)) return;
     const name = engineName(engine);
     const ahead = queue.waiting.filter((other) => engineOf(other) === engine).length;
@@ -304,7 +321,7 @@ export function generateMany(entries, force = false, engine = current()) {
         save(queue);
         return toast(t('Yeni alınacak resim yok: hepsi ya sırada ya da daha önce denendi. Tek tek denemek için satırdaki düğmeye bas.'));
     }
-    queue.waiting.push(...fresh.map((entry) => ({ ...entry, engine })));
+    queue.waiting.push(...fresh.map((entry) => ({ ...entry, engine, ...(force ? { manual: 1 } : {}) })));
     if (!save(queue)) return;
     const name = engineName(engine);
     const note = skipped ? ' ' + t('(:n tanesi daha önce denendiği için alınmadı.)', { n: skipped }) : '';
