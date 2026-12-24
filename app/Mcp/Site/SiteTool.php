@@ -11,6 +11,12 @@ use App\Models\Language;
  */
 abstract class SiteTool extends PanelTool
 {
+    /** Başlık ek açıklamalarda da (annotations.title): Claude bağlayıcı dizini başlığı orada arar */
+    public function annotations(): array
+    {
+        return ['title' => $this->title()] + parent::annotations();
+    }
+
     protected function locale(?string $locale): string
     {
         $locale = strtolower(trim((string) $locale));
