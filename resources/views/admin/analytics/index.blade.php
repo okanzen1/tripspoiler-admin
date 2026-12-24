@@ -30,6 +30,11 @@
                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h16M4 20h7" /><path d="m17 17 2 2 3-4" /></svg>
                 {{ __('İçerik performansı') }}
             </a>
+            <a href="{{ route('ai-visibility.index') }}"
+                class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-violet-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:from-fuchsia-600 hover:to-violet-700">
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /><rect x="7" y="7" width="10" height="10" rx="2.5" /><path d="M10 10.5h.01M14 10.5h.01M10 14h4" /></svg>
+                {{ __('Yapay zekâ') }}
+            </a>
             <a href="{{ route('analytics.heatmap') }}"
                 class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:from-orange-600 hover:to-rose-600">
                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 3 4 5 4 9a4 4 0 0 1-8 0c0-1.5.5-2.5 1.5-3.5C9 10 10 11 11 11c0-3-1-6 1-9Z" /><path d="M6 15a6 6 0 0 0 12 0" /></svg>

@@ -94,6 +94,10 @@
                     <x-admin.nav-link route="content-stats.index" :match="['content-stats.*']" :label="__('İçerik performansı')">
                         <path d="M4 5h16M4 10h10M4 15h16M4 20h7" /><path d="m17 17 2 2 3-4" />
                     </x-admin.nav-link>
+                    {{-- Yapay zekâ: ChatGPT, Claude, Perplexity… siteyi okuyor mu, ziyaretçi gönderiyor mu (App\Services\AiVisibility) --}}
+                    <x-admin.nav-link route="ai-visibility.index" :match="['ai-visibility.*']" :label="__('Yapay zekâ')">
+                        <path d="M12 3v3M12 18v3M3 12h3M18 12h3" /><rect x="7" y="7" width="10" height="10" rx="2.5" /><path d="M10 10.5h.01M14 10.5h.01M10 14h4" />
+                    </x-admin.nav-link>
                     @can('admin')
                         {{-- Google Search Console: Google'daki görünürlük ve fırsatlar (App\Services\SearchConsole) --}}
                         <x-admin.nav-link route="search-console.index" :match="['search-console.*']" :label="__('Search Console')"

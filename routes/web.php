@@ -62,6 +62,8 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::post('/analitik/sayilmayan-ip', [AnalyticsController::class, 'ignoreIp'])->name('analytics.ignore-ip');
     Route::post('/analitik/trafikten-dusur', [AnalyticsController::class, 'dropVisitor'])->name('analytics.drop-visitor');
     Route::post('/analitik/trafikten-dusur/{dropped}/geri-al', [AnalyticsController::class, 'restoreVisitor'])->whereNumber('dropped')->name('analytics.restore-visitor');
+    // Yapay zekâ: ChatGPT, Claude, Perplexity… tarayıcılarının okuduğu sayfalar ve asistanlardan gelen ziyaretçiler
+    Route::get('/analitik/yapay-zeka', [\App\Http\Controllers\AiVisibilityController::class, 'index'])->name('ai-visibility.index');
     // İçerik performansı: blog / aktivite / yer / şehir sayfaları tek tek
     Route::get('/analitik/icerik', [\App\Http\Controllers\ContentStatsController::class, 'index'])->name('content-stats.index');
     Route::get('/analitik/icerik/ara', [\App\Http\Controllers\ContentStatsController::class, 'search'])->name('content-stats.search');
