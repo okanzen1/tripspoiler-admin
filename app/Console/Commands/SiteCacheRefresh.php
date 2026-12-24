@@ -6,7 +6,6 @@ use App\Models\Language;
 use App\Models\Visit;
 use App\Support\SiteCache;
 use Illuminate\Console\Command;
-use Illuminate\Http\Client\Pool;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -44,24 +43,22 @@ class SiteCacheRefresh extends Command
             ->filter(fn ($path) => is_string($path) && str_starts_with($path, '/') && strlen($path) < 400)
             ->unique()->values();
 
+        // Sayfalar TEK TEK açılır, aralarında kısa bekleme: paylaşımlı sunucu aynı anda birkaç ağır (hazır olmayan)
+        // sayfada zorlanıyor (2026-12-24: 3 paralel istek siteyi 500 hatasına düşürdü)
+        $client = fn () => Http::withHeaders(['User-Agent' => 'TripSpoilerCacheWarm/1.0']);
         $miss = 0;
-        foreach ($paths->chunk(3) as $chunk) {
-            $responses = Http::pool(fn (Pool $pool) => $chunk->map(fn ($path) => $pool
-                ->withHeaders(['User-Agent' => 'TripSpoilerCacheWarm/1.0'])
-                ->timeout(30)->get($base . $path))->all());
-            foreach ($responses as $response) {
-                if ($response instanceof \Illuminate\Http\Client\Response && $response->header('X-Page-Cache') === 'miss') {
-                    $miss++;
-                }
+        foreach ($paths as $path) {
+            $response = rescue(fn () => $client()->timeout(30)->get($base . $path), null, false);
+            if ($response && $response->header('X-Page-Cache') === 'miss') {
+                $miss++;
+                usleep(700_000); // yeni hazırlanan (ağır) sayfadan sonra sunucuya nefes
             }
         }
 
         // arama dizini her dil için bir kez hazırlanır (ön yüz App\Support\SearchIndex): ilk arayan beklemesin
-        $codes = Language::active()->pluck('code');
-        foreach ($codes->chunk(3) as $chunk) {
-            Http::pool(fn (Pool $pool) => $chunk->map(fn ($code) => $pool
-                ->withHeaders(['User-Agent' => 'TripSpoilerCacheWarm/1.0', 'Accept' => 'application/json'])
-                ->timeout(60)->get($base . '/' . $code . '/search', ['q' => 'paris']))->all());
+        foreach (Language::active()->pluck('code') as $code) {
+            rescue(fn () => $client()->accept('application/json')->timeout(60)->get($base . '/' . $code . '/search', ['q' => 'paris']), null, false);
+            usleep(300_000);
         }
 
         $this->info(($flushed ? 'Bekleyen değişiklikler yansıtıldı. ' : '') . "{$paths->count()} sayfa kontrol edildi, {$miss} tanesi yeniden hazırlandı.");
