@@ -487,15 +487,18 @@ export function countType(engine, type) {
     return [...queue.running, ...queue.waiting].filter((entry) => engineOf(entry) === engine && typeOf(entry.key) === type).length;
 }
 
-/** Bu türden başka sıralarda bekleyenlerin hepsini bu sıraya geçir (ör. ChatGPT ve Flow sırasındaki bloglar → Gemini) */
-export function moveType(type, to) {
+/** Bu türden başka sıralarda bekleyenleri bu sıraya geçir (ör. ChatGPT ve Flow sırasındaki bloglar → Gemini).
+ *  limit verilirse en fazla o kadarı geçer (kartlarda 100): sıranın SONUNDAN alınır, öbür aracın sıradakileri ona kalır.
+ *  from verilirse sadece o sıradan alınır (kartta: en kalabalık sıra; az önce başka araca geçen 100'ler geri alınmasın) */
+export function moveType(type, to, limit = Infinity, from = null) {
     const queue = load();
     let moved = 0;
-    queue.waiting = queue.waiting.map((entry) => {
-        if (typeOf(entry.key) !== type || engineOf(entry) === to) return entry;
+    for (let i = queue.waiting.length - 1; i >= 0 && moved < limit; i--) {
+        const entry = queue.waiting[i];
+        if (typeOf(entry.key) !== type || engineOf(entry) === to || (from && engineOf(entry) !== from)) continue;
+        queue.waiting[i] = { ...entry, engine: to };
         moved++;
-        return { ...entry, engine: to };
-    });
+    }
     save(queue);
     pump();
     return moved;
