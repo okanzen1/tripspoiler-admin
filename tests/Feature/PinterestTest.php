@@ -360,6 +360,82 @@ class PinterestTest extends TestCase
         $this->actingAs($admin)->get(route('pinterest.index'))->assertOk()->assertSee('Colosseum')->assertSee('Aktiviteleri de gönder');
     }
 
+    private function attraction(string $slug, \App\Models\City $city, array $extra = []): \App\Models\Attraction
+    {
+        return \App\Models\Attraction::create(['city_id' => $city->id, 'slug' => $slug, 'active' => true, 'name' => ['en' => ucfirst($slug)],
+            'summary' => ['en' => 'Summary ' . $slug], 'image_path' => 'attractions/2026/12/' . $slug . '.webp', ...$extra]);
+    }
+
+    public function test_attractions_share_the_daily_budget_with_blogs_first_and_go_only_once(): void
+    {
+        $this->connect();
+        Setting::put('pinterest_board_id', null);
+        Setting::put('pinterest_daily', '6');
+        $this->travelTo(now()->setTime(21, 7)); // son saat: günlük hakkın hepsi
+        $country = \App\Models\Country::create(['code' => 'IT', 'name' => 'Italy', 'slug' => 'italy', 'active' => true]);
+        $rome = \App\Models\City::create(['country_id' => $country->id, 'name' => 'Rome', 'slug' => 'rome', 'active' => true]);
+        $this->blog('blog-a', ['published_at' => now()->subDays(9)]);
+        $this->blog('blog-b', ['published_at' => now()->subDays(5)]);
+        $this->blog('blog-c');
+        $this->attraction('pantheon', $rome, ['sort_order' => 1]);
+        $this->attraction('forum', $rome, ['sort_order' => 2, 'meta_description' => ['en' => 'SEO forum']]);
+        $this->attraction('hidden-place', $rome, ['active' => false]);
+        $this->attraction('no-image-place', $rome, ['image_path' => null]);
+        $this->activity('colosseum', $rome);
+        $this->activity('vatican', $rome);
+
+        Http::fake([
+            'api.pinterest.com/v5/boards?*' => Http::response(['items' => [['id' => '500', 'name' => 'Rome Travel Guide']], 'bookmark' => null]),
+            'api.pinterest.com/v5/boards' => Http::response(['id' => '600', 'name' => 'TripSpoiler Travel Guides']),
+            'api.pinterest.com/v5/pins' => fn ($request) => Http::response(['id' => 'pin-' . $request['title']]),
+        ]);
+
+        $this->artisan('pinterest:send')->assertSuccessful();
+
+        // günlük hak (6) aşılmaz; sıra blog, yer, blog, aktivite, blog, yer — bloglar hakkın yarısını alır
+        $label = fn ($p) => $p->blog ? 'blog:' . $p->blog->slug : ($p->attraction ? 'attraction:' . $p->attraction->slug : 'activity:' . $p->activity->slug);
+        $this->assertSame(['blog:blog-a', 'attraction:pantheon', 'blog:blog-b', 'activity:colosseum', 'blog:blog-c', 'attraction:forum'],
+            PinterestPin::orderBy('id')->with(['blog', 'activity', 'attraction'])->get()->map($label)->all());
+
+        // İngilizce ad, kendi metni (özet; SEO açıklaması varsa o), resmi, şehir panosu, sitedeki İngilizce sayfası
+        Http::assertSent(fn ($r) => ($r['title'] ?? null) === 'Pantheon' && $r['board_id'] === '500' && $r['description'] === 'Summary pantheon'
+            && $r['link'] === config('site.url') . '/en/attractions/pantheon' && str_ends_with($r['media_source']['url'], 'attractions/2026/12/pantheon.webp'));
+        Http::assertSent(fn ($r) => ($r['title'] ?? null) === 'Forum' && $r['description'] === 'SEO forum');
+
+        // gizli ve resimsiz yer sıraya girmez; giden yer tekrar gitmez
+        $this->assertSame(0, Pinterest::attractionQueue()->count());
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->post(route('pinterest.send-attraction', \App\Models\Attraction::where('slug', 'pantheon')->first()))->assertSessionHas('error');
+        $this->actingAs($admin)->post(route('pinterest.send-attraction', \App\Models\Attraction::where('slug', 'no-image-place')->first()))->assertSessionHas('error');
+        $this->assertSame(6, PinterestPin::sent()->count());
+
+        // aynı gün yeniden çalışınca hak dolu: gönderim yok
+        $this->artisan('pinterest:send');
+        $this->assertSame(6, PinterestPin::sent()->count());
+
+        // ertesi gün bloglar ve yerler bitti: kalan aktivite gider
+        $this->travelTo(now()->addDay()->setTime(21, 7));
+        $this->artisan('pinterest:send');
+        $this->assertSame('activity:vatican', $label(PinterestPin::with(['blog', 'activity', 'attraction'])->latest('id')->first()));
+
+        $this->actingAs($admin)->get(route('pinterest.index'))->assertOk()->assertSee('Pantheon')->assertSee('Yer sayfalarını da gönder');
+    }
+
+    public function test_attractions_can_be_turned_off(): void
+    {
+        $this->connect();
+        $this->travelTo(now()->setTime(21, 7));
+        $country = \App\Models\Country::create(['code' => 'IT', 'name' => 'Italy', 'slug' => 'italy', 'active' => true]);
+        $rome = \App\Models\City::create(['country_id' => $country->id, 'name' => 'Rome', 'slug' => 'rome', 'active' => true]);
+        $this->attraction('pantheon', $rome);
+        Http::fake(['api.pinterest.com/v5/pins' => Http::response(['id' => 'p1'])]);
+
+        $this->actingAs(User::factory()->admin()->create())->put(route('pinterest.settings'), ['daily' => 10, 'enabled' => 1, 'activities' => 1, 'attractions' => 0]);
+        $this->artisan('pinterest:send');
+
+        $this->assertSame(0, PinterestPin::count());
+    }
+
     public function test_activities_can_be_turned_off(): void
     {
         $this->connect();

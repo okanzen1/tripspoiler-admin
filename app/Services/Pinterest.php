@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Activity;
+use App\Models\Attraction;
 use App\Models\Blog;
 use App\Models\PinterestPin;
 use App\Models\Setting;
@@ -16,9 +17,10 @@ use Illuminate\Support\Str;
  * şifreli saklanır ve süresi dolmadan kendiliğinden yenilenir.
  *
  * Otomatik sıra (php artisan pinterest:send, saat başı): yayında + kapak resmi olan, daha önce başarıyla
- * gönderilmemiş bloglar (eskiden yeniye) ve sitede görünen, resimli aktiviteler (popülerler önce), yarı yarıya;
- * günde en fazla "pinterest_daily" (varsayılan 10) gönderim, gün içine yayılır. Her kayıt yalnızca bir kez gider;
- * elle gönderim de resim ister.
+ * gönderilmemiş bloglar (eskiden yeniye), sitede görünen resimli yer sayfaları (attractions) ve aktiviteler (popülerler önce).
+ * Günlük hak aynı (en fazla "pinterest_daily", varsayılan 10, gün içine yayılır) ve paylaşılır: sıra blog, yer, blog, aktivite…
+ * yani yarısı bloglara, kalan yarısı yerlerle aktiviteler arasında; bir tür biterse sıradaki tür devam eder.
+ * Her kayıt yalnızca bir kez gider; elle gönderim de resim ister.
  */
 class Pinterest
 {
@@ -124,13 +126,13 @@ class Pinterest
      * ("Rome Travel Guide"); şehri olmayan genel yazılar "TripSpoiler Travel Guides". Pano Pinterest'te aynı adla
      * varsa o kullanılır, yoksa açılır; eşleşme "pinterest_boards" ayarında saklanır.
      */
-    public function boardFor(Blog|Activity $item): string
+    public function boardFor(Blog|Activity|Attraction $item): string
     {
         if ($id = self::boardId()) {
             return $id;
         }
-        // aktivite: kendi şehrinin panosu (o şehrin blog yazılarıyla aynı pano)
-        $city = $item instanceof Activity ? $item->city : ($item->cities()->orderBy('name')->first() ?? $item->city);
+        // aktivite / yer: kendi şehrinin panosu (o şehrin blog yazılarıyla aynı pano)
+        $city = !$item instanceof Blog ? $item->city : ($item->cities()->orderBy('name')->first() ?? $item->city);
         $key = $city ? 'city:' . $city->id : 'general';
         $map = self::boardMap();
         if (isset($map[$key]['id'])) {
@@ -243,6 +245,28 @@ class Pinterest
     }
 
     /**
+     * Yer sayfasını (Topkapı Sarayı, Akropolis…) şehrinin panosuna pin olarak gönderir: İngilizce adı, kendi kısa metni
+     * (SEO açıklaması, yoksa özeti, yoksa içeriğin başı), resmi ve sitedeki sayfası. Bir yer yalnızca bir kez gider.
+     */
+    public function sendAttraction(Attraction $attraction, bool $manual = false): PinterestPin
+    {
+        return $this->pin(new PinterestPin(['attraction_id' => $attraction->id, 'board_id' => self::boardId(), 'manual' => $manual]), function () use ($attraction) {
+            if ($attraction->pinterestPins()->whereNotNull('pin_id')->exists()) {
+                throw new \RuntimeException(__('Bu yer zaten Pinterest\'e gönderildi; aynı yer tekrar gönderilmez.'));
+            }
+            $image = $attraction->image_path ? $attraction->imageUrl() : null;
+            if (!$image) {
+                throw new \RuntimeException(__('Yerin resmi yok; Pinterest resimsiz pin kabul etmez.'));
+            }
+            $description = $attraction->getTranslation('meta_description', 'en', false)
+                ?: $attraction->getTranslation('summary', 'en', false)
+                ?: Str::limit(trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $attraction->getTranslation('content', 'en', false))))), 480);
+
+            return [$this->boardFor($attraction), (string) $attraction->getTranslation('name', 'en', false), (string) $description, $attraction->siteUrl(), $image];
+        });
+    }
+
+    /**
      * Ortak gönderim: $prepare [pano, başlık, açıklama, bağlantı, resim] verir (ya da gönderilemeyeceğini söyler).
      */
     private function pin(PinterestPin $pin, \Closure $prepare): PinterestPin
@@ -321,6 +345,56 @@ class Pinterest
             ->orderByDesc('is_popular')->orderBy('city_id')->orderBy('sort_order')->orderBy('id');
     }
 
+    /** Yer sayfaları da gönderilsin mi (Yönetim › Pinterest; varsayılan evet) */
+    public static function attractionsEnabled(): bool
+    {
+        return Setting::get('pinterest_attractions') !== '0';
+    }
+
+    /** Otomatik sıradaki yerler: sitede görünen (aktif, resimli, şehri açık), hiç başarıyla gönderilmemiş; şehir şehir */
+    public static function attractionQueue()
+    {
+        return Attraction::visible()
+            ->whereDoesntHave('pinterestPins', fn ($q) => $q->whereNotNull('pin_id'))
+            ->whereDoesntHave('pinterestPins', fn ($q) => $q->whereNull('pin_id')->where('created_at', '>', now()->subHours(self::RETRY_HOURS)))
+            ->has('pinterestPins', '<', self::MAX_TRIES)
+            ->orderBy('city_id')->orderBy('sort_order')->orderBy('id');
+    }
+
+    /** Günlük sıra: 4'lük döngüde blog, yer, blog, aktivite (bloglar hakkın yarısını alır, öncelik onlarda) */
+    private const ROTATION = [
+        ['blog', 'attraction', 'activity'],
+        ['attraction', 'activity', 'blog'],
+        ['blog', 'attraction', 'activity'],
+        ['activity', 'attraction', 'blog'],
+    ];
+
+    /**
+     * Otomatik sıranın aday listeleri (en fazla $limit'er). Kapalı türün listesi boş gelir.
+     *
+     * @return array{blog: \Illuminate\Support\Collection, attraction: \Illuminate\Support\Collection, activity: \Illuminate\Support\Collection}
+     */
+    private static function candidates(int $limit): array
+    {
+        return [
+            'blog' => self::queue()->limit($limit)->get(),
+            'attraction' => self::attractionsEnabled() ? self::attractionQueue()->with('city')->limit($limit)->get() : collect(),
+            'activity' => self::activitiesEnabled() ? self::activityQueue()->with(['cover', 'city'])->limit($limit)->get() : collect(),
+        ];
+    }
+
+    /** Günün $slot'uncu gönderimi için sıradaki kayıt; o türün sırası boşsa döngüdeki sonraki tür */
+    private static function pick(int $slot, array $candidates): Blog|Activity|Attraction|null
+    {
+        foreach (self::ROTATION[$slot % count(self::ROTATION)] as $type) {
+            if ($item = $candidates[$type]->shift()) {
+                return $item;
+            }
+        }
+
+        return null;
+    }
+
     /** Bugün otomatik sırayla yapılan gönderimler (hatalılar da sayılır: hata tekrar tekrar denenip günü doldurmasın) */
     public static function sentToday(): int
     {
@@ -331,7 +405,7 @@ class Pinterest
      * Seçilen ileri bir günde otomatik sıranın göndereceği liste (gönderici aynı sırayı kullanır): sendScheduled()'ın saat başı (:07) mantığı
      * bugünden o güne kadar taklit edilir. Yeni eklenen içerik, hata ve elle gönderim sırayı değiştirebilir.
      *
-     * @return array<int, array{at: \Illuminate\Support\Carbon, item: Blog|Activity}>
+     * @return array<int, array{at: \Illuminate\Support\Carbon, item: Blog|Activity|Attraction}>
      */
     public static function plan(\Illuminate\Support\Carbon $day, ?int &$before = null): array
     {
@@ -341,9 +415,7 @@ class Pinterest
         if ($days < 0 || $days > 120) {
             return [];
         }
-        $need = self::daily() * ($days + 1);
-        $blogs = self::queue()->limit($need)->get();
-        $activities = self::activitiesEnabled() ? self::activityQueue()->with(['cover', 'city'])->limit($need)->get() : collect();
+        $candidates = self::candidates(self::daily() * ($days + 1));
 
         $out = [];
         for ($d = 0; $d <= $days; $d++) {
@@ -358,8 +430,7 @@ class Pinterest
                 }
                 $n = (int) ceil($left / (self::LAST_HOUR - $h + 1));
                 for ($i = 0; $i < $n; $i++) {
-                    $activityTurn = $sent % 2 === 1;
-                    $item = ($activityTurn ? $activities->shift() : $blogs->shift()) ?? ($activityTurn ? $blogs->shift() : $activities->shift());
+                    $item = self::pick($sent, $candidates);
                     if (!$item) {
                         break 3;
                     }
@@ -379,7 +450,7 @@ class Pinterest
     /**
      * Saat başı çalışır: günlük hakkı kalan saatlere bölerek gönderir (10/gün ≈ saatte 1).
      *
-     * @return int gönderilmeye çalışılan blog sayısı
+     * @return int gönderilmeye çalışılan kayıt sayısı (blog, yer, aktivite)
      */
     public function sendScheduled(): int
     {
@@ -396,18 +467,20 @@ class Pinterest
         }
         $now = (int) ceil($left / (self::LAST_HOUR - $hour + 1));
 
-        // Bloglar ve aktiviteler sırayla: bir blog, bir aktivite… (biri bittiyse diğeri devam eder)
-        $blogs = self::queue()->limit($now)->get();
-        $activities = self::activitiesEnabled() ? self::activityQueue()->with(['cover', 'city'])->limit($now)->get() : collect();
+        // Sırayla: blog, yer, blog, aktivite… (bir tür bittiyse sıradaki devam eder); toplam yine günlük hak kadar
+        $candidates = self::candidates($now);
         $sent = 0;
         $base = self::sentToday();
         for ($i = 0; $i < $now && self::enabled(); $i++) {
-            $activityTurn = ($base + $i) % 2 === 1;
-            $item = ($activityTurn ? $activities->shift() : $blogs->shift()) ?? ($activityTurn ? $blogs->shift() : $activities->shift());
+            $item = self::pick($base + $i, $candidates);
             if (!$item) {
                 break;
             }
-            $item instanceof Activity ? $this->sendActivity($item) : $this->send($item);
+            match (true) {
+                $item instanceof Activity => $this->sendActivity($item),
+                $item instanceof Attraction => $this->sendAttraction($item),
+                default => $this->send($item),
+            };
             $sent++;
         }
 

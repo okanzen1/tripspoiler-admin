@@ -304,6 +304,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::post('/pinterest/tekrar-dene', [\App\Http\Controllers\PinterestController::class, 'retryFailed'])->name('pinterest.retry');
     Route::post('/pinterest/blog/{blog}', [\App\Http\Controllers\PinterestController::class, 'send'])->middleware('throttle:20,1')->name('pinterest.send');
     Route::post('/pinterest/aktivite/{activity}', [\App\Http\Controllers\PinterestController::class, 'sendActivity'])->middleware('throttle:20,1')->name('pinterest.send-activity');
+    Route::post('/pinterest/yer/{attraction}', [\App\Http\Controllers\PinterestController::class, 'sendAttraction'])->middleware('throttle:20,1')->name('pinterest.send-attraction');
     // Tumblr: bağlantı ve günlük sayı; yayındaki bloglar ve aktiviteler sırayla bağlantı gönderisi olarak gider (App\Services\Tumblr)
     Route::controller(\App\Http\Controllers\TumblrController::class)->prefix('tumblr')->name('tumblr.')->group(function () {
         Route::get('/', 'index')->name('index');

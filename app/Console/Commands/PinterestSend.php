@@ -17,7 +17,7 @@ class PinterestSend extends Command
     public function handle(Pinterest $pinterest): int
     {
         $count = $pinterest->sendScheduled();
-        $this->info("{$count} blog gönderildi.");
+        $this->info("{$count} kayıt gönderildi (blog, yer, aktivite).");
 
         return self::SUCCESS;
     }

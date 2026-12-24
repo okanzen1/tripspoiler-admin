@@ -24,7 +24,7 @@ class CronRuns
 {
     /** Görevlerin anlaşılır adı ve ne işe yaradığı (rapor listesi bu sırayla) */
     public const LABELS = [
-        'pinterest:send' => ['Pinterest paylaşımı', 'Blog ve aktiviteleri Pinterest\'e gönderir (saat başı)'],
+        'pinterest:send' => ['Pinterest paylaşımı', 'Blog, yer ve aktiviteleri Pinterest\'e gönderir (saat başı)'],
         'tumblr:send' => ['Tumblr paylaşımı', 'Blog ve aktiviteleri Tumblr\'a gönderir (saat başı)'],
         'channels:send' => ['Diğer sosyal kanallar', 'Bluesky, Mastodon, Telegram, Facebook, Threads… (saat başı)'],
         'social:publish' => ['Instagram / TikTok', 'Saati gelen planlı paylaşımları gönderir (her dakika)'],

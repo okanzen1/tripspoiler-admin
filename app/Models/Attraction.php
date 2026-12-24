@@ -98,6 +98,18 @@ class Attraction extends Model
         return $this->hasMany(Faq::class)->orderBy('sort_order')->orderBy('id');
     }
 
+    /** Pinterest'e gönderimleri (Yönetim › Pinterest), en yenisi önce */
+    public function pinterestPins(): HasMany
+    {
+        return $this->hasMany(PinterestPin::class)->latest('id');
+    }
+
+    /** Sitedeki İngilizce adresi (Pinterest pininin bağlantısı) */
+    public function siteUrl(): string
+    {
+        return rtrim(config('site.url'), '/') . '/en/attractions/' . $this->slug;
+    }
+
     public function scopeOrdered(Builder $query): void
     {
         $query->orderBy('sort_order')->orderBy('id');

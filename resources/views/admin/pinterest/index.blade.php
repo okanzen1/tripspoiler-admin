@@ -51,7 +51,7 @@
 
                 @if (!$day)
                     <p class="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-white/70">{{ __('Toplam gönderilen') }}</p>
-                    <p class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{{ $sentBlogs + $sentActivities }}
+                    <p class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{{ $sentBlogs + $sentAttractions + $sentActivities }}
                         <span class="text-lg font-semibold text-white/80">· {{ __('bugün :sent / :daily', ['sent' => $sentToday, 'daily' => $daily]) }}</span></p>
                 @else
                     @php
@@ -91,29 +91,33 @@
         </div>
         <dl class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
             @php
-                $queueAll = $queueCount + ($activitiesEnabled ? $activityQueueCount : 0);
+                $queueAll = $queueCount + ($attractionsEnabled ? $attractionQueueCount : 0) + ($activitiesEnabled ? $activityQueueCount : 0);
+                // "3 blog · 2 yer · 4 aktivite"
+                $split = fn ($blogs, $attractions, $activities) => __(':blogs blog · :attractions yer · :activities aktivite', ['blogs' => $blogs, 'attractions' => $attractions, 'activities' => $activities]);
                 if ($day) {
                     $planItems = collect($dayPlan)->pluck('item');
                     $planActs = $planItems->filter(fn ($i) => $i instanceof \App\Models\Activity)->count();
+                    $planAttrs = $planItems->filter(fn ($i) => $i instanceof \App\Models\Attraction)->count();
                     $okPins = $dayPins->whereNotNull('pin_id');
                     $okActs = $okPins->whereNotNull('activity_id')->count();
+                    $okAttrs = $okPins->whereNotNull('attraction_id')->count();
                     $times = collect($dayPlan)->pluck('at');
                     // sıra bitişi: bugün kalanlar + sonrası günde $daily
                     $todayLeft = $day->isToday() ? count($dayPlan) : max(0, $daily - $sentToday);
                     $finish = now()->addDays((int) ceil(max(0, $queueAll - $todayLeft) / max(1, $daily)));
                 }
                 $cards = !$day ? [
-                    [__('Sırada'), $queueAll, $activitiesEnabled ? __(':blogs blog · :activities aktivite', ['blogs' => $queueCount, 'activities' => $activityQueueCount]) : __('yayında, kapaklı')],
-                    [__('Gönderilen'), $sentBlogs + $sentActivities, __(':blogs blog · :activities aktivite', ['blogs' => $sentBlogs, 'activities' => $sentActivities])],
+                    [__('Sırada'), $queueAll, $activitiesEnabled || $attractionsEnabled ? $split($queueCount, $attractionsEnabled ? $attractionQueueCount : 0, $activitiesEnabled ? $activityQueueCount : 0) : __('yayında, kapaklı')],
+                    [__('Gönderilen'), $sentBlogs + $sentAttractions + $sentActivities, $split($sentBlogs, $sentAttractions, $sentActivities)],
                     [__('Gönderilemeyen'), $failing->count(), __('aşağıda listede')],
                     [__('Kapak resmi yok'), $noCover, __('resim eklenince sıraya girer')],
                 ] : ($day->isFuture() ? [
-                    [__('O gün gidecek'), count($dayPlan), __(':blogs blog · :activities aktivite', ['blogs' => count($dayPlan) - $planActs, 'activities' => $planActs])],
+                    [__('O gün gidecek'), count($dayPlan), $split(count($dayPlan) - $planActs - $planAttrs, $planAttrs, $planActs)],
                     [__('Saatler'), $times->isNotEmpty() ? $times->first()->format('H:i') . '–' . $times->last()->format('H:i') : '—', __('yaklaşık saatte bir')],
                     [__('O güne kadar gidecek'), $planBefore, __('bugünden o güne kadar, o gün hariç')],
                     [__('O günden sonra sırada'), max(0, $queueAll - $planBefore - count($dayPlan)), __('sıra :date bitiyor', ['date' => $finish->format('d.m.Y')])],
                 ] : [
-                    [__('Gitti'), $okPins->count(), __(':blogs blog · :activities aktivite', ['blogs' => $okPins->count() - $okActs, 'activities' => $okActs])],
+                    [__('Gitti'), $okPins->count(), $split($okPins->count() - $okActs - $okAttrs, $okAttrs, $okActs)],
                     [__('Bugün daha gidecek'), $day->isToday() ? count($dayPlan) : '—', $day->isToday() ? __('aşağıda saatleriyle') : __('geçmiş gün')],
                     [__('Hata'), $dayPins->whereNull('pin_id')->count(), __('o gün gönderilemeyen')],
                     [__('Elle gönderilen'), $dayPins->where('manual', true)->whereNotNull('pin_id')->count(), __('sırayı beklemeden')],
@@ -131,8 +135,12 @@
 
     @if ($day)
         @php
-            $rows = collect($dayPins)->map(fn ($pin) => ['at' => $pin->created_at, 'title' => $pin->title(), 'thumb' => $pin->thumb(), 'kind' => $pin->activity_id ? __('Aktivite') : __('Blog'), 'status' => $pin->pin_id ? 'sent' : 'failed', 'manual' => $pin->manual, 'url' => $pin->url(), 'error' => $pin->error])
-                ->concat(collect($dayPlan)->map(fn ($row) => ['at' => $row['at'], 'title' => $row['item'] instanceof \App\Models\Activity ? $row['item']->getTranslation('name', 'en', false) : $row['item']->getTranslation('title', 'en', false), 'thumb' => $row['item'] instanceof \App\Models\Activity ? $row['item']->cover?->url('sm') : $row['item']->coverUrl('sm'), 'kind' => $row['item'] instanceof \App\Models\Activity ? __('Aktivite') : __('Blog'), 'status' => 'planned', 'manual' => false, 'url' => null, 'error' => null]));
+            $rows = collect($dayPins)->map(fn ($pin) => ['at' => $pin->created_at, 'title' => $pin->title(), 'thumb' => $pin->thumb(), 'kind' => $pin->kind(), 'status' => $pin->pin_id ? 'sent' : 'failed', 'manual' => $pin->manual, 'url' => $pin->url(), 'error' => $pin->error])
+                ->concat(collect($dayPlan)->map(fn ($row) => ['at' => $row['at'], 'status' => 'planned', 'manual' => false, 'url' => null, 'error' => null] + match (true) {
+                    $row['item'] instanceof \App\Models\Activity => ['title' => $row['item']->getTranslation('name', 'en', false), 'thumb' => $row['item']->cover?->url('sm'), 'kind' => __('Aktivite')],
+                    $row['item'] instanceof \App\Models\Attraction => ['title' => $row['item']->getTranslation('name', 'en', false), 'thumb' => $row['item']->imageUrl('sm'), 'kind' => __('Yer')],
+                    default => ['title' => $row['item']->getTranslation('title', 'en', false), 'thumb' => $row['item']->coverUrl('sm'), 'kind' => __('Blog')],
+                }));
         @endphp
         <x-admin.card class="mt-6 overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
@@ -252,13 +260,45 @@
             </ul>
         </x-admin.card>
 
+        {{-- SIRADAKİ YERLER --}}
+        @if ($attractionsEnabled)
+            <x-admin.card class="overflow-hidden">
+                <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
+                    <div>
+                        <h2 class="text-sm font-semibold text-slate-900">{{ __('Sıradaki yerler') }}</h2>
+                        <p class="text-xs text-slate-500">{{ __('Sitede görünen, resimli yer sayfaları; şehir şehir. Sıra: blog, yer, blog, aktivite.') }}</p>
+                    </div>
+                    <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-600">{{ $attractionQueueCount }}</span>
+                </div>
+                <ul class="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
+                    @forelse ($nextAttractions as $attraction)
+                        <li class="flex items-center gap-3 px-6 py-3">
+                            <img data-zoom src="{{ $attraction->imageUrl('sm') }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                            <div class="min-w-0 flex-1">
+                                <a href="{{ route('attractions.edit', $attraction) }}" class="line-clamp-1 text-sm font-medium text-slate-800 hover:text-brand-900 hover:underline">{{ $attraction->getTranslation('name', 'en', false) }}</a>
+                                <p class="text-[11px] text-slate-400">{{ $attraction->city?->name }}</p>
+                            </div>
+                            @if ($connected)
+                                <form method="POST" action="{{ route('pinterest.send-attraction', $attraction) }}">
+                                    @csrf
+                                    <button type="submit" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#e60023] ring-1 ring-[#e60023]/25 transition hover:bg-red-50">{{ __('Şimdi gönder') }}</button>
+                                </form>
+                            @endif
+                        </li>
+                    @empty
+                        <li class="px-6 py-8 text-center text-sm text-slate-500">{{ __('Sırada yer yok.') }}</li>
+                    @endforelse
+                </ul>
+            </x-admin.card>
+        @endif
+
         {{-- SIRADAKİ AKTİVİTELER --}}
         @if ($activitiesEnabled)
             <x-admin.card class="overflow-hidden">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
                     <div>
                         <h2 class="text-sm font-semibold text-slate-900">{{ __('Sıradaki aktiviteler') }}</h2>
-                        <p class="text-xs text-slate-500">{{ __('Sitede görünen, resimli aktiviteler; popülerler önce. Bloglarla sırayla gider (bir blog, bir aktivite).') }}</p>
+                        <p class="text-xs text-slate-500">{{ __('Sitede görünen, resimli aktiviteler; popülerler önce. Sıra: blog, yer, blog, aktivite.') }}</p>
                     </div>
                     <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-600">{{ $activityQueueCount }}</span>
                 </div>
@@ -289,9 +329,9 @@
             <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
                 <div>
                     <h2 class="text-sm font-semibold text-slate-900">{{ __('Gönderilenler') }}</h2>
-                    <p class="text-xs text-slate-500">{{ __('Bir kez giden blog ya da aktivite tekrar gitmez.') }}</p>
+                    <p class="text-xs text-slate-500">{{ __('Bir kez giden blog, yer ya da aktivite tekrar gitmez.') }}</p>
                 </div>
-                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-700">{{ $sentBlogs + $sentActivities }}</span>
+                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-700">{{ $sentBlogs + $sentAttractions + $sentActivities }}</span>
             </div>
             <ul class="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
                 @forelse ($sent as $pin)
@@ -301,7 +341,7 @@
                         @endif
                         <div class="min-w-0 flex-1">
                             <p class="line-clamp-1 text-sm font-medium text-slate-800">{{ $pin->title() ?? '—' }}</p>
-                            <p class="text-[11px] text-slate-400">{{ $pin->activity_id ? __('Aktivite') : __('Blog') }} · {{ $pin->created_at->format('d.m.Y H:i') }} · {{ $pin->manual ? __('elle') : __('otomatik') }}</p>
+                            <p class="text-[11px] text-slate-400">{{ $pin->kind() }} · {{ $pin->created_at->format('d.m.Y H:i') }} · {{ $pin->manual ? __('elle') : __('otomatik') }}</p>
                         </div>
                         <a href="{{ $pin->url() }}" target="_blank" rel="noopener" class="shrink-0 text-xs font-semibold text-emerald-700 hover:underline">{{ __('Pini aç') }} ↗</a>
                     </li>
@@ -399,12 +439,18 @@
                     </label>
                     <p class="-mt-1 text-[11px] text-slate-500">{{ __('Otomatikte "Rome Travel Guide" gibi şehir panoları kullanılır; yoksa Pinterest\'te açılır. Şehri olmayan yazılar ":name" panosuna gider. Bir pano seçersen hepsi o panoya gider.', ['name' => $autoBoard]) }}</p>
                     <x-admin.input name="daily" type="number" :label="__('Günde kaç gönderim')" :value="$daily" min="1" max="50" required
-                        :hint="__('Bloglar ve aktiviteler toplamı; 09:00–21:00 arasına yayılarak gönderilir.')" />
+                        :hint="__('Bloglar, yerler ve aktiviteler toplamı (yarısı bloglara); 09:00–21:00 arasına yayılarak gönderilir.')" />
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+                        <input type="hidden" name="attractions" value="0">
+                        <input type="checkbox" name="attractions" value="1" @checked($attractionsEnabled) class="size-4 accent-[#e60023]">
+                        {{ __('Yer sayfalarını da gönder') }}
+                    </label>
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
                         <input type="hidden" name="activities" value="0">
                         <input type="checkbox" name="activities" value="1" @checked($activitiesEnabled) class="size-4 accent-[#e60023]">
-                        {{ __('Aktiviteleri de gönder (bir blog, bir aktivite)') }}
+                        {{ __('Aktiviteleri de gönder') }}
                     </label>
+                    <p class="-mt-1 text-[11px] text-slate-500">{{ __('Sıra: blog, yer, blog, aktivite… Bloglar her zaman önce; bir tür biterse sıradaki devam eder, günlük toplam değişmez.') }}</p>
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
                         <input type="hidden" name="enabled" value="0">
                         <input type="checkbox" name="enabled" value="1" @checked($enabled) class="size-4 accent-[#e60023]">

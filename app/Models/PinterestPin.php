@@ -7,11 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Bir blogun ya da aktivitenin Pinterest'e bir gönderimi (App\Services\Pinterest). pin_id boşsa gönderilemedi (error'da sebebi).
+ * Bir blogun, aktivitenin ya da yer sayfasının (attraction) Pinterest'e bir gönderimi (App\Services\Pinterest). pin_id boşsa gönderilemedi (error'da sebebi).
  */
 class PinterestPin extends Model
 {
-    protected $fillable = ['blog_id', 'activity_id', 'pin_id', 'board_id', 'manual', 'error'];
+    protected $fillable = ['blog_id', 'activity_id', 'attraction_id', 'pin_id', 'board_id', 'manual', 'error'];
 
     protected function casts(): array
     {
@@ -28,15 +28,31 @@ class PinterestPin extends Model
         return $this->belongsTo(Activity::class);
     }
 
-    /** Pinin başlığı (blog ya da aktivite, İngilizce) */
+    public function attraction(): BelongsTo
+    {
+        return $this->belongsTo(Attraction::class);
+    }
+
+    /** Pinin başlığı (blog, aktivite ya da yer; İngilizce) */
     public function title(): ?string
     {
-        return $this->blog?->getTranslation('title', 'en', false) ?? $this->activity?->getTranslation('name', 'en', false);
+        return $this->blog?->getTranslation('title', 'en', false) ?? $this->activity?->getTranslation('name', 'en', false)
+            ?? $this->attraction?->getTranslation('name', 'en', false);
     }
 
     public function thumb(): ?string
     {
-        return $this->blog ? $this->blog->coverUrl('sm') : $this->activity?->cover?->url('sm');
+        if ($this->blog) {
+            return $this->blog->coverUrl('sm');
+        }
+
+        return $this->activity ? $this->activity->cover?->url('sm') : $this->attraction?->imageUrl('sm');
+    }
+
+    /** Panelde gösterilen tür: Blog / Aktivite / Yer */
+    public function kind(): string
+    {
+        return $this->activity_id ? __('Aktivite') : ($this->attraction_id ? __('Yer') : __('Blog'));
     }
 
     public function scopeSent(Builder $query): void

@@ -118,11 +118,11 @@ class DailyReportController extends Controller
         ];
         $list = [];
 
-        $pins = PinterestPin::with(['blog', 'activity'])->whereBetween('created_at', $range)->orderBy('id')->get();
+        $pins = PinterestPin::with(['blog', 'activity', 'attraction'])->whereBetween('created_at', $range)->orderBy('id')->get();
         $list[] = [
             'key' => 'pinterest', 'name' => 'Pinterest', 'url' => route('pinterest.index'),
             'connected' => Pinterest::connected(), 'enabled' => Pinterest::enabled(), 'target' => Pinterest::daily(),
-            'items' => $pins->map(fn ($p) => $item($p, $p->url())),
+            'items' => $pins->map(fn ($p) => ['kind' => $p->kind()] + $item($p, $p->url())),
         ];
 
         $tumblr = TumblrPost::with(['blog', 'activity'])->whereBetween('created_at', $range)->orderBy('id')->get();
