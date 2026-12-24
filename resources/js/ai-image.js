@@ -485,6 +485,7 @@ function allButton(holder) {
     // İki ayrı sıra, her biri kendi kartında: başlık + durum + kalan sayısı, altta "eksikleri ekle" ve "durdur" düğmeleri.
     // ChatGPT yeşil, Gemini mavi. Bir sıraya eklenen resmi sadece o araç yapar.
     const ENGINE_LIST = ['chatgpt', 'gemini', 'flow', 'aimode'];
+    const CHUNK = 100; // kartlarda büyük düğme 100'er ekler: 4 araç (ve 2 profil) aynı anda farklı resimleri yapsın
     const SPIN = '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>';
     const TONE = {
         chatgpt: { icon: 'from-emerald-500 to-emerald-700', ring: 'ring-emerald-200', num: 'text-emerald-600', add: 'bg-emerald-600 hover:bg-emerald-700', soft: 'text-emerald-700 ring-emerald-200 hover:bg-emerald-50' },
@@ -503,8 +504,15 @@ function allButton(holder) {
         card.addEventListener('click', (event) => {
             const button = event.target.closest('[data-do]');
             if (!button || button.disabled) return;
-            if (button.dataset.do === 'add') {
-                const jobs = addable().map((job) => job.make());
+            if (button.dataset.do === 'add' || button.dataset.do === 'add-all') {
+                // "100 ekle": eksiklerden 100'lük bir blok. Sırada olanlar tekrar alınmaz (öbür araca basınca başka 100 gelir);
+                // blok rastgele yerden başlar ki öbür Chrome profili (kendi sırası ayrı) aynı 100'e denk gelmesin
+                let list = addable();
+                if (button.dataset.do === 'add' && tile && list.length > CHUNK) {
+                    const start = Math.floor(Math.random() * Math.ceil(list.length / CHUNK)) * CHUNK;
+                    list = list.slice(start, start + CHUNK);
+                }
+                const jobs = list.map((job) => job.make());
                 if (jobs.length) generateMany(jobs, !serverJobs, engine);
             } else if (button.dataset.do === 'again') {
                 const jobs = retryable().map((job) => job.make());
@@ -533,8 +541,10 @@ function allButton(holder) {
             : info.running ? t('Şimdi: :title', { title: info.running })
             : info.pausedUntil ? t('Sınır dedi · saat :time\'de tekrar dener', { time: info.pausedUntil })
             : left ? t('Sıradakini açıyor…') : t('Boş · eksikleri ekleyince başlar');
-        const addLabel = more ? t(':n :type resmini ekle', { n: more, type: typeName }) : t('Eklenecek :type resmi yok', { type: typeName });
-        const addTip = more ? t('Resmi olmayan :n :type, :engine sırasına eklenir. Onları sadece :engine yapar; öbür sıralara dokunulmaz.', { n: more, type: typeName, engine: name }) + (engine === 'flow' ? ' ' + t('Flow\'da her resim için Enter\'a sen basarsın.') : '') : t('Resmi olmayan :type kalmadı ya da hepsi zaten bir sırada.', { type: typeName });
+        const chunk = tile ? Math.min(more, CHUNK) : more;
+        const addLabel = more ? t(':n :type resmini ekle', { n: chunk, type: typeName }) : t('Eklenecek :type resmi yok', { type: typeName });
+        const allBtn = tile && more > CHUNK ? `<button type="button" data-do="add-all" data-tip="${esc(t('Resmi olmayan :n :type resminin hepsi :engine sırasına eklenir.', { n: more, type: typeName, engine: name }))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ring-1 transition ${c.soft}"><span>${esc(t('Hepsi (:n)', { n: more.toLocaleString('tr-TR') }))}</span></button>` : '';
+        const addTip = more ? t('Resmi olmayan :n :type, :engine sırasına eklenir. Onları sadece :engine yapar; öbür sıralara dokunulmaz.', { n: chunk, type: typeName, engine: name }) + (tile && more > CHUNK ? ' ' + t('Öbür araçların kartından da 100 eklersen onlar sonraki 100\'ü yapar, aynı resim iki kez yapılmaz.') : '') + (engine === 'flow' ? ' ' + t('Flow\'da her resim için Enter\'a sen basarsın.') : '') : t('Resmi olmayan :type kalmadı ya da hepsi zaten bir sırada.', { type: typeName });
         // bu türden kaçı bu sırada, kaçı öbür sıralarda (ör. blog sayfasında: "Öbür sıralardaki 300 blogu buraya al")
         const others = ENGINE_LIST.filter((other) => other !== engine);
         const mineOfType = pageType ? countType(engine, pageType) : 0;
@@ -556,6 +566,7 @@ function allButton(holder) {
                 + (typeLine ? `<p class="-mt-1 text-[11px] text-slate-500">${esc(typeLine)}</p>` : '')
                 + '<div class="flex gap-2">'
                 + `<button type="button" data-do="add" ${more ? '' : 'disabled'} data-tip="${esc(addTip)}" class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white shadow-sm transition disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none ${c.add}">${svg(PLUS, 'size-3.5')}<span>${esc(addLabel)}</span></button>`
+                + allBtn
                 + (info.pausedUntil ? `<button type="button" data-do="retry" data-tip="${esc(info.pauseText ? t(':engine şunu demişti: :text', { engine: name, text: info.pauseText }) : t('Beklemeden hemen dene'))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-orange-800 ring-1 ring-orange-200 transition hover:bg-orange-50"><span>${esc(t('Şimdi dene'))}</span></button>` : '')
                 + (left ? `<button type="button" data-do="stop" data-tip="${esc(t('Sadece :engine sırası durur; öbür sıra devam eder', { engine: name }))}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-50">${svg(STOP, 'size-3')}<span>${esc(t('Durdur'))}</span></button>` : '')
                 + '</div>'
