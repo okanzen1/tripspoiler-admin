@@ -116,7 +116,7 @@ class GoogleTranslator
         $segments = [];
         $this->collect($root, $segments, root: true);
         if ($segments === []) {
-            return $html;
+            return self::localizeLinks($html, $locale);
         }
 
         $translated = $this->batch(array_map(fn ($segment) => $segment['text'], $segments), $locale);
@@ -131,7 +131,24 @@ class GoogleTranslator
             $out = str_replace(self::marker($i), $this->restore($translated[$i], $segment) ?? $this->restore($segment['text'], $segment), $out);
         }
 
-        return $out;
+        return self::localizeLinks($out, $locale);
+    }
+
+    /**
+     * İngilizce metindeki site içi bağlantılar (/en/... ya da https://tripspoiler.com/en/...) çeviride o dilin
+     * adresine döner: Türkçe sayfadaki bağlantı /tr/... açar. Slug İngilizce kalsa da site o dilin sayfasına yönlendirir.
+     */
+    public static function localizeLinks(string $html, string $locale): string
+    {
+        if ($locale === 'en') {
+            return $html;
+        }
+
+        return preg_replace(
+            '~(\bhref\s*=\s*["\'])((?:https?://(?:www\.)?tripspoiler\.com)?/)en(?=/|["\'#?])~i',
+            '${1}${2}' . $locale,
+            $html
+        ) ?? $html;
     }
 
     private static function marker(int $i): string
