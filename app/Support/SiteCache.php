@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Sitenin sayfa önbelleği (ön yüz: App\Http\Middleware\PageCache): sitede görünen bir içerik panelde kaydedilince /
  * silinince Setting page_cache_version değişir, sitedeki bütün hazır sayfalar eskimiş sayılır ve yeniden hazırlanır.
- * Panel isteğinde en sonda bir kez yazılır; arka plan işlerinde (ör. toplu çeviri) en fazla 15 sn'de bir.
+ * Panel isteğinde (kullanıcı kaydetti) en sonda bir kez, hemen yazılır.
+ * Arka plan işlerinde (toplu çeviri, tatil eşitleme, sosyal paylaşım…) hemen yazılmaz: "bekleyen değişiklik" işaretlenir,
+ * site:cache-refresh (10 dk'da bir) toplu yazar ve çok ziyaret edilen sayfaları yeniden hazırlatır. Eskiden arka plan
+ * işleri neredeyse her dakika bütün hazır sayfaları eskitiyordu; ziyaretçilerin çoğu hazırlanmamış (1-2 sn) sayfaya denk geliyordu.
  */
 class SiteCache
 {
@@ -29,7 +32,7 @@ class SiteCache
 
     private static bool $pending = false;
 
-    private static int $lastWrite = 0;
+    private const PENDING_KEY = 'site_cache:pending';
 
     public static function register(): void
     {
@@ -45,21 +48,36 @@ class SiteCache
         if ($model instanceof \App\Models\Setting && self::quiet((string) $model->getKey())) {
             return;
         }
+        // Arka plan işi: hemen eskitme, site:cache-refresh toplu yazar (testte hemen yazılır)
+        if (app()->runningInConsole() && !app()->runningUnitTests()) {
+            rescue(fn () => \Illuminate\Support\Facades\Cache::put(self::PENDING_KEY, true, now()->addDay()), null, false);
+
+            return;
+        }
         self::$pending = true;
-        // Arka plan işi (uzun süren kuyruk işçisi) bitmeyi beklemesin: 15 sn'de bir yaz
         if (app()->runningInConsole()) {
-            self::flush(force: false);
+            self::flush(force: true);
         }
     }
 
     private static function flush(bool $force): void
     {
-        if (!self::$pending || (!$force && time() - self::$lastWrite < 15 && !app()->runningUnitTests())) {
+        if (!self::$pending) {
             return;
         }
         self::$pending = false;
-        self::$lastWrite = time();
         rescue(fn () => Setting::put('page_cache_version', (string) now()->getTimestampMs()), null, false);
+    }
+
+    /** Arka plan işlerinden bekleyen değişiklik varsa hazır sayfaları şimdi eskit; eskittiyse true */
+    public static function flushPending(): bool
+    {
+        if (!rescue(fn () => \Illuminate\Support\Facades\Cache::pull(self::PENDING_KEY), false, false)) {
+            return false;
+        }
+        self::touch();
+
+        return true;
     }
 
     /** Sitedeki hazır sayfaları hemen eskit (sessiz ayarlardan biri siteyi gerçekten değiştirdiğinde) */

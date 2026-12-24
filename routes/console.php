@@ -81,6 +81,10 @@ Schedule::command('panel:refresh-counters')->everyMinute()->withoutOverlapping(1
 // sonra saatte bir yalnızca yeni / değişen kayıtlar; hiçbir bağ silinmez
 Schedule::command('relations:fill')->hourlyAt(43)->withoutOverlapping(30);
 
+// Site hızı: arka plan işlerinin değişikliklerini 10 dk'da bir toplu yansıtır ve çok ziyaret edilen sayfaları önceden
+// hazırlar (App\Console\Commands\SiteCacheRefresh); ziyaretçi hazırlanmamış yavaş sayfaya denk gelmesin
+Schedule::command('site:cache-refresh')->everyTenMinutes()->withoutOverlapping(15)->runInBackground();
+
 // Sıradaki işler (ör. Diller ve çeviri › toplu çeviri): her dakika işlenir, sırada iş yoksa hemen biter.
 // Paylaşımlı sunucuda sürekli çalışan kuyruk işçisi olmadığı için (cron: * * * * * php artisan schedule:run)
 // EN SONDA: uzun bir çeviri dakikalarca sürebilir; zamanlayıcı işleri sırayla çalıştırdığı için yukarıdakiler
