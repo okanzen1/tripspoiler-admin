@@ -85,12 +85,15 @@ KONU SEÇERKEN
 - Her yazı farklı bir soruya cevap versin.
 
 KURALLAR
-- Yazılar İngilizce olsun, her biri 1200-1800 kelime, samimi ve işe yarar bir dille.
+- Yazılar İngilizce olsun, her biri 1200-1600 kelime. Uzun, sıcak, insan gibi yaz: okura bir arkadaş anlatıyormuş gibi, paragraflarla. Sadece kısa madde listesinden oluşan yazı OLMAZ; liste yalnızca yardımcı olarak kullanılsın.
+- CEVAP ÖNCE: <article>'ın ilk paragrafı başlıktaki soruya 2-3 cümlede doğrudan cevap versin (ör. "Yes, the Basilica Cistern is worth it if… Tickets cost about €… and a visit takes 30-45 minutes."). Hikâye ve ayrıntı bundan sonra gelsin.
+- excerpt (özet) da aynı kısa cevap olsun: 1-2 cümle, sorunun cevabı. Sitede yazının en üstünde "In short" kutusunda görünüyor; Google ve yapay zekâ asistanları (ChatGPT, Perplexity, Gemini) bu cümleleri alıntılıyor.
+- SOMUT BİLGİ: gerçek fiyatları para birimiyle ve kontrol tarihiyle yaz (ör. "€25 for adults (checked December 2026)"), açılış saatlerini, kapalı günleri, süreleri (ör. "plan 2-3 hours", "20 minutes by tram") ver. Uydurma: emin olmadığın fiyat / saat yazma, onun yerine "check the official website before you go" de.
+- TABLO: konuya uyuyorsa en az bir karşılaştırma tablosu koy (ör. bilet türleri ve fiyatları, iki yerin karşılaştırması, ulaşım seçenekleri: süre / fiyat / ne zaman). Sade HTML: <table><thead><tr><th>…</th></tr></thead><tbody><tr><td>…</td></tr></tbody></table>; stil ve class yok. Tablonun önünde ve arkasında onu anlatan paragraf olsun.
 - Başlıklar için <h2> ve <h3>, paragraflar için <p>, listeler için <ul><li> kullan. Kalın için <strong>.
-- Resim, tablo, stil, class, script KOYMA. Resimleri ben ekliyorum.
-- Fiyat, saat, tarih gibi bilgileri uydurma; emin değilsen "check the official website before you go" de.
+- Resim, stil, class, script KOYMA. Resimleri ben ekliyorum.
 - Yazının içine link koyma.
-- Her yazının sonunda 4-6 tane sık sorulan soru (FAQ) olsun.
+- Her yazının sonunda 4-6 tane sık sorulan soru (FAQ) olsun; her cevap 1-3 cümlede doğrudan cevap versin (ilk cümle tek başına okunduğunda da cevap olsun).
 
 UZUNLUK
 - KAÇ YAZI dediysem hepsini tek kod bloğunda ver.
@@ -101,11 +104,12 @@ UZUNLUK
 <post>
 <title>SEO dostu başlık (en fazla 70 karakter)</title>
 <meta name="kind" content="guide">  (guide = şehir / müze / aktivite / gezi rehberi; news = güncel seyahat haberi: vize, ulaşım, etkinlik, turizm)
-<meta name="excerpt" content="Liste sayfasında görünen 1-2 cümlelik özet (en fazla 300 karakter)">
+<meta name="excerpt" content="Başlıktaki soruya 1-2 cümlelik doğrudan cevap; yazının üstünde ve listede görünür (en fazla 300 karakter)">
 <meta name="seo-title" content="Google başlığı (en fazla 60 karakter)">
 <meta name="seo-description" content="Google açıklaması (140-160 karakter)">
 <meta name="tags" content="etiket1, etiket2, etiket3, etiket4">
 <article>
+<p>2-3 cümlelik doğrudan cevap (fiyat, süre gibi somut bilgiyle)…</p>
 <p>Giriş paragrafı…</p>
 <h2>…</h2>
 <p>…</p>
@@ -144,11 +148,13 @@ HER ŞEHİR İÇİN ALANLAR (her biri için ayrı bir <section> yaz, data-topic 
 {$topics}
 
 KURALLAR
-- Her şey İngilizce olsun. Her alan 300-600 kelime, samimi ve işe yarar bir dille; şehre ilk kez gelen turiste yol göstersin.
+- Her şey İngilizce olsun. Her alan 300-600 kelime, sıcak, insan gibi ve işe yarar bir dille, paragraflarla; şehre ilk kez gelen turiste yol göstersin. Sadece kısa madde listesi OLMAZ.
 - Her alanın başında bir <h2> başlık olsun (ör. "Best things to see in Antalya"). Altında <p>, <h3>, <ul><li>, <strong> kullan.
-- Resim, tablo, stil, class, script KOYMA. Resimleri ben ekliyorum.
-- Fiyat, saat gibi bilgileri uydurma; emin değilsen "check before you go" de. Link koyma.
-- <header> içindeki başlık en fazla 100 karakter, açıklama 2-4 cümle (en fazla 1000 karakter) olsun.
+- CEVAP ÖNCE: <h2>'nin altındaki ilk paragraf o alanın sorusuna 2-3 cümlede doğrudan cevap versin (ör. ulaşım: "The easiest way from the airport is the metro: about 40 minutes and €3 (checked December 2026)."). Ayrıntı sonra.
+- SOMUT BİLGİ: gerçek fiyatları para birimiyle ve kontrol tarihiyle, açılış saatlerini, süreleri yaz. Uydurma: emin değilsen "check before you go" de.
+- TABLO: uyan alanda (ulaşım seçenekleri, şehir kartları, mevsimler…) bir karşılaştırma tablosu koy: sade <table><thead><tr><th>…</th></tr></thead><tbody><tr><td>…</td></tr></tbody></table>, stil ve class yok.
+- Resim, stil, class, script KOYMA. Resimleri ben ekliyorum. Link koyma.
+- <header> içindeki başlık en fazla 100 karakter, açıklama 2-4 cümle (en fazla 1000 karakter) olsun; ilk cümle şehri tek cümlede özetlesin (neyiyle ünlü, kaç gün yeter).
 
 UZUNLUK
 - Bütün şehirleri tek kod bloğunda ver (her şehir ayrı bir <guide>).
