@@ -111,6 +111,10 @@ Schedule::call(fn () => \App\Support\AnalyticsIps::pruneDropped())->dailyAt('04:
 Schedule::call(fn () => \Illuminate\Support\Facades\Schema::hasTable('ai_crawler_hits')
     && \Illuminate\Support\Facades\DB::table('ai_crawler_hits')->where('date', '<', now()->subDays(\App\Services\AiVisibility::KEEP_DAYS)->toDateString())->delete())
     ->dailyAt('04:40')->name('ai-crawler-hits-prune');
+// Gömülü araç kullanımı (günlük toplam satırlar, site yazar) 400 gün saklanır (App\Services\EmbedUsageStats::KEEP_DAYS); site listesi kalır
+Schedule::call(fn () => \App\Services\EmbedUsageStats::ready()
+    && \Illuminate\Support\Facades\DB::table('embed_usage_daily')->where('date', '<', now()->subDays(\App\Services\EmbedUsageStats::KEEP_DAYS)->toDateString())->delete())
+    ->dailyAt('04:42')->name('embed-usage-prune');
 Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('cron_runs')->where('date', '<', now()->subYear()->toDateString())->delete())->dailyAt('04:50')->name('cron-runs-prune');
 
 // Günlük rapor: komut görevlerinin çıktısı saklanır, son satırı raporda "ne yaptı" olarak görünür (her çalışmada üzerine yazılır)

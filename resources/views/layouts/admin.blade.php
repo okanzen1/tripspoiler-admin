@@ -98,6 +98,10 @@
                     <x-admin.nav-link route="ai-visibility.index" :match="['ai-visibility.*']" :label="__('Yapay zekâ')">
                         <path d="M12 3v3M12 18v3M3 12h3M18 12h3" /><rect x="7" y="7" width="10" height="10" rx="2.5" /><path d="M10 10.5h.01M14 10.5h.01M10 14h4" />
                     </x-admin.nav-link>
+                    {{-- Gömülü araçlar: araçlarımızı sayfasına koyan siteler (App\Services\EmbedUsageStats) --}}
+                    <x-admin.nav-link route="embed-usage.index" :match="['embed-usage.*']" :label="__('Gömülü araçlar')">
+                        <rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="m9.5 10-2.5 2.5 2.5 2.5M14.5 10l2.5 2.5-2.5 2.5" />
+                    </x-admin.nav-link>
                     @can('admin')
                         {{-- Google Search Console: Google'daki görünürlük ve fırsatlar (App\Services\SearchConsole) --}}
                         <x-admin.nav-link route="search-console.index" :match="['search-console.*']" :label="__('Search Console')"

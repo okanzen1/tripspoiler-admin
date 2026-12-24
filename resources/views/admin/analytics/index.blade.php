@@ -35,6 +35,11 @@
                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /><rect x="7" y="7" width="10" height="10" rx="2.5" /><path d="M10 10.5h.01M14 10.5h.01M10 14h4" /></svg>
                 {{ __('Yapay zekâ') }}
             </a>
+            <a href="{{ route('embed-usage.index') }}"
+                class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:from-teal-600 hover:to-cyan-700">
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="m9.5 10-2.5 2.5 2.5 2.5M14.5 10l2.5 2.5-2.5 2.5" /></svg>
+                {{ __('Gömülü araçlar') }}
+            </a>
             <a href="{{ route('analytics.heatmap') }}"
                 class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:from-orange-600 hover:to-rose-600">
                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 3 4 5 4 9a4 4 0 0 1-8 0c0-1.5.5-2.5 1.5-3.5C9 10 10 11 11 11c0-3-1-6 1-9Z" /><path d="M6 15a6 6 0 0 0 12 0" /></svg>
@@ -50,6 +55,18 @@
 @endsection
 
 @section('content')
+    {{-- Yeni widget kullanan site (son 7 gün ilk kez görülen; App\Services\EmbedUsageStats) --}}
+    @php
+        $newEmbedSites = rescue(fn () => \App\Services\EmbedUsageStats::newSites(now()->subDays(\App\Services\EmbedUsageStats::NEW_DAYS)), collect(), false);
+    @endphp
+    @if ($newEmbedSites->isNotEmpty())
+        <a href="{{ route('embed-usage.index') }}" class="mb-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 px-5 py-3 text-sm text-amber-900 ring-1 ring-amber-200 transition hover:ring-amber-300">
+            <span class="grid size-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm">
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.4 5 5.6.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9 5.6-.8Z" /></svg>
+            </span>
+            <span><span class="font-semibold">{{ __('Yeni widget kullanan site') }}:</span> {{ $newEmbedSites->pluck('host')->implode(', ') }}</span>
+        </a>
+    @endif
     {{-- TEK FİLTRE ÇUBUĞU: dönem, takvim, cihaz, ülke, arama — sayfadaki her şey (kartlar, grafik, tablolar, ziyaretçiler) buna göre --}}
     @php
         $periodLabel = $filters['custom']

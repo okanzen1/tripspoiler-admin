@@ -64,6 +64,9 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::post('/analitik/trafikten-dusur/{dropped}/geri-al', [AnalyticsController::class, 'restoreVisitor'])->whereNumber('dropped')->name('analytics.restore-visitor');
     // Yapay zekâ: ChatGPT, Claude, Perplexity… tarayıcılarının okuduğu sayfalar ve asistanlardan gelen ziyaretçiler
     Route::get('/analitik/yapay-zeka', [\App\Http\Controllers\AiVisibilityController::class, 'index'])->name('ai-visibility.index');
+    // Gömülü araçlar: araçlarımızı (tatil listesi, yerel saat, mesafe…) sayfasına koyan siteler ve kaynak bağlantısı kontrolü
+    Route::get('/analitik/gomulu-araclar', [\App\Http\Controllers\EmbedUsageController::class, 'index'])->name('embed-usage.index');
+    Route::post('/analitik/gomulu-araclar/kontrol', [\App\Http\Controllers\EmbedUsageController::class, 'check'])->name('embed-usage.check');
     // İçerik performansı: blog / aktivite / yer / şehir sayfaları tek tek
     Route::get('/analitik/icerik', [\App\Http\Controllers\ContentStatsController::class, 'index'])->name('content-stats.index');
     Route::get('/analitik/icerik/ara', [\App\Http\Controllers\ContentStatsController::class, 'search'])->name('content-stats.search');

@@ -14,6 +14,7 @@ class SectionColor
         'analytics' => 'sky',
         'content-stats' => 'indigo',
         'ai-visibility' => 'fuchsia',
+        'embed-usage' => 'teal',
         'activities' => 'emerald',
         'partner-links' => 'emerald',
         'shop-products' => 'fuchsia',

@@ -80,6 +80,14 @@
             </p>
         </div>
 
+        {{-- Gömülü araçlar: o gün ilk kez görülen siteler (App\Services\EmbedUsageStats) --}}
+        @if ($embeds['new']->isNotEmpty())
+            <a href="{{ route('embed-usage.index') }}" class="block rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 px-5 py-4 text-sm text-amber-900 ring-1 ring-amber-200 transition hover:ring-amber-300">
+                <span class="font-semibold">{{ __('Yeni widget kullanan site') }}:</span> {{ $embeds['new']->pluck('host')->implode(', ') }}
+                <span class="text-amber-700">· {{ __('o gün :n görüntüleme', ['n' => number_format($embeds['views'], 0, ',', '.')]) }} →</span>
+            </a>
+        @endif
+
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <x-admin.card class="p-5">
                 <p class="text-sm font-medium text-slate-500">{{ __('Görevler (cron)') }}</p>

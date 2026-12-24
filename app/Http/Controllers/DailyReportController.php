@@ -55,6 +55,8 @@ class DailyReportController extends Controller
             'clicks' => AffiliateClick::whereBetween('created_at', $range)->count(),
             // Yapay zekâ: botların okuduğu sayfa ve asistanlardan gelen kişiler (App\Services\AiVisibility)
             'ai' => \App\Services\AiVisibility::day($day),
+            // Gömülü araçlar: o gün ilk kez görülen siteler ve görüntüleme (App\Services\EmbedUsageStats)
+            'embeds' => \App\Services\EmbedUsageStats::day($day),
             'failedLogins' => ActivityLog::where('action', 'login_failed')->whereBetween('created_at', $range)->count(),
             'translation' => $this->translation($range),
         ]);

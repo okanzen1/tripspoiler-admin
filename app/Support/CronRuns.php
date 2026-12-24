@@ -47,6 +47,7 @@ class CronRuns
         'notifications-prune' => ['Eski bildirim temizliği', '90 günden eski bildirimleri siler (her gece)'],
         'cron-runs-prune' => ['Eski rapor temizliği', '1 yıldan eski görev kayıtlarını siler (her gece)'],
         'ai-crawler-hits-prune' => ['Yapay zekâ sayaç temizliği', '180 günden eski yapay zekâ tarayıcı sayılarını siler (her gece)'],
+        'embed-usage-prune' => ['Gömülü araç sayaç temizliği', '400 günden eski gömülü araç görüntüleme sayılarını siler (her gece)'],
         'dropped-visitors-prune' => ['Düşürülen ziyaretçi temizliği', 'Trafikten düşürülüp 30 günü geçenleri kalıcı siler (her gece)'],
         'auth:clear-resets' => ['Şifre sıfırlama temizliği', 'Eski şifre sıfırlama kayıtlarını siler (saat başı)'],
         'scheduler-heartbeat' => ['Nabız', 'Zamanlayıcının çalıştığını gösterir (her dakika)'],
