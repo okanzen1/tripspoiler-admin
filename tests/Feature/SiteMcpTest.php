@@ -60,6 +60,9 @@ class SiteMcpTest extends TestCase
             ->assertSee('Colosseum Skip-the-Line Tickets')->assertDontSee('secret-draft');
         SiteServer::tool(Site\SearchGuides::class, ['query' => 'rome itinerary for 3 days', 'city' => 'rome'])->assertOk()
             ->assertSee('3 days in Rome');
+        // ikinci denemede tek ortak sözcük ("rome") tutan değil, en çok sözcüğü tutan öne çıkar; hiç tutmayan gelmez
+        SiteServer::tool(Site\SearchGuides::class, ['query' => 'what to see in rome over 3 days walking'])->assertOk()
+            ->assertSee('3 days in Rome')->assertDontSee('Rome draft post');
 
         SiteServer::tool(Site\ListCities::class)->assertOk()->assertSee('Rome')->assertSee('https://tripspoiler.com/en/cities/rome');
     }

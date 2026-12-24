@@ -42,9 +42,9 @@ class SearchGuides extends SiteTool
             ->whereHas('city', fn ($c) => $c->where('name', 'like', $this->like($city))->orWhere('slug', 'like', $this->like($city)))
             ->orWhere(fn ($q) => $this->matchWords($q, [['title', 'en']], $city))));
         $find = function (bool $all) use ($search, $locale, $inCity, $postInCity) {
-            $places = Attraction::visible()->with('city')
+            $places = Attraction::visible()->select(['id', 'city_id', 'slug', 'name', 'summary'])->with('city')
                 ->where(fn ($q) => $this->matchWords($q, [['name', 'en'], ['name', $locale]], $search, $all))->tap($inCity)
-                ->limit(10)->get()
+                ->limit($all ? 10 : 300)->get()
                 ->map(fn (Attraction $place) => [
                     'type' => 'attraction',
                     'title' => $place->getTranslation('name', $locale),
@@ -53,10 +53,10 @@ class SearchGuides extends SiteTool
                     'url' => $this->siteUrl('attraction', $place->slug, $locale),
                 ]);
 
-            $posts = Blog::where('active', true)->whereNotNull('cover_path')->where('cover_path', '!=', '')
+            $posts = Blog::select(['id', 'city_id', 'slug', 'title', 'excerpt', 'published_at'])->where('active', true)->whereNotNull('cover_path')->where('cover_path', '!=', '')
                 ->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()))
                 ->where(fn ($q) => $this->matchWords($q, [['title', 'en'], ['title', $locale], ['tags', 'en']], $search, $all))->tap($postInCity)
-                ->latest('published_at')->limit(10)->get()
+                ->latest('published_at')->limit($all ? 10 : 300)->get()
                 ->map(fn (Blog $post) => [
                     'type' => 'article',
                     'title' => $post->getTranslation('title', $locale),
@@ -70,6 +70,6 @@ class SearchGuides extends SiteTool
         // Uzun soruda bütün sözcükler başlıkta geçmeyebilir: boşsa sözcüklerden biriyle yeniden ara
         $found = $find(true);
 
-        return $found === [] && count($this->words($search)) > 1 ? $find(false) : $found;
+        return $found === [] && count($this->words($search)) > 1 ? $this->rank($find(false), $search, ['title', 'city'], 10) : $found;
     }
 }

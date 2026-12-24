@@ -38,14 +38,15 @@ class SearchActivities extends SiteTool
         $find = fn (bool $all) => Activity::visible()->with('city')
             ->when($query !== '', fn ($q) => $this->matchWords($q, [['name', 'en'], ['name', $locale], ['slug', null]], $query, $all))
             ->when($city !== '', fn ($q) => $q->whereHas('city', fn ($c) => $c->where('name', 'like', $this->like($city))->orWhere('slug', 'like', $this->like($city))))
-            ->orderByDesc('is_popular')->orderBy('sort_order')->limit(20)->get();
+            ->orderByDesc('is_popular')->orderBy('sort_order')->limit($all ? 20 : 100)->get();
         // Uzun soruda bütün sözcükler başlıkta geçmeyebilir: boşsa sözcüklerden biriyle yeniden ara
         $found = $find(true);
-        if ($found->isEmpty() && count($this->words($query)) > 1) {
+        $fallback = $found->isEmpty() && count($this->words($query)) > 1;
+        if ($fallback) {
             $found = $find(false);
         }
 
-        return $found
+        $items = $found
             ->map(fn (Activity $a) => [
                 'slug' => $a->slug,
                 'name' => $a->getTranslation('name', $locale),
@@ -54,5 +55,7 @@ class SearchActivities extends SiteTool
                 'summary' => $this->plain($a->getTranslation('meta_description', $locale), 220) ?? $this->plain($a->getTranslation('description', $locale), 220),
                 'url' => $this->siteUrl('activity', $this->slug($a, $locale), $locale),
             ])->all();
+
+        return $fallback ? $this->rank($items, $query, ['name', 'city'], 20) : $items;
     }
 }

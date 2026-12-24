@@ -83,4 +83,23 @@ abstract class SiteTool extends PanelTool
             ? collect($this->words($search))->each(fn ($word) => $match($query, $word))
             : $query->where(fn ($q) => collect($this->words($search))->each(fn ($word) => $q->orWhere(fn ($q) => $match($q, $word))));
     }
+
+    /**
+     * İkinci denemede (sözcüklerden biri yeter) sonuçları en çok sözcüğü tutana göre sıralar; hiç tutmayan ve
+     * en iyisinin yarısından azını tutan sonuçlar atılır ("city" geçen alakasız yazılar öne çıkmasın)
+     */
+    protected function rank(array $items, string $search, array $keys, int $limit): array
+    {
+        $words = $this->words($search);
+        $scored = array_map(function ($item) use ($words, $keys) {
+            $text = mb_strtolower(implode(' ', array_map(fn ($k) => (string) ($item[$k] ?? ''), $keys)));
+
+            return [count(array_filter($words, fn ($w) => str_contains($text, $w))), $item];
+        }, $items);
+        $best = max(array_column($scored, 0) ?: [0]);
+        $kept = array_filter($scored, fn ($row) => $row[0] > 0 && $best <= $row[0] * 2);
+        usort($kept, fn ($a, $b) => $b[0] <=> $a[0]);
+
+        return array_slice(array_column($kept, 1), 0, $limit);
+    }
 }
