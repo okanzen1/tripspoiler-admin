@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de, Gemini'de ya da Google AI Mode'da kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      7.0
+// @version      7.1
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
@@ -164,6 +164,29 @@
             }).observe(document.documentElement, { childList: true, subtree: true });
             // Chrome uzun süre arkada kalan sekmeyi donduruyor; kilit tutan sekmeyi dondurmaz
             try { navigator.locks?.request('tripspoiler-keep-awake', () => new Promise(() => {})); } catch { /* yok say */ }
+            // 7.1: asıl fren: sekme birkaç dakika arkada kalınca Chrome bütün zamanlayıcıları DAKİKADA BİRE düşürüyor
+            // ("intensive throttling"); betik resmi alıp kaydedemiyor, panel sekmeyi sustu sanıyordu (tıklayınca yürüyordu).
+            // Chrome bu freni açık bir WebRTC veri kanalı olan sayfaya uygulamaz: sayfanın içinde kendi kendine bağlanan
+            // sessiz bir kanal açılır. Dışarıya hiçbir şey gitmez (ICE sunucusu yok, kamera/mikrofon yok), sekme öne gelmez.
+            try {
+                const RTC = page.RTCPeerConnection || window.RTCPeerConnection;
+                if (RTC) {
+                    const a = new RTC({ iceServers: [] });
+                    const b = new RTC({ iceServers: [] });
+                    a.onicecandidate = (event) => { if (event.candidate) b.addIceCandidate(event.candidate).catch(() => {}); };
+                    b.onicecandidate = (event) => { if (event.candidate) a.addIceCandidate(event.candidate).catch(() => {}); };
+                    const channel = a.createDataChannel('tripspoiler-keep-awake');
+                    b.ondatachannel = (event) => { event.channel.onmessage = () => {}; };
+                    channel.onopen = () => setInterval(() => { try { channel.send('.'); } catch { /* kapandı */ } }, 20 * 1000);
+                    (async () => {
+                        await a.setLocalDescription(await a.createOffer());
+                        await b.setRemoteDescription(a.localDescription);
+                        await b.setLocalDescription(await b.createAnswer());
+                        await a.setRemoteDescription(b.localDescription);
+                    })().catch(() => {});
+                    page.__tripspoilerKeepAwake = [a, b, channel]; // çöpe gitmesin
+                }
+            } catch { /* yok say */ }
             Object.defineProperty(proto, 'hidden', { get: () => false, configurable: true });
             Object.defineProperty(proto, 'visibilityState', { get: () => 'visible', configurable: true });
             Object.defineProperty(proto, 'webkitHidden', { get: () => false, configurable: true });
