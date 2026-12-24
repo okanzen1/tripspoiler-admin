@@ -104,7 +104,7 @@ class SaveBlogPost extends PanelTool
 
         $coverFailed = false;
         if (filled($data['cover_image_url'] ?? null)) {
-            $cover = Panel::downloadImages([$data['cover_image_url']], fn ($binary) => app(ImageUploader::class)->cover($binary, replace: $blog->cover_path));
+            $cover = Panel::downloadImages([$data['cover_image_url']], fn ($binary) => app(ImageUploader::class)->named(ImageUploader::nameFor($blog))->cover($binary, replace: $blog->cover_path));
             $blog->cover_path = $cover['saved'][0] ?? $blog->cover_path;
             $coverFailed = $cover['failed'] !== [];
         }

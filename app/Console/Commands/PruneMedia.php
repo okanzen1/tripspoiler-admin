@@ -31,8 +31,12 @@ class PruneMedia extends Command
 
     private const TEXT_TYPES = ['char', 'varchar', 'tinytext', 'text', 'mediumtext', 'longtext', 'json'];
 
-    /** ImageUploader'ın ürettiği yollar: klasör/yyyy/mm/20 harf[-sm|-md].uzantı */
-    private const PATH_RE = '~[a-z_-]+/\d{4}/\d{2}/[a-z0-9]{20}(?:-sm|-md)?\.[a-z0-9]+~';
+    /**
+     * ImageUploader'ın ürettiği yollar: klasör/yyyy/mm/ad[-sm|-md].uzantı — ad eskiden 20 harf rastgele,
+     * 2026-12-25'ten beri anlamlı ve tireli (hagia-sophia-istanbul-k3x9p2ab). Bu kalıp yeni adları tanımazsa
+     * yeni resimler "sahipsiz" sayılıp çöpe gider.
+     */
+    private const PATH_RE = '~[a-z_-]+/\d{4}/\d{2}/[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+~';
 
     public function handle(): int
     {
@@ -71,7 +75,7 @@ class PruneMedia extends Command
                     foreach ($m[0] as $path) {
                         $used->push($path);
                         // Ana dosya kullanılıyorsa küçük/orta kopyaları da kalsın
-                        $base = preg_replace('/-(sm|md)(\.[a-z0-9]+)$/', '$2', $path);
+                        $base = preg_replace('/-(sm|md|xs|orig)(\.[a-z0-9]+)$/', '$2', $path);
                         if (str_ends_with($base, '.webp')) {
                             $used->push(...ImageUploader::files($base));
                         }

@@ -307,7 +307,7 @@ class ActivityController extends Controller
 
         $newIds = [];
         foreach (array_values($request->file('images', [])) as $index => $file) {
-            $newIds[$index] = $activity->images()->create([...$this->uploader->activity($file), 'sort_order' => 1000 + $index])->id;
+            $newIds[$index] = $activity->images()->create([...$this->uploader->named(ImageUploader::nameFor($activity))->activity($file), 'sort_order' => 1000 + $index])->id;
         }
 
         // Formdaki sıra → görsel id'leri

@@ -108,7 +108,7 @@ class SaveActivity extends PanelTool
 
             $order = (int) $activity->images()->max('sort_order');
             $images = Panel::downloadImages($data['image_urls'] ?? [], fn ($binary) => $activity->images()->create([
-                ...app(ImageUploader::class)->activity($binary), 'sort_order' => $creating && !$activity->images()->exists() ? 0 : ++$order,
+                ...app(ImageUploader::class)->named(ImageUploader::nameFor($activity))->activity($binary), 'sort_order' => $creating && !$activity->images()->exists() ? 0 : ++$order,
             ]));
 
             $faqOrder = (int) $activity->faqs()->max('sort_order');

@@ -107,7 +107,7 @@ class SaveShopProduct extends PanelTool
 
             $order = (int) $product->images()->max('sort_order');
             $images = Panel::downloadImages($data['image_urls'] ?? [], fn ($binary) => $product->images()->create([
-                ...app(ImageUploader::class)->shop($binary), 'sort_order' => $creating && !$product->images()->exists() ? 0 : ++$order,
+                ...app(ImageUploader::class)->named(ImageUploader::nameFor($product))->shop($binary), 'sort_order' => $creating && !$product->images()->exists() ? 0 : ++$order,
             ]));
 
             $faqOrder = (int) $product->faqs()->max('sort_order');

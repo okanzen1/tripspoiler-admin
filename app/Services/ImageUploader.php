@@ -24,9 +24,62 @@ class ImageUploader
 
     private ImageManager $images;
 
+    /** Dosya adı için anlamlı ad (named()); yoksa rastgele ad */
+    private ?string $name = null;
+
     public function __construct()
     {
         $this->images = new ImageManager(new Driver());
+    }
+
+    /**
+     * Google Görseller için anlamlı dosya adı: "hagia-sophia-istanbul-k3x9p2ab.webp" (sondaki kısa rastgele ek çakışmayı önler).
+     * Kopya döner; app(ImageUploader::class) tek örnek olsa bile ad başka yüklemeye taşınmaz.
+     */
+    public function named(?string $name): static
+    {
+        $copy = clone $this;
+        $copy->name = $name;
+
+        return $copy;
+    }
+
+    /**
+     * Kaydın İngilizce adı (site İngilizce yazılır; adres de İngilizce kalsın): ürün/yazı adı, yerde + şehir,
+     * rehber bölümünde şehir + konu. Bulunamazsa null (rastgele ad).
+     */
+    public static function nameFor(?\Illuminate\Database\Eloquent\Model $model): ?string
+    {
+        if (!$model) {
+            return null;
+        }
+        $en = fn (\Illuminate\Database\Eloquent\Model $m, string $field) => method_exists($m, 'getTranslation') && in_array($field, $m->translatable ?? [], true)
+            ? (string) $m->getTranslation($field, 'en')
+            : (string) $m->getAttribute($field);
+
+        $city = $model->getAttribute('city_id') && method_exists($model, 'city') ? $model->city?->name : null;
+
+        $name = match (true) {
+            $model instanceof \App\Models\CityGuideSection => trim($city . ' ' . ($model->topic ? $en($model->topic, 'name') : $en($model, 'title'))),
+            $model instanceof \App\Models\Blog => $en($model, 'title'),
+            $model instanceof \App\Models\Attraction => trim($en($model, 'name') . ' ' . $city),
+            $model instanceof \App\Models\Activity, $model instanceof \App\Models\ShopProduct => $en($model, 'name'),
+            default => '',
+        };
+
+        return trim($name) !== '' ? $name : null;
+    }
+
+    /** Dosya adı (uzantısız): anlamlı ad + 8 harf, ya da eskisi gibi 20 harf rastgele */
+    private function fileName(): string
+    {
+        $slug = $this->name ? Str::slug($this->name) : '';
+        if (strlen($slug) > 60) {
+            $slug = rtrim(substr($slug, 0, 60), '-');
+            $slug = str_contains($slug, '-') ? substr($slug, 0, strrpos($slug, '-')) : $slug;
+        }
+        // varyant ekleriyle (-sm, -md, -xs, -orig) karışmasın diye rastgele ek her zaman sonda
+        return $slug !== '' ? $slug . '-' . Str::lower(Str::random(8)) : Str::lower(Str::random(20));
     }
 
     /**
@@ -299,7 +352,7 @@ class ImageUploader
      */
     private function save(string $folder, ImageInterface $image, int $quality, ?string $replace = null, bool $small = false): array
     {
-        $path = $folder . '/' . now()->format('Y/m') . '/' . Str::lower(Str::random(20)) . '.webp';
+        $path = $folder . '/' . now()->format('Y/m') . '/' . $this->fileName() . '.webp';
         $disk = Storage::disk('media');
 
         $disk->put($path, (string) $image->toWebp($quality));

@@ -193,7 +193,7 @@ class ShopProductController extends Controller
 
         $newIds = [];
         foreach (array_values($request->file('images', [])) as $index => $file) {
-            $newIds[$index] = $product->images()->create([...$this->uploader->shop($file), 'sort_order' => 1000 + $index])->id;
+            $newIds[$index] = $product->images()->create([...$this->uploader->named(ImageUploader::nameFor($product))->shop($file), 'sort_order' => 1000 + $index])->id;
         }
 
         $position = collect((array) $request->input('image_order', []))

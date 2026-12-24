@@ -94,4 +94,33 @@ class MediaTest extends TestCase
         $disk->assertMissing('content/2026/01/orphanorphanorphanor.webp');
         $disk->assertExists(['activities/2026/01/usedusedusedusedused.webp', 'activities/2026/01/usedusedusedusedused-sm.webp', 'content/2026/01/inlineinlineinlinein.webp', 'blogs/2026/01/freshfreshfreshfresh.webp']);
     }
+
+    public function test_named_images_get_seo_file_names_and_survive_prune(): void
+    {
+        $country = Country::create(['code' => 'TR', 'name' => 'Türkiye', 'slug' => 'turkiye']);
+        $city = City::create(['country_id' => $country->id, 'name' => 'Istanbul', 'slug' => 'istanbul']);
+        $activity = Activity::create(['city_id' => $city->id, 'name' => ['en' => 'Hagia Sophia: Skip-the-Line Ticket & Audio Guide', 'tr' => 'Ayasofya'], 'slug' => 'hs', 'type' => 'product']);
+
+        $uploader = app(ImageUploader::class);
+        $saved = $uploader->named(ImageUploader::nameFor($activity))->activity(UploadedFile::fake()->image('a.jpg', 800, 600));
+        $this->assertMatchesRegularExpression('#^activities/\d{4}/\d{2}/hagia-sophia-skip-the-line-ticket-audio-guide-[a-z0-9]{8}\.webp$#', $saved['path']);
+        $activity->images()->create($saved);
+
+        // ad sonraki yüklemeye taşınmaz
+        $this->assertMatchesRegularExpression('#/[a-z0-9]{20}\.webp$#', $uploader->activity(UploadedFile::fake()->image('b.jpg', 800, 600))['path']);
+
+        // uzun ad 60 harfte kelime sınırından kesilir
+        $long = $uploader->named(str_repeat('Colosseum Roman Forum Palatine Hill ', 4))->activity(UploadedFile::fake()->image('c.jpg', 800, 600))['path'];
+        $this->assertLessThanOrEqual(60 + 9, strlen(pathinfo($long, PATHINFO_FILENAME)));
+        $this->assertStringNotContainsString('--', $long);
+
+        $disk = Storage::disk('media');
+        $small = str_replace('.webp', '-sm.webp', $saved['path']);
+        foreach ($disk->allFiles() as $file) {
+            touch($disk->path($file), now()->subDays(2)->getTimestamp());
+        }
+        $this->artisan('media:prune')->assertSuccessful();
+
+        $disk->assertExists([$saved['path'], $small]);
+    }
 }

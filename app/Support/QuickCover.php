@@ -47,7 +47,7 @@ class QuickCover
     public static function save(Blog|CityGuideSection|Attraction|Activity|PartnerLink $model, UploadedFile $file, ?int $slot = null): void
     {
         ini_set('memory_limit', '512M');
-        $uploader = app(ImageUploader::class);
+        $uploader = app(ImageUploader::class)->named(ImageUploader::nameFor($model));
         if ($model instanceof Activity) {
             $data = $uploader->activity($file);
             if ($slot === 1) {

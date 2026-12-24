@@ -222,7 +222,7 @@ class CityGuideController extends Controller
 
         if ($request->hasFile('image')) {
             ini_set('memory_limit', '512M');
-            $section->image_path = $this->uploader->section($request->file('image'), $section->image_path);
+            $section->image_path = $this->uploader->named(ImageUploader::nameFor($section))->section($request->file('image'), $section->image_path);
         } elseif ($request->boolean('remove_image') && $section->image_path) {
             $this->uploader->delete($section->image_path);
             $section->image_path = null;
@@ -247,7 +247,7 @@ class CityGuideController extends Controller
         ], [], ['image' => __('kapak resmi')]);
 
         ini_set('memory_limit', '512M');
-        $section->image_path = $this->uploader->section($request->file('image'), $section->image_path);
+        $section->image_path = $this->uploader->named(ImageUploader::nameFor($section))->section($request->file('image'), $section->image_path);
         $section->save();
 
         return response()->json(['message' => __('Kapak resmi kaydedildi.'), 'url' => \App\Services\ImageUploader::url($section->image_path, 'sm')]);

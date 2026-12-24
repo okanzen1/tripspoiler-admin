@@ -300,7 +300,7 @@ class BlogController extends Controller
             'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [], ['image' => __('kapak görseli')]);
 
-        $blog->cover_path = $this->uploader->cover($request->file('image'), replace: $blog->cover_path);
+        $blog->cover_path = $this->uploader->named(ImageUploader::nameFor($blog))->cover($request->file('image'), replace: $blog->cover_path);
         $blog->cover_contain = false;
         $blog->cover_crop = null;
         $blog->save();
@@ -341,10 +341,10 @@ class BlogController extends Controller
         $crop = $focusY !== null ? ['x' => $focusX ?? 50, 'y' => $focusY, 'zoom' => $zoom ?? 100] : null;
         $changed = true;
         if ($request->hasFile('cover')) {
-            $blog->cover_path = $this->uploader->cover($request->file('cover'), replace: $blog->cover_path, focusY: $focusY, zoom: $zoom, focusX: $focusX);
+            $blog->cover_path = $this->uploader->named(ImageUploader::nameFor($blog))->cover($request->file('cover'), replace: $blog->cover_path, focusY: $focusY, zoom: $zoom, focusX: $focusX);
         } elseif ($crop && $blog->cover_path && !$request->boolean('remove_cover') && $request->boolean('cover_crop_changed')) {
             // sadece kaydırıcılara dokunulduysa yeniden yapılır (her kayıtta resim yeniden yazılmasın)
-            $blog->cover_path = $this->uploader->recropCover($blog->cover_path, $focusY, $zoom, $focusX);
+            $blog->cover_path = $this->uploader->named(ImageUploader::nameFor($blog))->recropCover($blog->cover_path, $focusY, $zoom, $focusX);
         } elseif ($request->boolean('remove_cover')) {
             $this->uploader->delete($blog->cover_path);
             $blog->cover_path = null;
@@ -372,7 +372,7 @@ class BlogController extends Controller
         }
         $next = ((int) $blog->images()->max('sort_order')) + 1;
         foreach (array_values($request->file('gallery', [])) as $i => $file) {
-            $blog->images()->create([...$this->uploader->blogImage($file), 'sort_order' => $next + $i]);
+            $blog->images()->create([...$this->uploader->named(ImageUploader::nameFor($blog))->blogImage($file), 'sort_order' => $next + $i]);
         }
     }
 
