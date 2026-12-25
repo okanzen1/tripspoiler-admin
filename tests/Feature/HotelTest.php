@@ -278,6 +278,7 @@ class HotelTest extends TestCase
         $this->get(route('hotels.show', $city))->assertSee(basename($choice->refresh()->image, '.webp') . '-sm.webp', false);
         $this->deleteJson(route('hotels.photo.destroy', $key))->assertOk()->assertJson(['message' => 'Resim kaldırıldı.']);
 
+        $this->get(route('hotels.show', $city))->assertSee($city->name . ', ' . $city->country->name); // hangi ülke belli olsun
         // dört kartın sahnesi her şehirde birbirinden farklı
         foreach ([$city, $this->city('Rome', 'rome')] as $place) {
             $scenes = collect(HotelFirms::CARDS)->keys()->map(fn ($code) => (new HotelChoice(['hotel_id' => 'kart-' . $code]))->setRelation('city', $place->load('country'))->aiTitle());

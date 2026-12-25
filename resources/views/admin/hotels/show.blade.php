@@ -3,7 +3,7 @@
 @section('title', $city->name . ' · ' . __('Oteller'))
 
 @section('header')
-    <x-admin.page-header :title="$city->name" :breadcrumb="['Oteller' => route('hotels.index')]" :description="__('Otellerin adı, fotoğrafı ve puanı Stay22\'den canlı gelir, kaydedilmez. Sadece senin seçimlerin kaydedilir.')">
+    <x-admin.page-header :title="trim($city->country?->flag . ' ' . $city->name . ($city->country ? ', ' . $city->country->name : ''))" :breadcrumb="['Oteller' => route('hotels.index')]" :description="__('Otellerin adı, fotoğrafı ve puanı Stay22\'den canlı gelir, kaydedilmez. Sadece senin seçimlerin kaydedilir.')">
         <x-slot:icon><path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6" /><circle cx="7" cy="11.5" r="2" /></x-slot:icon>
         @foreach ($firms as $firm)
             <a href="{{ \App\Support\HotelFirms::link($firm, $city) }}" target="_blank" rel="noopener noreferrer"
@@ -22,8 +22,8 @@
         @if ($cards)
             <x-admin.card class="overflow-hidden">
                 <div class="border-b border-slate-100 px-6 py-4">
-                    <p class="font-semibold text-slate-900">{{ __('Kart resimleri') }}</p>
-                    <p class="mt-0.5 text-sm text-slate-500">{{ __('Sitede bu şehrin "Otelleri gör" kartlarının arkasında görünür. Dördünün de resmi olmalı.') }}</p>
+                    <p class="font-semibold text-slate-900">{{ $city->country?->flag }} {{ $city->name }}{{ $city->country ? ', ' . $city->country->name : '' }} · {{ __('Kart resimleri') }}</p>
+                    <p class="mt-0.5 text-sm text-slate-500">{{ __('Sitede :city için çıkan "Otelleri gör" kartlarının arkasında görünür. Dördünün de resmi olmalı.', ['city' => $city->name]) }}</p>
                 </div>
                 <div class="relative overflow-x-auto">
                     <table class="w-full text-left text-sm">

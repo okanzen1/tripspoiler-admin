@@ -1360,7 +1360,6 @@
     "Resmi değiştir": "Change image",
     "Resim kaldırıldı.": "Image removed.",
     "Kart resimsiz görünür.": "The card will show without an image.",
-    "Sitede bu şehrin \"Otelleri gör\" kartlarının arkasında görünür. Resim yoksa kart renkli kalır.": "Shown behind this city's \"See hotels\" cards on the site. Without an image the card stays coloured.",
     "resmi eksik otel kartı": "hotel card without an image",
     "Resim eksik": "Image missing",
     "Var": "Available",
@@ -1368,10 +1367,10 @@
     "Şehir seç": "Choose city",
     "Sitede gör": "View on site",
     "Menüdeki kırmızı sayı: :n otel kartının resmi yok. Her şehirde dört kartın da resmi olmalı.": "Red number in the menu: :n hotel cards have no image. All four cards need one in every city.",
-    "Sitede bu şehrin \"Otelleri gör\" kartlarının arkasında görünür. Dördünün de resmi olmalı.": "Shown behind this city's \"See hotels\" cards on the site. All four need an image.",
     "Yükleniyor…": "Loading…",
     "Şehir ya da ülke ara…": "Search city or country…",
     "Resmi tamam": "Images done",
     "Şehir bulunamadı": "No city found",
-    ":n tıklama": ":n clicks"
+    ":n tıklama": ":n clicks",
+    "Sitede :city için çıkan \"Otelleri gör\" kartlarının arkasında görünür. Dördünün de resmi olmalı.": "Shown behind the \"See hotels\" cards for :city on the site. All four need an image."
 }

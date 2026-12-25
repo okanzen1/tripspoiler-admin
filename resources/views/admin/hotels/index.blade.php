@@ -15,16 +15,6 @@
     @php $missingTotal = array_sum($missing); @endphp
     <div data-live="hotel-missing"><x-admin.badge-note :count="$missingTotal" :text="__('Menüdeki kırmızı sayı: :n otel kartının resmi yok. Her şehirde dört kartın da resmi olmalı.', ['n' => number_format($missingTotal, 0, ',', '.')])" /></div>
     <div class="space-y-6">
-        @can('admin')
-            <x-admin.card class="flex items-center justify-between gap-5 p-6">
-                <div>
-                    <p class="font-semibold text-slate-900">{{ __('Sitede göster') }}</p>
-                    <p class="mt-1 text-sm text-slate-500">{{ __("Açınca menüde Aktiviteler'in yanına \"Oteller\" gelir; şehir sayfalarında ve \"nerede kalınır\" yazılarında otel kutusu çıkar. Kapatınca hepsi kalkar.") }}</p>
-                </div>
-                <x-admin.toggle :action="route('hotels.toggle')" :active="$active" :label="__('Oteller sitede görünsün')" />
-            </x-admin.card>
-        @endcan
-
         <x-admin.card class="overflow-hidden">
             @if ($firms->isEmpty())
                 <div class="px-6 py-16 text-center">
@@ -62,7 +52,7 @@
                                 </div>
                             @endif
 
-                            <span class="relative z-10"><x-admin.view-on-site :url="\App\Support\HotelFirms::siteUrl($city)" :active="$active" :toggle="route('hotels.toggle')" /></span>
+                            <span class="relative z-10"><x-admin.view-on-site :url="\App\Support\HotelFirms::siteUrl($city)" :active="$active" /></span>
                         </li>
                     @endforeach
                 </ul>
