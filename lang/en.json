@@ -1362,19 +1362,11 @@
     "Kart resimsiz görünür.": "The card will show without an image.",
     "Sitede bu şehrin \"Otelleri gör\" kartlarının arkasında görünür. Resim yoksa kart renkli kalır.": "Shown behind this city's \"See hotels\" cards on the site. Without an image the card stays coloured.",
     "resmi eksik otel kartı": "hotel card without an image",
-    "Şehir seç; o şehrin otel sayfasında ne varsa burada.": "Pick a city; everything on its hotel page is here.",
-    "Menüdeki kırmızı sayı: :n otel kartının resmi yok (:c şehirde). Her şehirde dört kartın da resmi olmalı.": "Red number in the menu: :n hotel cards have no image (in :c cities). All four cards need one in every city.",
-    "Sıradaki eksik şehir: :city": "Next incomplete city: :city",
-    ":firm bağlantısını dene": "Try the :firm link",
-    "\"Nerede kalınır\" yazısı": "\"Where to stay\" text",
-    "Otel tıklaması (30 gün)": "Hotel clicks (30 days)",
-    "Sitede bu şehrin \"Otelleri gör\" kartlarının arkasında görünür. Dördü de olmalı.": "Shown behind this city's \"See hotels\" cards on the site. All four are needed.",
-    ":city için resmi eksik kartlar, sırayla tek tek": "Cards without an image for :city, one by one",
-    "Stay22'den otel listesi gelmedi": "No hotel list from Stay22 yet",
-    "Stay22 izin verince oteller burada kendiliğinden çıkar. Yukarıdaki kartlar bu arada sitede çalışır.": "Hotels appear here by themselves once Stay22 gives access. The cards above work on the site in the meantime.",
     "Resim eksik": "Image missing",
     "Var": "Available",
     "Yaz": "Write",
     "Şehir seç": "Choose city",
-    "Sitede gör": "View on site"
+    "Sitede gör": "View on site",
+    "Menüdeki kırmızı sayı: :n otel kartının resmi yok. Her şehirde dört kartın da resmi olmalı.": "Red number in the menu: :n hotel cards have no image. All four cards need one in every city.",
+    "Sitede bu şehrin \"Otelleri gör\" kartlarının arkasında görünür. Dördünün de resmi olmalı.": "Shown behind this city's \"See hotels\" cards on the site. All four need an image."
 }

@@ -36,13 +36,6 @@ class HotelChoice extends Model
         static::deleted($forget);
     }
 
-    /** Şehrin dört kartının kaydı (yoksa açılır): resim bu kaydın numarasına gelir */
-    public static function ensureCards(City $city): void
-    {
-        static::insertOrIgnore(array_map(fn (string $code) => ['city_id' => $city->id, 'hotel_id' => self::CARD_PREFIX . $code,
-            'hidden' => false, 'featured' => false, 'created_at' => now(), 'updated_at' => now()], array_keys(\App\Support\HotelFirms::CARDS)));
-    }
-
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);

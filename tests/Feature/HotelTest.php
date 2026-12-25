@@ -159,7 +159,7 @@ class HotelTest extends TestCase
         $this->partner(['name' => 'Stay22', 'slug' => 'stay22', 'hotel_url' => HotelFirms::STAY22_URL], 'gizli-anahtar');
         Http::fake(['*' => Http::response([], 500)]);
         HotelChoice::create(['city_id' => $city->id, 'hotel_id' => 'eski-1', 'hidden' => true]);
-        $this->get(route('hotels.show', $city))->assertOk()->assertSee('otel listesi gelmedi')->assertDontSee('gizli-anahtar')->assertDontSee('eski-1');
+        $this->get(route('hotels.show', $city))->assertOk()->assertSee('cevap gelmedi')->assertDontSee('gizli-anahtar')->assertDontSee('eski-1');
     }
 
     public function test_hotels_are_hidden_and_moved_to_the_front(): void
@@ -206,7 +206,7 @@ class HotelTest extends TestCase
         $this->actingAs(User::factory()->create())->postJson(route('hotels.photo', ['city' => $city, 'otel' => 'a1']))->assertForbidden();
         $this->actingAs($owner)->get(route('hotels.show', $city))->assertSee('Fotoğrafı değiştir');
         $html = $this->postJson(route('hotels.photo', ['city' => $city, 'otel' => 'a1']))->assertOk()->json('html');
-        $choice = HotelChoice::where('hotel_id', 'a1')->firstOrFail();
+        $choice = HotelChoice::firstOrFail();
         $this->assertStringContainsString(route('quick-cover.store', ['hotel', $choice->id]), $html);
         $this->assertStringNotContainsString('Birinci Otel', $html);
 
@@ -234,10 +234,9 @@ class HotelTest extends TestCase
         $this->actingAs($owner)->get(route('hotels.show', $city))->assertOk()->assertDontSee('Kart resimleri');
         $partner->update(['hotel_url' => HotelFirms::STAY22_URL]);
         $this->get(route('hotels.show', $city))->assertOk()->assertSeeInOrder(['Kart resimleri', 'Booking.com', 'Expedia', 'Hotels.com', 'Agoda']);
-        $this->get(route('hotels.index'))->assertOk()->assertSee('0/4')->assertSee('4 resim eksik')->assertSee('4 otel kartının resmi yok');
+        $this->get(route('hotels.index'))->assertOk()->assertSee('0/4')->assertSee('4 resim eksik');
         Cache::flush(); // menü sayısı 60 sn saklanır (partner az önce değişti)
         $this->assertSame(4, MissingImages::hotelCards());
-        $this->assertSame(4, HotelChoice::count()); // düğmeler hazır gelsin diye dört kartın kaydı açılır, tekrar açılmaz
 
         $key = ['city' => $city, 'otel' => 'kart-booking'];
         $this->postJson(route('hotels.photo', $key))->assertOk();
@@ -247,9 +246,6 @@ class HotelTest extends TestCase
         $this->assertNotSame('eski', Setting::get('page_cache_version')); // kart hazır sayfanın içinde: site hemen yenilenir
         $this->get(route('hotels.index'))->assertSee('1/4')->assertSee('3 resim eksik');
         $this->assertSame(3, MissingImages::hotelCards());
-        $rome = $this->city('Naples', 'naples');
-        $this->get(route('hotels.index', ['sehir' => $rome->id]))->assertOk()->assertSee('0/4')->assertSee('Sıradaki eksik şehir: ' . $city->name);
-        $this->assertSame($rome->id, $this->get(route('hotels.index'))->viewData('city')->id); // seçim hatırlanır
         $this->get(route('hotels.show', $city))->assertSee(basename($choice->refresh()->image, '.webp') . '-sm.webp', false);
         $this->deleteJson(route('hotels.photo.destroy', $key))->assertOk()->assertJson(['message' => 'Resim kaldırıldı.']);
 
@@ -288,7 +284,7 @@ class HotelTest extends TestCase
         $this->patchJson(route('hotels.hide', $key));
         $this->patchJson(route('hotels.feature', $key));
         $this->postJson(route('hotels.photo', $key));
-        $choice = HotelChoice::where('hotel_id', 'a1')->firstOrFail();
+        $choice = HotelChoice::firstOrFail();
         $this->postJson(\App\Support\QuickCover::autoUrl('hotel', $choice->id), ['image' => UploadedFile::fake()->image('y.jpg', 1600, 900), 'title' => $choice->aiTitle()])->assertOk();
         $this->get(route('hotels.show', $city))->assertOk();
         app()->terminate(); // işlem kaydı istek bitince yazılır
@@ -328,7 +324,7 @@ class HotelTest extends TestCase
         $this->get(route('analytics.index'))->assertOk()->assertSee('2 Aktivite · 1 Otel · 1 Araç kiralama · 1 Diğer')->assertSee('bg-indigo-100 text-indigo-700', false);
         $this->get(route('reports.daily', ['tarih' => now()->toDateString()]))->assertOk()->assertSee('2 Aktivite · 1 Otel · 1 Araç kiralama · 1 Diğer');
         // Oteller yalnızca otel tıklamasını sayar (aynı firmanın diğer türleri değil); firmanın adı partnerden
-        $this->assertSame(1, (int) $this->get(route('hotels.index'))->viewData('clicks'));
+        $this->assertSame(1, (int) $this->get(route('hotels.index'))->viewData('clicks')[$city->id]);
         $this->assertSame('X Firma', (new \App\Services\Analytics(7))->partners()->first()->label);
     }
 
