@@ -15,14 +15,15 @@ class ChatGptImageController extends Controller
 {
     public function store(Request $request, string $type, int $id)
     {
-        $model = QuickCover::find($type, $id);
         $slot = $request->integer('slot') ?: null;
-        // Betik ChatGPT sekmesi açıkken 10 sn'de bir "buradayım" der; sekme kapanınca "closed" (panel hemen sıradakine geçer)
+        // Betik ChatGPT sekmesi açıkken 20 sn'de bir (7.2 ve öncesi 10 sn) "buradayım" der; sekme kapanınca "closed"
+        // (panel hemen sıradakine geçer). En sık gelen istek bu: kayda hiç bakılmaz, tek önbellek satırı yazılır.
         if (!$request->hasFile('image') && $request->filled('alive')) {
             Cache::put(self::aliveKey($type, $id, $slot), ['at' => now()->getTimestampMs(), 'closed' => $request->input('alive') === 'closed'], now()->addMinutes(30));
 
             return response()->json(['message' => 'ok']);
         }
+        $model = QuickCover::find($type, $id);
         // Betik ChatGPT'nin hata verdiğini bildirir (ör. "rate limit"): panel düğmesi kırmızı olur
         if (!$request->hasFile('image') && $request->filled('error')) {
             $message = mb_substr((string) $request->input('error'), 0, 400);
@@ -35,6 +36,11 @@ class ChatGptImageController extends Controller
             return response()->json(['message' => 'ok']);
         }
         $request->validate(['image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:' . QuickCover::maxKb($type)]]);
+        // Aynı resim tekrar geldi (betik cevabı alamayıp yeniden denedi): ikinci kez kaydedilmez, ilk cevap döner
+        $sameKey = 'chatgpt-image-posted:' . $type . ':' . $id . ':' . ($slot ?: 0) . ':' . md5_file($request->file('image')->getRealPath());
+        if ($done = Cache::get($sameKey)) {
+            return response()->json($done);
+        }
         try {
             QuickCover::save($model, $request->file('image'), $slot);
         } catch (\Throwable $e) {
@@ -49,8 +55,10 @@ class ChatGptImageController extends Controller
         Cache::forget(self::claimKey($type, $id, $slot));
         self::markSlot($type, $id, $slot, $model);
         self::log($request, $type, $model, 'saved');
+        $answer = ['message' => __('Kapak kaydedildi.'), 'url' => QuickCover::url($model)];
+        Cache::put($sameKey, $answer, now()->addMinutes(30));
 
-        return response()->json(['message' => __('Kapak kaydedildi.'), 'url' => QuickCover::url($model)]);
+        return response()->json($answer);
     }
 
     /** Resim üretim merkezi için kayıt (betik 5.0+ hangi araçla yapıldığını ve başlığı gönderir; eskisi hep ChatGPT) */

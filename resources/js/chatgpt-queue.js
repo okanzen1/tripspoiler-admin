@@ -177,7 +177,8 @@ function isLeader() {
     // Eski sekme liderlik kaydında sürüm yazmaz; kendi kaydı silinince yürütmeyi bırakır.
     const mine = parseFloat(document.documentElement.dataset.tsHelper || '0');
     const stale = leader && leader.id !== me && (leader.v === undefined || leader.v < mine);
-    if (!leader || leader.id === me || stale || Date.now() - leader.at > 8000) {
+    // 2026-12-25: sıra 10 sn'de bir yürür; lider 25 sn sessiz kalırsa başka sekme devralır
+    if (!leader || leader.id === me || stale || Date.now() - leader.at > 25000) {
         localStorage.setItem(LEADER, JSON.stringify({ id: me, at: Date.now(), v: mine }));
         return true;
     }
@@ -196,11 +197,12 @@ async function pump() {
             const done = status !== null && entry.baseline !== undefined && status.url !== entry.baseline && status.url !== '';
             const failed = !done && status?.errorAt && status.errorAt !== entry.baselineError;
             const late = Date.now() - entry.startedAt > slotFor(engineOf(entry));
-            // Sekme kapandı: betik kapanırken haber verir; veremezse "buradayım" sesi 40 sn kesilince anlaşılır.
+            // Sekme kapandı: betik kapanırken haber verir; veremezse "buradayım" sesi 60 sn kesilince anlaşılır
+            // (betik 7.3+ 20 sn'de bir, eskisi 10 sn'de bir haber verir).
             // Hiç ses gelmediyse (sekme açılmadı / betik eski) 90 sn sonra vazgeçilir.
             const heard = status?.aliveAt && status.aliveAt > entry.startedAt - 3000;
             const gone = !done && !failed && status !== null && (heard
-                ? status.closed || Date.now() - status.aliveAt > 40 * 1000
+                ? status.closed || Date.now() - status.aliveAt > 60 * 1000
                 : Date.now() - entry.startedAt > 90 * 1000);
             if (done || failed || late || gone) {
                 const engineKey = engineOf(entry);
@@ -267,8 +269,8 @@ async function pump() {
                     continue;
                 }
                 // 2) Bu resmi başka profil aldı (sunucu ilk sorana verir, 25 dk) ya da başka bir sekme ŞU AN üretiyor
-                //    (betik son 40 sn'de haber verdi): aynısını açma, 10 dk sonra bak.
-                if (!baseline.claimed || (baseline.aliveAt && !baseline.closed && Date.now() - baseline.aliveAt < 40 * 1000)) {
+                //    (betik son 60 sn'de haber verdi): aynısını açma, 10 dk sonra bak.
+                if (!baseline.claimed || (baseline.aliveAt && !baseline.closed && Date.now() - baseline.aliveAt < 60 * 1000)) {
                     queue.waiting.push({ ...entry, notBefore: Date.now() + 10 * 60 * 1000 });
                     continue;
                 }
@@ -474,7 +476,9 @@ window.addEventListener('pagehide', () => {
 });
 // Sırayı sadece site sahibinin hesabı yürütür (layout'ta <meta name="ts-images">); editörün tarayıcısı hiçbir şey açmaz
 if (document.querySelector('meta[name="ts-images"]')) {
-    setInterval(pump, 4000);
+    // 2026-12-25: 4 sn → 10 sn (her turda üretilen her resim için panele bir istek gidiyordu; 3-4 Chrome profiliyle
+    // panelin işlemcisini dolduran isteklerin büyük kısmı buydu). Resim geldiğini en geç ~10 sn sonra görür.
+    setInterval(pump, 10000);
     if (peek().running.length || peek().waiting.length) pump();
 }
 

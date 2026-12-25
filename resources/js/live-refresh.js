@@ -102,7 +102,8 @@ export async function liveRefresh(form = null, { main = false } = {}) {
 window.liveRefresh = liveRefresh;
 
 // Soldaki menünün sayıları kendiliğinden de güncellensin (resim başka sekmeden/sayfadan gelse de):
-// sekmeye dönünce ve sekme açıkken dakikada bir; yalnızca menü değişir, sayfadaki hiçbir şeye dokunulmaz
+// sekmeye dönünce ve sekme açıkken 2 dakikada bir (2026-12-25: 1 dk → 2 dk; her seferinde bütün sayfa yeniden hazırlanıyor);
+// yalnızca menü değişir, sayfadaki hiçbir şeye dokunulmaz
 async function refreshNav() {
     const currentNav = document.querySelector('[data-side-nav]');
     if (!currentNav || document.hidden) return;
@@ -121,7 +122,7 @@ async function refreshNav() {
 }
 
 if (document.querySelector('[data-side-nav]')) {
-    setInterval(refreshNav, 60 * 1000);
+    setInterval(refreshNav, 2 * 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshNav(); });
 }
 

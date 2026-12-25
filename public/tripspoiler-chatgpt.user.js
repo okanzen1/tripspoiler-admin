@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TripSpoiler - ChatGPT otomatik gönder
 // @description  Paneldeki "resim üret" düğmesinin açtığı tarifi ChatGPT'de, Gemini'de ya da Google AI Mode'da kendiliğinden gönderir (Google Flow'da tarifi yazar, Enter'a sen basarsın); resim bitince panele kendisi kaydeder (sadece panelin açtığı sekmelerde).
-// @version      7.2
+// @version      7.3
 // @match        https://chatgpt.com/*
 // @match        https://gemini.google.com/*
 // @match        https://flow.google.com/*
@@ -361,17 +361,22 @@
 
     const saveJob = () => sessionStorage.setItem(KEY, JSON.stringify(job));
 
-    // "Buradayım": sekme açık olduğu sürece panele 10 sn'de bir haber ver; kapanırken "kapandı" de.
+    // "Buradayım": sekme açık olduğu sürece panele 20 sn'de bir haber ver; kapanırken "kapandı" de.
     // Böylece sekme kapatılırsa panel 6 dk beklemeden sıradakine geçer.
+    // 7.3 (2026-12-25): 10 sn → 20 sn ve iş 25 dakikayı geçince hiç (panel en geç 20 dk sonra sıradakine geçmiş olur).
+    // Eskiden takılıp açık kalan sekme 6 saat boyunca 10 sn'de bir haber veriyordu: tek bir resim adresine günde
+    // 2.000–3.000 istek, panelin işlemcisini dolduran isteklerin başında buydu.
+    const PING_FOR = 25 * 60 * 1000;
     const ping = (state) => {
         if (!sessionStorage.getItem(KEY)) return; // iş bitti
+        if (state !== 'closed' && Date.now() - job.at > PING_FOR) return; // çok eski iş: panel çoktan vazgeçti
         const body = new FormData();
         body.append('alive', state);
         body.append('engine', SITE);
         GM_xmlhttpRequest({ method: 'POST', url: job.u, data: body, headers: { Accept: 'application/json' } });
     };
     ping('1');
-    setInterval(() => ping('1'), 10000);
+    const pinger = setInterval(() => (Date.now() - job.at > PING_FOR ? clearInterval(pinger) : ping('1')), 20000);
     window.addEventListener('pagehide', () => ping('closed'));
 
     // Sağ altta küçük bilgi kutusu

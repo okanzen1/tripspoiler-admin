@@ -137,7 +137,10 @@ if (root) {
     window.addEventListener('storage', draw);
     draw();
     setInterval(draw, 1000);
-    setInterval(() => window.liveRefresh?.(), 20000); // sayılar ve son işler
+    // sayılar ve son işler: 60 sn'de bir, sekme arkadayken hiç (2026-12-25: 20 sn'de bir bütün sayfa yeniden hazırlanıyordu);
+    // sekmeye dönünce hemen. Sıranın kendisi (resim üretimi) bundan bağımsız, arkada da yürür.
+    setInterval(() => { if (!document.hidden) window.liveRefresh?.(); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) window.liveRefresh?.(); });
 }
 
 // Zil: resim üretimi sürerken çevirideki gibi dönen işaret + menüde sıra başına bir satır (her panel sayfasında)

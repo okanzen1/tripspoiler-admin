@@ -36,6 +36,28 @@ class ChatGptImageTest extends TestCase
         $this->get(route('blogs.index'))->assertSee('data-auto-url', false);
     }
 
+    public function test_same_image_posted_twice_is_saved_once(): void
+    {
+        Storage::fake('media');
+        $blog = Blog::create(['title' => ['en' => 'Munich tips'], 'slug' => 'munich-tips']);
+        $file = UploadedFile::fake()->image('c.jpg', 1600, 900);
+        $copy = tempnam(sys_get_temp_dir(), 'img');
+        copy($file->getRealPath(), $copy);
+
+        $first = $this->post(QuickCover::autoUrl('blog', $blog->id), ['image' => $file], ['Accept' => 'application/json'])->assertOk()->json('url');
+        $logs = \Illuminate\Support\Facades\DB::table('image_generation_logs')->count();
+        // betik cevabı alamayıp aynı resmi yeniden gönderdi: ikinci kez kaydedilmez, aynı cevap döner
+        $again = new UploadedFile($copy, 'c.jpg', 'image/jpeg', null, true);
+        $this->post(QuickCover::autoUrl('blog', $blog->id), ['image' => $again], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('url', $first);
+        $this->assertSame($logs, \Illuminate\Support\Facades\DB::table('image_generation_logs')->count());
+        $this->assertSame($first, QuickCover::url($blog->fresh()));
+    }
+
+    public function test_alive_ping_is_cheap_and_needs_no_record_lookup(): void
+    {
+        $this->post(QuickCover::autoUrl('blog', 999999), ['alive' => '1'], ['Accept' => 'application/json'])->assertOk();
+    }
+
     public function test_attraction_quick_cover_and_all_missing_list(): void
     {
         Storage::fake('media');

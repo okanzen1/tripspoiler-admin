@@ -1,4 +1,5 @@
-// Üst çubuktaki sayılar (components/admin/header-stats + header-today): sayfa yenilenmeden 15 sn'de bir güncellenir.
+// Üst çubuktaki sayılar (components/admin/header-stats + header-today): sayfa yenilenmeden 60 sn'de bir güncellenir
+// (2026-12-25: 15 sn → 60 sn, sunucu işlemcisi; sekmeye dönünce hemen).
 // Değişen rakam silindir gibi döner (resources/js/roll.js), kutu kısa bir an parlar.
 // Sekme arka plandayken sorgulamaz; sekmeye dönünce hemen yeniler.
 import { initRolls, pulse, roll } from './roll';
@@ -24,6 +25,6 @@ async function refresh() {
 
 if (header && fields.length) {
     initRolls(header);
-    setInterval(refresh, 15_000);
+    setInterval(refresh, 60_000);
     document.addEventListener('visibilitychange', () => !document.hidden && refresh());
 }

@@ -88,14 +88,14 @@ if (bell) {
                 render(data);
                 document.dispatchEvent(new CustomEvent('notifications:summary', { detail: data }));
                 busy = false;
-                return schedule(data.running.length ? 8000 : 30000);
+                return schedule(data.running.length ? 15000 : 60000); // 2026-12-25: 8/30 sn → 15/60 sn (sunucu işlemcisi)
             }
         } catch { /* ağ hatası: sonra tekrar */ }
         busy = false;
         schedule();
     }
 
-    function schedule(ms = 30000) {
+    function schedule(ms = 60000) {
         clearTimeout(timer);
         timer = setTimeout(refresh, ms);
     }
@@ -113,5 +113,5 @@ if (bell) {
     document.addEventListener('notifications:refresh', () => schedule(3000));
 
     // Sayfada süren çeviri varsa hızlı başla, yoksa normal aralık
-    schedule((window.translationJobs?.jobs ?? []).some((job) => job.status === 'running') ? 5000 : 30000);
+    schedule((window.translationJobs?.jobs ?? []).some((job) => job.status === 'running') ? 5000 : 60000);
 }
