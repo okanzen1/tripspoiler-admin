@@ -8,25 +8,58 @@ use App\Models\HotelChoice;
 use App\Models\Setting;
 use App\Services\ImageUploader;
 use App\Support\HotelFirms;
+use App\Support\MissingImages;
 use App\Support\Stays;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 
 /** Oteller (sol menü, Aktiviteler'in altında): sitede aç/kapat, şehir şehir firma bağlantıları ve tıklamalar */
 class HotelController extends Controller
 {
-    public function index()
+    /** Türkçe yazınca da bulunsun: şehrin (slug) Türkçe adı; kayıtta yalnızca İngilizcesi var */
+    private const TURKISH = [
+        'athens' => 'Atina', 'shanghai' => 'Şanghay', 'beijing' => 'Pekin', 'tokyo' => 'Tokyo', 'cairo' => 'Kahire', 'london' => 'Londra', 'seoul' => 'Seul',
+        'singapore' => 'Singapur', 'rome' => 'Roma', 'bucharest' => 'Bükreş', 'warsaw' => 'Varşova', 'vienna' => 'Viyana', 'munich' => 'Münih', 'milan' => 'Milano',
+        'prague' => 'Prag', 'copenhagen' => 'Kopenhag', 'brussels' => 'Brüksel', 'marrakesh' => 'Marakeş', 'naples' => 'Napoli', 'marseille' => 'Marsilya',
+        'krakow' => 'Krakov', 'muscat' => 'Maskat', 'lisbon' => 'Lizbon', 'florence' => 'Floransa', 'venice' => 'Venedik', 'cappadocia' => 'Kapadokya',
+        'crete' => 'Girit', 'rhodes' => 'Rodos', 'corfu' => 'Korfu', 'mykonos' => 'Mikonos', 'male' => 'Maldivler', 'new-york' => 'New York', 'cape-town' => 'Kap',
+        'mexico-city' => 'Meksiko', 'sevilla' => 'Seville', 'zurich' => 'Zürih', 'lucerne' => 'Luzern', 'luxor' => 'Luksor', 'kyoto' => 'Kyoto',
+    ];
+
+    public function index(Request $request)
     {
         $clicks = AffiliateClick::human()->where('type', 'hotel')->where('created_at', '>=', now()->subDays(30))
             ->selectRaw('city_id, COUNT(*) as total')->groupBy('city_id')->pluck('total', 'city_id');
+        $missing = MissingImages::hotelCardsByCity();
+        // çok tıklanan şehir üstte, sonra nüfusa göre
+        $all = City::visible()->with('country')->orderByDesc('population')->get()->sortByDesc(fn ($city) => $clicks[$city->id] ?? 0)->values();
+
+        // Arama harf ve aksan ayırmaz (şanghay, Sanghay); şehrin ve ülkenin İngilizce ve Türkçe adında arar
+        $plain = fn (?string $text) => Str::lower(Str::ascii(trim((string) $text)));
+        $search = trim((string) $request->query('search'));
+        $status = in_array($request->query('status'), ['missing', 'done'], true) ? $request->query('status') : '';
+        $country = $request->integer('country') ?: null;
+        $found = $all
+            ->when($search !== '', fn ($rows) => $rows->filter(fn ($city) => str_contains($plain(implode(' | ', [$city->name, self::TURKISH[$city->slug] ?? '', $city->country?->name, $city->country?->name_tr])), $plain($search))))
+            ->when($country, fn ($rows) => $rows->where('country_id', $country))
+            ->when($status === 'missing', fn ($rows) => $rows->filter(fn ($city) => isset($missing[$city->id])))
+            ->when($status === 'done', fn ($rows) => $rows->reject(fn ($city) => isset($missing[$city->id])))
+            ->values();
+        $page = LengthAwarePaginator::resolveCurrentPage();
 
         return view('admin.hotels.index', [
             'active' => Setting::get('travel_hotel_active') === '1',
             'firms' => HotelFirms::active(),
             'clicks' => $clicks,
-            // çok tıklanan şehir üstte, sonra nüfusa göre
             'cards' => HotelFirms::hasCards() ? count(HotelFirms::CARDS) : 0,
-            'cardImages' => HotelChoice::where('hotel_id', 'like', HotelChoice::CARD_PREFIX . '%')->whereNotNull('image')->selectRaw('city_id, COUNT(*) as total')->groupBy('city_id')->pluck('total', 'city_id'),
-            'cities' => City::visible()->with('country')->orderByDesc('population')->get()->sortByDesc(fn ($city) => $clicks[$city->id] ?? 0)->values(),
+            'missing' => $missing,
+            'cities' => (new LengthAwarePaginator($found->forPage($page, 20), $found->count(), 20, $page, ['path' => $request->url()]))->withQueryString(),
+            'search' => $search,
+            'status' => $status,
+            'country' => $country,
+            'countries' => $all->pluck('country')->filter()->unique('id')->sortBy(fn ($row) => Str::ascii($row->name_tr))->mapWithKeys(fn ($row) => [$row->id => trim($row->flag . ' ' . $row->name_tr)])->all(),
+            'total' => $all->count(),
         ]);
     }
 

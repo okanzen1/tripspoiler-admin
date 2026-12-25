@@ -225,6 +225,30 @@ class HotelTest extends TestCase
         $this->assertNull($choice->refresh()->image);
     }
 
+    public function test_list_is_searched_filtered_and_paged(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->partner(['hotel_url' => HotelFirms::STAY22_URL]);
+        $this->city('London', 'london');
+        $done = $this->city('Rome', 'rome');
+        foreach (array_keys(HotelFirms::CARDS) as $code) {
+            HotelChoice::create(['city_id' => $done->id, 'hotel_id' => 'kart-' . $code, 'image' => 'x.webp']);
+        }
+        foreach (range(1, 20) as $i) {
+            $this->city("Town $i", "town-$i");
+        }
+        $names = fn (array $query) => collect($this->get(route('hotels.index', $query))->assertOk()->viewData('cities')->items())->pluck('name')->values()->all();
+        $this->assertCount(20, $names([]));
+        $this->assertCount(2, $names(['page' => 2]));
+        $this->assertSame(['London'], $names(['search' => 'LONDRA']));
+        $this->assertSame(['London'], $names(['search' => 'lond']));
+        $this->assertSame(['Rome'], $names(['status' => 'done']));
+        $this->assertNotContains('Rome', [...$names(['status' => 'missing']), ...$names(['status' => 'missing', 'page' => 2])]);
+        $this->get(route('hotels.index', ['search' => 'yokböyleyer']))->assertOk()->assertSee('Şehir bulunamadı');
+        $this->assertSame([], $names(['country' => 99999]));
+        app()->terminate(); // istek dışındaki kayıtlar da yazılsın (sonraki teste taşmasın)
+    }
+
     public function test_city_cards_take_their_own_images(): void
     {
         Storage::fake('media');
