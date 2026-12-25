@@ -13,7 +13,7 @@ use Throwable;
  * yoğunken o tur çalışmaz, bir sonraki tura kalır. Hiçbir özellik kapanmaz, yalnızca ertelenir.
  *
  * Ölçü: sys_getloadavg() 1 dakikalık yük ortalaması (yoksa koruma devre dışı). Sınır config site.load_limit
- * (SERVER_LOAD_LIMIT, varsayılan 6; 0 = kapalı). Yük hiç düşmese de bir iş en fazla site.load_max_skip_minutes
+ * (SERVER_LOAD_LIMIT, varsayılan 45 — paylaşımlı sunucunun genel yükü bizden bağımsız hep 17–35 civarı; 0 = kapalı). Yük hiç düşmese de bir iş en fazla site.load_max_skip_minutes
  * (varsayılan 30) dakika üst üste atlanır, sonra bir kez çalışır (sonsuza dek beklemesin).
  * Atlanan tur Yönetim › Raporlar › Günlük rapor'da "atlandı" olarak ve sebebiyle görünür (cron_runs).
  */
@@ -37,7 +37,7 @@ class ServerLoad
 
     public static function limit(): float
     {
-        return (float) config('site.load_limit', 6);
+        return (float) config('site.load_limit', 45);
     }
 
     /** Sunucu şu an yoğun mu (görev adı verilmeden: yalnızca ölçüm, kayıt yok) */
