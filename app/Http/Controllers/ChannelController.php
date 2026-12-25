@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
- * Yönetim › Bluesky / Mastodon / Telegram / Facebook sayfası / Threads / Blogger: bağlantı bilgileri, günlük sayılar,
+ * Yönetim › Bluesky / Mastodon / Telegram / Facebook sayfası / Threads / Blogger / Reddit…: bağlantı bilgileri, günlük sayılar,
  * sıradakiler, gönderilenler (sil), gönderilemeyenler (App\Services\Channels).
  */
 class ChannelController extends Controller
@@ -37,7 +37,7 @@ class ChannelController extends Controller
         $ch = Channels::get($channel);
         $rules = [];
         foreach ($ch->fields() as $name => $field) {
-            $rules[$name] = [$field[1] && filled($ch->secret($name)) ? 'nullable' : ($field[1] && $channel === 'facebook' && $name === 'user_token' ? 'nullable' : 'required'), 'string', 'max:1000'];
+            $rules[$name] = [($field[4] ?? false) || ($field[1] && filled($ch->secret($name))) ? 'nullable' : ($field[1] && $channel === 'facebook' && $name === 'user_token' ? 'nullable' : 'required'), 'string', 'max:1000'];
         }
         $request->validate($rules);
         try {
@@ -98,14 +98,24 @@ class ChannelController extends Controller
     public function saveSettings(Request $request, string $channel)
     {
         $ch = Channels::get($channel);
-        $data = $request->validate([
-            'daily' => ['required', 'integer', 'between:0,20'],
-            'daily_activities' => ['required', 'integer', 'between:0,20'],
+        $rules = [
+            'daily' => ['required', 'integer', 'between:0,'.$ch->maxDaily()],
+            'daily_activities' => ['required', 'integer', 'between:0,'.$ch->maxDailyActivities()],
             'enabled' => ['boolean'],
-        ]);
+        ];
+        foreach ($ch->options() as $name => $option) {
+            $rules['opt_'.$name] = ['nullable', \Illuminate\Validation\Rule::in(array_keys($option[1]))];
+        }
+        $data = $request->validate($rules);
         $ch->put('daily', (string) $data['daily']);
         $ch->put('daily_activities', (string) $data['daily_activities']);
         $ch->put('enabled', $request->boolean('enabled') ? '1' : '0');
+        foreach (array_keys($ch->options()) as $name) {
+            if (filled($data['opt_'.$name] ?? null)) {
+                $ch->put('opt_'.$name, $data['opt_'.$name]);
+            }
+        }
+        $ch->resume();
 
         return back()->with('success', $request->boolean('enabled')
             ? __('Kaydedildi. Günde :blogs blog + :activities aktivite gidecek.', ['blogs' => $data['daily'], 'activities' => $data['daily_activities']])

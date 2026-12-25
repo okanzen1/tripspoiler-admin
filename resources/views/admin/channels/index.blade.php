@@ -7,6 +7,7 @@
     $key = $ch->key();
     $connected = $ch->connected();
     $ready = $connected && $ch->enabled();
+    $noActivities = $ch->maxDailyActivities() === 0;
     $steps = [[__('Bilgiler'), $ch->hasCredentials() || $connected], [__('Hesap'), $connected], [__('Otomatik gönderim'), $ready]];
     $copy = fn (string $text) => '<div class="mt-2 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200"><code class="min-w-0 flex-1 truncate text-xs text-slate-700">' . e($text) . '</code><button type="button" class="shrink-0 text-xs font-semibold text-brand-900 hover:underline" onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent); this.textContent = ' . e(json_encode(__('Kopyalandı ✓'))) . '">' . e(__('Kopyala')) . '</button></div>';
 @endphp
@@ -28,7 +29,9 @@
                 <p class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{{ $sentCount }}
                     <span class="text-lg font-semibold text-white/85">· {{ __('bugün :sent / :daily', ['sent' => $ch->sentToday(), 'daily' => $ch->daily() + $ch->dailyActivities()]) }}</span></p>
                 <p class="mt-1 max-w-xl text-sm text-white/85">
-                    @if ($ready)
+                    @if ($ready && $noActivities)
+                        {{ __(':account hesabına, günde :blogs blog, 10:00–20:00 arası.', ['account' => $ch->account(), 'blogs' => $ch->daily()]) }}
+                    @elseif ($ready)
                         {{ __(':account hesabına, günde :blogs blog + :activities aktivite, 10:00–20:00 arası.', ['account' => $ch->account(), 'blogs' => $ch->daily(), 'activities' => $ch->dailyActivities()]) }}
                     @elseif ($connected)
                         {{ __('Bağlı; otomatik gönderimi açınca başlar.') }}
@@ -46,6 +49,10 @@
             </ol>
         </div>
     </div>
+
+    @if ($notice = $ch->notice())
+        <div class="mt-6 rounded-2xl bg-amber-50 px-5 py-4 text-sm font-medium text-amber-800 ring-1 ring-amber-200">{{ $notice }}</div>
+    @endif
 
     <h2 class="mt-10 text-sm font-bold uppercase tracking-wide text-slate-500">{{ __('Ayarlar') }}</h2>
     <div class="mt-3 grid gap-6 lg:grid-cols-3">
@@ -111,9 +118,27 @@
                 <h3 class="text-sm font-semibold text-slate-900">{{ __('Otomatik gönderim') }}</h3>
                 <form method="POST" action="{{ route('channels.settings', $key) }}" class="mt-3 space-y-3">
                     @csrf @method('PUT')
-                    <x-admin.input name="daily" type="number" :label="__('Günde kaç blog')" :value="$ch->daily()" min="0" max="20" required />
-                    <x-admin.input name="daily_activities" type="number" :label="__('Günde kaç aktivite')" :value="$ch->dailyActivities()" min="0" max="20" required
-                        :hint="__('Yeni hesap spam sayılmasın diye 2 + 2 ile başla.')" />
+                    <x-admin.input name="daily" type="number" :label="__('Günde kaç blog')" :value="$ch->daily()" min="0" :max="$ch->maxDaily()" required
+                        :hint="$noActivities ? __('En fazla :max. Spam sayılmasın diye 1 ile başla.', ['max' => $ch->maxDaily()]) : null" />
+                    @if ($noActivities)
+                        <input type="hidden" name="daily_activities" value="0">
+                    @else
+                        <x-admin.input name="daily_activities" type="number" :label="__('Günde kaç aktivite')" :value="$ch->dailyActivities()" min="0" :max="$ch->maxDailyActivities()" required
+                            :hint="__('Yeni hesap spam sayılmasın diye 2 + 2 ile başla.')" />
+                    @endif
+                    @foreach ($ch->options() as $optName => $option)
+                        <div>
+                            <label for="opt_{{ $optName }}" class="block text-sm font-medium text-slate-700">{{ $option[0] }}</label>
+                            <select id="opt_{{ $optName }}" name="opt_{{ $optName }}" class="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-900 focus:ring-4 focus:ring-brand-900/10">
+                                @foreach ($option[1] as $value => $text)
+                                    <option value="{{ $value }}" @selected($ch->option($optName) === (string) $value)>{{ $text }}</option>
+                                @endforeach
+                            </select>
+                            @if (filled($option[3] ?? null))
+                                <p class="mt-1 text-xs text-slate-500">{{ $option[3] }}</p>
+                            @endif
+                        </div>
+                    @endforeach
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
                         <input type="hidden" name="enabled" value="0">
                         <input type="checkbox" name="enabled" value="1" @checked($ch->enabled()) class="size-4">
@@ -147,7 +172,8 @@
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
         @foreach ([['blog', __('Sıradaki bloglar (:count)', ['count' => $queueCount]), $next], ['activity', __('Sıradaki aktiviteler (:count)', ['count' => $activityQueueCount]), $nextActivities]] as [$kind, $heading, $items])
-            <x-admin.card class="overflow-hidden">
+            @continue($kind === 'activity' && $noActivities)
+            <x-admin.card @class(['overflow-hidden', 'lg:col-span-2' => $noActivities])>
                 <h2 class="border-b border-slate-100 px-6 py-4 text-sm font-semibold text-slate-900">{{ $heading }}</h2>
                 <ul class="divide-y divide-slate-100">
                     @forelse ($items as $item)

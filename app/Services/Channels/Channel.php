@@ -42,9 +42,9 @@ abstract class Channel
     abstract public function steps(): array;
 
     /**
-     * Bağlantı bilgileri: ad → [etiket, gizli mi, ipucu, örnek]
+     * Bağlantı bilgileri: ad → [etiket, gizli mi, ipucu, örnek, isteğe bağlı mı]
      *
-     * @return array<string, array{0: string, 1: bool, 2?: string, 3?: string}>
+     * @return array<string, array{0: string, 1: bool, 2?: ?string, 3?: ?string, 4?: bool}>
      */
     abstract public function fields(): array;
 
@@ -145,15 +145,54 @@ abstract class Channel
     {
         $v = $this->setting('daily');
 
-        return max(0, min(20, $v === null ? 2 : (int) $v));
+        return max(0, min($this->maxDaily(), $v === null ? 2 : (int) $v));
     }
 
     public function dailyActivities(): int
     {
         $v = $this->setting('daily_activities');
 
-        return max(0, min(20, $v === null ? 2 : (int) $v));
+        return max(0, min($this->maxDailyActivities(), $v === null ? 2 : (int) $v));
     }
+
+    /** Paneldeki "günde kaç blog" üst sınırı (Reddit gibi sıkı kanallarda düşük) */
+    public function maxDaily(): int
+    {
+        return 20;
+    }
+
+    /** 0: kanala aktivite gitmez (panelde aktivite alanı ve sırası gizlenir) */
+    public function maxDailyActivities(): int
+    {
+        return 20;
+    }
+
+    /**
+     * Kanala özel seçimler (panelde "Otomatik gönderim" kutusunda): ad → [etiket, [değer → yazı], varsayılan, ipucu]
+     *
+     * @return array<string, array{0: string, 1: array<string, string>, 2: string, 3?: ?string}>
+     */
+    public function options(): array
+    {
+        return [];
+    }
+
+    public function option(string $name): string
+    {
+        $option = $this->options()[$name] ?? null;
+        $value = $this->setting('opt_'.$name);
+
+        return $option && isset($option[1][(string) $value]) ? (string) $value : (string) ($option[2] ?? '');
+    }
+
+    /** Panelde durumun altında gösterilecek uyarı (ör. "Reddit beklemede") */
+    public function notice(): ?string
+    {
+        return null;
+    }
+
+    /** Ayarlar kaydedilince (ör. bekleme kaldırılır) */
+    public function resume(): void {}
 
     /** Paneldeki form: gizli alan boş bırakılırsa eskisi kalır; kaydedince bağlantı denenir, olursa gönderim açılır */
     public function saveCredentials(array $input): void
@@ -183,7 +222,7 @@ abstract class Channel
     public function hasCredentials(): bool
     {
         foreach ($this->fields() as $name => $field) {
-            if (blank($field[1] ? $this->secret($name) : $this->setting($name))) {
+            if (! ($field[4] ?? false) && blank($field[1] ? $this->secret($name) : $this->setting($name))) {
                 return false;
             }
         }

@@ -18,6 +18,7 @@ class Channels
         'wordpress' => WordPressCom::class,
         'plurk' => Plurk::class,
         'livedoor' => Livedoor::class,
+        'reddit' => Reddit::class,
     ];
 
     /** @return array<string, Channel> */
