@@ -143,6 +143,31 @@
                 <circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01" />
             </x-admin.nav-link>
 
+            {{-- TANITIM grubu: Kampanyalar + Duyurular (Talepler ve Analitik gibi kapalı başlar) --}}
+            @php($campaignTodo = \App\Support\TranslationTodo::area('campaigns'))
+            @php($announcementTodo = \App\Support\TranslationTodo::area('announcements'))
+            <div data-nav-group="promo" class="group/nav">
+                <button type="button" data-nav-group-toggle aria-expanded="false"
+                    class="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 font-medium text-white/80 transition hover:bg-white/10 hover:text-white lg:collapsed:hidden">
+                    <span class="grid size-8 shrink-0 place-items-center rounded-lg {{ \App\Support\SectionColor::classes('orange', 'nav') }}">
+                        <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M2.5 7.5h19v4.5h-19zM12 21V7.5M12 7.5H8a2.5 2.5 0 1 1 0-5c2.5 0 4 5 4 5zM12 7.5h4a2.5 2.5 0 1 0 0-5c-2.5 0-4 5-4 5z" /></svg>
+                    </span>
+                    <span class="flex-1 truncate text-left">{{ __('Tanıtım') }}</span>
+                    @if ($campaignTodo + $announcementTodo)
+                        <span class="rounded-full bg-purple-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-white group-data-[open]/nav:hidden" title="{{ __(':count kaydın çevirisi eksik', ['count' => $campaignTodo + $announcementTodo]) }}">{{ $campaignTodo + $announcementTodo }}</span>
+                    @endif
+                    <svg class="size-4 text-white/50 transition-transform group-data-[open]/nav:rotate-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                </button>
+                <div class="mt-1 hidden space-y-1 border-l border-white/10 pl-1 ml-4 group-data-[open]/nav:block lg:collapsed:ml-0 lg:collapsed:block lg:collapsed:space-y-1.5 lg:collapsed:border-0 lg:collapsed:pl-0">
+                    <x-admin.nav-link route="campaigns.index" :todo="$campaignTodo" :match="['campaigns.*']" :label="__('Kampanyalar')" :badge="\App\Models\Campaign::visible()->count()" badge-tone="count" :badge-title="__('yayında')">
+                        <path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M2.5 7.5h19v4.5h-19zM12 21V7.5M12 7.5H8a2.5 2.5 0 1 1 0-5c2.5 0 4 5 4 5zM12 7.5h4a2.5 2.5 0 1 0 0-5c-2.5 0-4 5-4 5z" />
+                    </x-admin.nav-link>
+                    <x-admin.nav-link route="announcements.index" :todo="$announcementTodo" :match="['announcements.*']" :label="__('Duyurular')">
+                        <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+                    </x-admin.nav-link>
+                </div>
+            </div>
+
             <x-admin.nav-link route="reviews.index" :match="['reviews.*']" :label="__('Yorumlar')" :badge="\App\Models\Review::pending()->count()">
                 <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" />
             </x-admin.nav-link>
@@ -153,11 +178,9 @@
             </x-admin.nav-link>
             @endcan
 
-            {{-- TALEPLER grubu: Yardım + Ürün talepleri, Kampanyalar, Duyurular. Analitik grubu gibi kapalı başlar; kapalıyken yeni talep ve eksik çeviri sayısı başlıkta görünür --}}
+            {{-- TALEPLER grubu: Yardım + Ürün talepleri. Analitik grubu gibi kapalı başlar; kapalıyken yeni talep sayısı başlıkta görünür --}}
             @php($helpNew = \Illuminate\Support\Facades\Schema::hasTable('help_requests') ? \App\Models\HelpRequest::unanswered()->count() : 0)
             @php($shopNew = \Illuminate\Support\Facades\Schema::hasTable('shop_requests') ? \App\Models\ShopRequest::unanswered()->count() : 0)
-            @php($campaignTodo = \App\Support\TranslationTodo::area('campaigns'))
-            @php($announcementTodo = \App\Support\TranslationTodo::area('announcements'))
             <div data-nav-group="requests" class="group/nav">
                 <button type="button" data-nav-group-toggle aria-expanded="false"
                     class="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 font-medium text-white/80 transition hover:bg-white/10 hover:text-white lg:collapsed:hidden">
@@ -165,9 +188,6 @@
                         <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9z" /><path d="M9 5.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-3M9 12h6M9 16h4" /></svg>
                     </span>
                     <span class="flex-1 truncate text-left">{{ __('Talepler') }}</span>
-                    @if ($campaignTodo + $announcementTodo)
-                        <span class="rounded-full bg-purple-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-white group-data-[open]/nav:hidden" title="{{ __(':count kaydın çevirisi eksik', ['count' => $campaignTodo + $announcementTodo]) }}">{{ $campaignTodo + $announcementTodo }}</span>
-                    @endif
                     @if ($helpNew + $shopNew)
                         <span class="rounded-full bg-rose-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-white group-data-[open]/nav:hidden" title="{{ $helpNew + $shopNew }} {{ __('yeni talep') }}">{{ $helpNew + $shopNew }}</span>
                     @endif
@@ -180,12 +200,6 @@
                     {{-- Ürün talepleri: yanında yeni talep sayısı; mağaza 48 saattir cevap vermediyse kırmızı (ayrıca bildirim) --}}
                     <x-admin.nav-link route="shop-requests.index" :match="['shop-requests.*']" :label="__('Ürün talepleri')" :badge="$shopNew" :badge-title="__('yeni talep')">
                         <path d="M6 7h12l1 13H5z" /><path d="M9 7a3 3 0 0 1 6 0" /><path d="m9.5 14 2 2 3.5-3.5" />
-                    </x-admin.nav-link>
-                    <x-admin.nav-link route="campaigns.index" :todo="$campaignTodo" :match="['campaigns.*']" :label="__('Kampanyalar')" :badge="\App\Models\Campaign::visible()->count()" badge-tone="count" :badge-title="__('yayında')">
-                        <path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M2.5 7.5h19v4.5h-19zM12 21V7.5M12 7.5H8a2.5 2.5 0 1 1 0-5c2.5 0 4 5 4 5zM12 7.5h4a2.5 2.5 0 1 0 0-5c-2.5 0-4 5-4 5z" />
-                    </x-admin.nav-link>
-                    <x-admin.nav-link route="announcements.index" :todo="$announcementTodo" :match="['announcements.*']" :label="__('Duyurular')">
-                        <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
                     </x-admin.nav-link>
                 </div>
             </div>
@@ -201,7 +215,7 @@
                 </x-admin.nav-link>
             @endcan
             <script>
-                // Açılır gruplar (Analitik, Talepler): hep kapalı başlar, sadece tıklayınca açılır / kapanır
+                // Açılır gruplar (Analitik, Tanıtım, Talepler): hep kapalı başlar, sadece tıklayınca açılır / kapanır
                 document.currentScript.parentElement.querySelectorAll('[data-nav-group]').forEach((group) => {
                     const button = group.querySelector('[data-nav-group-toggle]');
                     button.addEventListener('click', () => button.setAttribute('aria-expanded', String(group.toggleAttribute('data-open'))));
