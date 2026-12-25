@@ -28,14 +28,14 @@ class TranslationTodo
     /** Menüdeki yerler → kayıt türleri */
     public const AREAS = [
         'activities' => ['activity'],
-        'shop' => ['shop-product', 'shop-category', 'shop-seller'],
+        'shop' => ['shop-product', 'shop-category'],
         'attractions' => ['attraction'],
         'blogs' => ['blog'],
         'city-guides' => ['city-guide', 'city-guide-section', 'city-guide-topic'],
         'faqs' => ['faq'],
         'campaigns' => ['campaign'],
         'announcements' => ['announcement'],
-        'management' => ['page', 'hero', 'section', 'step', 'feature'],
+        'management' => ['page', 'hero', 'section', 'step', 'feature', 'shop-seller'],
     ];
 
     private static ?Collection $items = null;

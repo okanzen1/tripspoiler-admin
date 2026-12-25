@@ -32,8 +32,8 @@
 @section('title', $editing ? $product->name : 'Yeni ürün')
 
 @section('header')
-    <x-admin.page-header :title="$editing ? $product->name : 'Yeni ürün'" :breadcrumb="['Mağaza' => route('shop-products.index')]"
-        :description="$editing ? __('Satıcı: :seller', ['seller' => $product->seller?->name]) . ($product->category ? ' · ' . $product->category->name : '') : 'Adım adım yeni bir ürün ekle. Fiyat yazılmaz; ziyaretçi talep gönderir.'">
+    <x-admin.page-header :title="$editing ? $product->name : 'Yeni ürün'" :breadcrumb="['Ürünler' => route('shop-products.index')]"
+        :description="$editing ? __('Mağaza: :seller', ['seller' => $product->seller?->name]) . ($product->category ? ' · ' . $product->category->name : '') : 'Adım adım yeni bir ürün ekle. Fiyat yazılmaz; ziyaretçi talep gönderir.'">
         <x-slot:icon><path d="M6 7h12l1 13H5z" /><path d="M9 7a3 3 0 0 1 6 0" /></x-slot:icon>
         @if ($editing)
             <span @class([
@@ -56,13 +56,13 @@
 
         {{-- 1. Temel bilgiler --}}
         <section data-step class="space-y-5">
-            <x-admin.step-heading :title="__('Temel bilgiler')" :description="__('Sitede görünecek ad (İngilizce), satıcı ve kategori. Ürün bir şehre bağlı değildir.')" />
+            <x-admin.step-heading :title="__('Temel bilgiler')" :description="__('Sitede görünecek ad (İngilizce), mağaza ve kategori. Ürün bir şehre bağlı değildir.')" />
             <x-admin.input name="name" :label="__('Ürün adı')" :value="$product->name" required maxlength="255" placeholder="{{ __('Handmade Silk Wedding Dress') }}" autocomplete="off" />
             <x-admin.input name="slug" :label="__('URL adı')" :value="$product->slug" data-slug-from="name" prefix="/shop/" autocomplete="off"
                 :hint="$editing ? 'Değiştirirsen eski link yeni adrese yönlenir.' : 'Boş bırakırsan addan otomatik üretilir.'" />
 
             <div>
-                <span class="block text-sm font-medium text-slate-700">{{ __('Satıcı') }}</span>
+                <span class="block text-sm font-medium text-slate-700">{{ __('Mağaza') }}</span>
                 <div class="mt-1.5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     @foreach ($sellers as $seller)
                         <label class="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-slate-200 p-4 transition hover:border-slate-300 has-checked:border-brand-900 has-checked:bg-brand-50/60">
@@ -78,7 +78,7 @@
                 @error('shop_seller_id')
                     <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
                 @else
-                    <p class="mt-1.5 text-xs text-slate-500">{{ __('Sitede "Sold by …" olarak satıcının adı görünür; e-postası hiçbir yerde görünmez.') }}</p>
+                    <p class="mt-1.5 text-xs text-slate-500">{{ __('Sitede "Sold by …" olarak mağazanın adı görünür; e-postası hiçbir yerde görünmez.') }}</p>
                 @enderror
             </div>
 
@@ -96,7 +96,7 @@
 
         {{-- 2. İçerik --}}
         <section data-step hidden class="space-y-5">
-            <x-admin.step-heading :title="__('İçerik')" :description="__('Ürün sayfasında görünecek bilgiler (İngilizce). Fiyat yazma: fiyatı satıcı misafire kendisi söyler.')" />
+            <x-admin.step-heading :title="__('İçerik')" :description="__('Ürün sayfasında görünecek bilgiler (İngilizce). Fiyat yazma: fiyatı mağaza misafire kendisi söyler.')" />
             <div>
                 <span class="block text-sm font-medium text-slate-700">{{ __('Açıklama') }}</span>
                 <div class="mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white" data-rich-editor="description" data-upload-url="{{ route('editor-images.store') }}" data-media-url="{{ \App\Services\ImageUploader::baseUrl() }}" data-placeholder="{{ __('Ürünü anlat: nasıl yapılıyor, neden özel, kimler için…') }}">
@@ -108,7 +108,7 @@
 
             <div class="rounded-2xl bg-slate-50 p-5 ring-1 ring-slate-200">
                 <p class="text-sm font-semibold text-slate-900">{{ __('Sayfadaki bilgi kutuları') }}</p>
-                <p class="mt-0.5 text-sm text-slate-500">{{ __('Sitede açıklamanın yanında ayrı kutular olarak görünür. İngilizce yaz, sadece satıcının verdiği bilgileri kullan; boş bıraktığın kutu görünmez.') }}</p>
+                <p class="mt-0.5 text-sm text-slate-500">{{ __('Sitede açıklamanın yanında ayrı kutular olarak görünür. İngilizce yaz, sadece mağazanın verdiği bilgileri kullan; boş bıraktığın kutu görünmez.') }}</p>
                 <div class="mt-4 grid gap-4 md:grid-cols-2">
                     @foreach (\App\Models\ShopProduct::DETAILS as $detail => [$detailLabel, $detailHint, $detailList])
                         <label class="block">
@@ -138,7 +138,7 @@
             </div>
             <div class="flex items-start gap-3 rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-900 ring-1 ring-sky-200">
                 <svg class="mt-0.5 size-5 shrink-0 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-                <p>{{ __('Misafirin e-postası ve telefonu satıcıya gönderilmez. Satıcı talebi TripSpoiler\'ın aracı adresinden alır, cevabı da o adres üzerinden misafire gider.') }}</p>
+                <p>{{ __('Misafirin e-postası ve telefonu mağazaya gönderilmez. Mağaza talebi TripSpoiler\'ın aracı adresinden alır, cevabı da o adres üzerinden misafire gider.') }}</p>
             </div>
         </section>
 
@@ -259,7 +259,7 @@
             <section data-step hidden class="space-y-5">
                 <x-admin.step-heading :title="__('Onay')" :description="__('Bilgileri kontrol et, doğruysa ürünü oluştur.')" />
                 <dl class="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-                    @foreach (['Ürün adı' => 'name', 'URL adı' => 'slug', 'Satıcı' => 'shop_seller_id', 'Kategori' => 'shop_category_id', 'Talep formunda' => 'request_fields[]', 'Görseller' => 'images[]', 'Durum' => 'active', 'Öne çıkan' => 'is_featured'] as $label => $name)
+                    @foreach (['Ürün adı' => 'name', 'URL adı' => 'slug', 'Mağaza' => 'shop_seller_id', 'Kategori' => 'shop_category_id', 'Talep formunda' => 'request_fields[]', 'Görseller' => 'images[]', 'Durum' => 'active', 'Öne çıkan' => 'is_featured'] as $label => $name)
                         <div class="grid grid-cols-3 gap-4 px-5 py-3.5 text-sm">
                             <dt class="text-slate-500">{{ __($label) }}</dt>
                             <dd class="col-span-2 break-all font-medium text-slate-900" data-summary-for="{{ $name }}">—</dd>

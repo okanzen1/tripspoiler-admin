@@ -1,9 +1,9 @@
 @extends('layouts.admin')
 
-@section('title', 'Mağaza kategorileri')
+@section('title', 'Ürün kategorileri')
 
 @section('header')
-    <x-admin.page-header :title="__('Kategoriler')" :breadcrumb="['Mağaza' => route('shop-products.index')]" :description="__('Sitede Mağaza sayfasındaki düğmeler. Sürükleyerek sırala; boş kategori sitede görünmez.')">
+    <x-admin.page-header :title="__('Kategoriler')" :breadcrumb="['Ürünler' => route('shop-products.index')]" :description="__('Sitede Mağaza sayfasındaki düğmeler. Sürükleyerek sırala; boş kategori sitede görünmez.')">
         <x-slot:icon><path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4zM13 14h7v6h-7z" /></x-slot:icon>
         <a href="{{ route('shop-categories.create') }}" class="inline-flex items-center gap-2 rounded-xl bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800">
             <x-admin.icon name="plus" /> {{ __('Yeni kategori') }}
@@ -12,7 +12,6 @@
 @endsection
 
 @section('content')
-    @include('admin.shop.tabs')
     <x-admin.todo-list :types="['shop-category']" />
 
     <x-admin.card class="overflow-hidden">

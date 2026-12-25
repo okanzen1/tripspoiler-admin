@@ -9,7 +9,7 @@
 @section('title', $title)
 
 @section('header')
-    <x-admin.page-header :title="$title" :breadcrumb="['Mağaza' => route('shop-products.index'), 'Kategoriler' => route('shop-categories.index')]"
+    <x-admin.page-header :title="$title" :breadcrumb="['Ürünler' => route('shop-products.index'), 'Kategoriler' => route('shop-categories.index')]"
         :description="__('Mağaza sayfasındaki düğmenin adı (İngilizce). Diğer dillere çevrilir.')">
         <x-slot:icon><path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4zM13 14h7v6h-7z" /></x-slot:icon>
     </x-admin.page-header>
@@ -23,8 +23,6 @@
 @endsection
 
 @section('content')
-    @include('admin.shop.tabs')
-
     @if ($editing)
         <x-admin.translation-bar type="shop-category" :model="$category" />
     @endif

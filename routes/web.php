@@ -131,7 +131,7 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::patch('/aktiviteler-siralama', [ActivityController::class, 'reorder'])->name('activities.reorder');
     Route::patch('/aktiviteler/{activity}/durum', [ActivityController::class, 'toggle'])->name('activities.toggle');
     Route::patch('/aktiviteler/{activity}/populer', [ActivityController::class, 'togglePopular'])->name('activities.popular');
-    // Mağaza (sitede /shop): ürünler, kategoriler ve satıcılar
+    // Ürünler (sitede /shop) ve kategorileri: aktiviteler gibi admin + editör. Mağazalar Yönetim'de, sadece admin
     Route::resource('magaza/urunler', \App\Http\Controllers\ShopProductController::class)
         ->except('show')->names('shop-products')->parameters(['urunler' => 'product']);
     Route::patch('/magaza/urunler-siralama', [\App\Http\Controllers\ShopProductController::class, 'reorder'])->name('shop-products.reorder');
@@ -141,10 +141,6 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
         ->except('show')->names('shop-categories')->parameters(['kategoriler' => 'category']);
     Route::patch('/magaza/kategoriler-siralama', [\App\Http\Controllers\ShopCategoryController::class, 'reorder'])->name('shop-categories.reorder');
     Route::patch('/magaza/kategoriler/{category}/durum', [\App\Http\Controllers\ShopCategoryController::class, 'toggle'])->name('shop-categories.toggle');
-    // Satıcılar: editör de ekler/düzenler; kayıtlı e-postayı sadece admin görür (editöre boş alan, boş bırakırsa eskisi kalır)
-    Route::resource('magaza/saticilar', \App\Http\Controllers\ShopSellerController::class)
-        ->except('show')->names('shop-sellers')->parameters(['saticilar' => 'seller']);
-    Route::patch('/magaza/saticilar/{seller}/durum', [\App\Http\Controllers\ShopSellerController::class, 'toggle'])->name('shop-sellers.toggle');
 
     // Partner bağlantıları: aktivite listesinin sonundaki "Aradığını bulamadın mı?" kartları
     Route::resource('partner-baglantilari', \App\Http\Controllers\PartnerLinkController::class)
@@ -267,7 +263,7 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::patch('/yardim-talepleri/{helpRequest}', [\App\Http\Controllers\HelpRequestController::class, 'update'])->name('help-requests.update');
     Route::delete('/yardim-talepleri/{helpRequest}', [\App\Http\Controllers\HelpRequestController::class, 'destroy'])->name('help-requests.destroy');
 
-    // Mağaza talepleri (ürün sayfasındaki form)
+    // Ürün talepleri (ürün sayfasındaki form)
     Route::get('/magaza-talepleri', [\App\Http\Controllers\ShopRequestController::class, 'index'])->name('shop-requests.index');
     Route::get('/magaza-talepleri/{shopRequest}', [\App\Http\Controllers\ShopRequestController::class, 'show'])->name('shop-requests.show');
     Route::patch('/magaza-talepleri/{shopRequest}', [\App\Http\Controllers\ShopRequestController::class, 'update'])->name('shop-requests.update');
@@ -425,6 +421,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::patch('/partnerler-siralama', [PartnerController::class, 'reorder'])->name('partners.reorder');
     Route::patch('/partnerler/{partner}/durum', [PartnerController::class, 'toggle'])->name('partners.toggle');
     Route::patch('/partnerler/{partner}/sitede', [PartnerController::class, 'toggleShowcase'])->name('partners.showcase');
+
+    // Mağazalar: ürünlerin sahibi olan mağazalar (aktivitedeki partner gibi)
+    Route::resource('magazalar', \App\Http\Controllers\ShopSellerController::class)
+        ->except('show')->names('shop-sellers')->parameters(['magazalar' => 'seller']);
+    Route::patch('/magazalar/{seller}/durum', [\App\Http\Controllers\ShopSellerController::class, 'toggle'])->name('shop-sellers.toggle');
 
     Route::get('/diller-ve-ceviri', [TranslationController::class, 'index'])->name('translations.index');
     Route::post('/diller-ve-ceviri/toplu', [TranslationController::class, 'translateAll'])->name('translations.all');

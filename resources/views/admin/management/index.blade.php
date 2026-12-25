@@ -3,7 +3,7 @@
 @section('title', 'Yönetim')
 
 @section('header')
-    <x-admin.page-header :title="__('Yönetim')" :description="__('Sayfalar, bölümler, ülkeler, şehirler, partnerler, kullanıcılar ve yetkiler.')">
+    <x-admin.page-header :title="__('Yönetim')" :description="__('Sayfalar, bölümler, ülkeler, şehirler, partnerler, mağazalar, kullanıcılar ve yetkiler.')">
         <x-slot:icon>
             <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.32 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
@@ -60,6 +60,16 @@
                 'stat' => __(':count aktif', ['count' => $activePartnerCount]),
                 'color' => \App\Support\SectionColor::forRoute('partners'),
                 'icon' => '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />',
+            ],
+            [
+                'key' => 'shop-sellers',
+                'title' => 'Mağazalar',
+                'description' => 'Ürünlerin sahibi olan mağazalar: ad, kısa tanıtım ve taleplerin gittiği e-posta.',
+                'url' => route('shop-sellers.index'),
+                'todo' => \App\Support\TranslationTodo::under(route('shop-sellers.index')),
+                'stat' => __(':count aktif', ['count' => $activeSellerCount]),
+                'color' => \App\Support\SectionColor::forRoute('shop-sellers'),
+                'icon' => '<path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6" />',
             ],
             [
                 'key' => 'users',
@@ -445,7 +455,7 @@
         $boxes = [
             'management_reports_order' => ['description' => __('Patron gözüyle: dün ne iş yapıldı, otomatik görevler ve sosyal medya paylaşımları yolunda mı.'), 'title' => __('Raporlar'), 'color' => 'amber', 'icon' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />', 'keys' => ['daily-report']],
             'management_site_order' => ['description' => __('Sitenin sayfaları ve genel ayarları burada: ana sayfa görünümü, sayfa başlıkları ve resimleri, sitenin genel bilgileri.'), 'title' => __('Site düzeni'), 'color' => 'fuchsia', 'icon' => '<rect x="3" y="4" width="18" height="7" rx="1.5" /><rect x="3" y="14" width="8" height="6" rx="1.5" /><rect x="14" y="14" width="7" height="6" rx="1.5" />', 'keys' => ['pages', 'site-settings']],
-            'management_places_order' => ['description' => __('Sitedeki şehir ve ülkeleri açıp kapatırsın; ürünlerin bağlandığı partner firmaları (GetYourGuide, Megapass…) ve linklerini düzenlersin.'), 'title' => __('Şehirler ve partnerler'), 'color' => 'cyan', 'icon' => '<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />', 'keys' => ['locations', 'partners']],
+            'management_places_order' => ['description' => __('Sitedeki şehir ve ülkeleri açıp kapatırsın; aktivitelerin bağlandığı partner firmaları (GetYourGuide, Megapass…), linklerini ve ürünlerin mağazalarını düzenlersin.'), 'title' => __('Şehirler, partnerler, mağazalar'), 'color' => 'cyan', 'icon' => '<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />', 'keys' => ['locations', 'partners', 'shop-sellers']],
             'management_seo_order' => ['description' => __('Google\'da görünmek ve diğer diller için: çeviriler, eski adreslerin yeni sayfaya yönlendirilmesi, Google/Bing\'e yeni sayfa bildirimi.'), 'title' => __('SEO ve diller'), 'color' => 'purple', 'icon' => '<path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6" />', 'keys' => ['translations', 'redirects', 'indexnow', 'holidays']],
             'management_social_order' => ['description' => __('Blog ve aktivitelerin sosyal medyaya otomatik gönderilmesi: hesapları bağlarsın, sırayı ve günlük paylaşım sayısını görürsün.'), 'title' => __('Sosyal medya'), 'color' => 'pink', 'icon' => '<circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" />', 'keys' => ['pinterest', 'tumblr', 'channel-bluesky', 'channel-mastodon', 'channel-telegram', 'channel-facebook', 'channel-threads', 'channel-blogger', 'channel-nostr', 'channel-pixelfed', 'channel-misskey', 'channel-wordpress', 'channel-plurk', 'channel-livedoor', 'instagram', 'tiktok', 'social-media']],
             'management_image_order' => ['description' => __('Resimlerle ilgili işler: ChatGPT/Gemini/Flow ile resim üretimi ve silinen resimlerin çöp kutusu.'), 'title' => __('Resim işlemleri'), 'color' => 'emerald', 'icon' => '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />', 'keys' => ['chatgpt-script', 'media-trash']],

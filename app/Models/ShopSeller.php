@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Translatable\HasTranslations;
 
 /**
- * Mağaza satıcısı. Adı sitede görünür ("Sold by …"); gerçek e-postası şifreli tutulur, sitede ve misafire hiç
+ * Mağaza. Adı sitede görünür ("Sold by …"); gerçek e-postası şifreli tutulur, sitede ve misafire hiç
  * gösterilmez. Talepler bu adrese TripSpoiler'ın aracı adresi üzerinden iletilir. İşlem kaydına da yazılmaz.
  */
 class ShopSeller extends Model

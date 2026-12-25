@@ -65,7 +65,7 @@ class ShopProductRequest extends FormRequest
     {
         return [
             'images.max' => __('Bir üründe en fazla :count görsel olabilir.', ['count' => self::MAX_IMAGES]),
-            'shop_seller_id.required' => __('Ürünün satıcısını seç.'),
+            'shop_seller_id.required' => __('Ürünün mağazasını seç.'),
             ...\App\Support\FaqSync::messages(self::MAX_FAQS),
             ...\App\Support\ReviewSync::messages(),
         ];
@@ -76,7 +76,7 @@ class ShopProductRequest extends FormRequest
         return [
             'name' => __('ürün adı'),
             'slug' => __('URL adı'),
-            'shop_seller_id' => __('satıcı'),
+            'shop_seller_id' => __('mağaza'),
             'shop_category_id' => __('kategori'),
             'description' => __('açıklama'),
             'meta_title' => __('SEO başlığı'),

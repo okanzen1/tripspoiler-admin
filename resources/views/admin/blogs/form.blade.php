@@ -367,7 +367,7 @@
                     </span>
                     <div class="relative w-full sm:w-80">
                         <x-admin.icon name="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                        <input type="search" data-picker-search placeholder="{{ __('Ürün adı, satıcı ya da ID ile ara…') }}" autocomplete="off"
+                        <input type="search" data-picker-search placeholder="{{ __('Ürün adı, mağaza ya da ID ile ara…') }}" autocomplete="off"
                             class="block w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-900 focus:ring-2 focus:ring-brand-900/15" />
                     </div>
                 </div>

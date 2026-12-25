@@ -1,10 +1,10 @@
 @extends('layouts.admin')
 
-@section('title', 'Mağaza talepleri')
+@section('title', 'Ürün talepleri')
 
 {{-- Ürün sayfasındaki formdan gelen talepler. Veriler şifreli saklanır, burada çözülerek gösterilir. --}}
 @section('header')
-    <x-admin.page-header :title="__('Mağaza talepleri')" :description="__('Ürün sayfalarındaki formdan gelen talepler. Misafirin bilgileri şifreli saklanır, satıcıyla paylaşılmaz; 12 ay sonra kendiliğinden silinir.')">
+    <x-admin.page-header :title="__('Ürün talepleri')" :description="__('Ürün sayfalarındaki formdan gelen talepler. Misafirin bilgileri şifreli saklanır, mağazayla paylaşılmaz; 12 ay sonra kendiliğinden silinir.')">
         <x-slot:icon><path d="M6 7h12l1 13H5z" /><path d="M9 7a3 3 0 0 1 6 0" /><path d="m9.5 14 2 2 3.5-3.5" /></x-slot:icon>
     </x-admin.page-header>
 @endsection
@@ -19,8 +19,6 @@
 @endphp
 
 @section('content')
-    @include('admin.shop.tabs')
-
     <div class="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         @foreach (\App\Models\ShopRequest::STATUSES as $key => $label)
             <a href="{{ route('shop-requests.index', ['status' => $key]) }}" class="block">
@@ -32,7 +30,7 @@
         @endforeach
         <a href="{{ route('shop-requests.index', ['status' => 'late']) }}" class="block">
             <x-admin.card @class(['p-5 transition hover:ring-slate-300', '!bg-red-50 !ring-red-200' => $late > 0])>
-                <p @class(['text-sm', 'text-red-700' => $late > 0, 'text-slate-500' => !$late])>{{ __('Satıcı 2 gündür cevap vermedi') }}</p>
+                <p @class(['text-sm', 'text-red-700' => $late > 0, 'text-slate-500' => !$late])>{{ __('Mağaza 2 gündür cevap vermedi') }}</p>
                 <p @class(['mt-1 text-2xl font-semibold tabular-nums', 'text-red-700' => $late > 0, 'text-slate-900' => !$late])>{{ $late }}</p>
             </x-admin.card>
         </a>
@@ -52,7 +50,7 @@
                 @if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif
                 @if ($sellers->isNotEmpty())
                     <select name="seller" onchange="this.form.submit()" class="rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-sm outline-none focus:border-brand-900">
-                        <option value="">{{ __('Bütün satıcılar') }}</option>
+                        <option value="">{{ __('Bütün mağazalar') }}</option>
                         @foreach ($sellers as $id => $sellerName)
                             <option value="{{ $id }}" @selected($sellerId === $id)>{{ $sellerName }}</option>
                         @endforeach

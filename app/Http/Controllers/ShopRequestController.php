@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Mağaza talepleri (ürün sayfasındaki form): liste, ayrıntı, durum, panel notu, silme. Yardım talepleri gibi;
- * veriler şifreli, açılınca çözülür. Satıcı 48 saat cevap vermezse talep kırmızı görünür.
+ * veriler şifreli, açılınca çözülür. Mağaza 48 saat cevap vermezse talep kırmızı görünür.
  */
 class ShopRequestController extends Controller
 {

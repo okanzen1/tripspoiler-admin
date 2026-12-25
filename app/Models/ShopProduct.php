@@ -61,7 +61,7 @@ class ShopProduct extends Model
         ];
     }
 
-    /** Sitede görünenler: yayında, resmi var, satıcısı aktif (sitedeki tanımın aynısı) */
+    /** Sitede görünenler: yayında, resmi var, mağazası aktif (sitedeki tanımın aynısı) */
     public function scopeVisible(Builder $query): void
     {
         $query->where('active', true)->whereHas('images')->whereHas('seller', fn ($q) => $q->where('active', true));

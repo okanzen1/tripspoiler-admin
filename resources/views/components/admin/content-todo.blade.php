@@ -15,7 +15,7 @@
         $items = collect();
     }
     $kinds = ['activity' => 'Aktivite', 'blog' => 'Blog yazısı', 'attraction' => 'Yer', 'page' => 'Sayfa SEO',
-        'city-guide' => 'Şehir rehberi', 'city-guide-section' => 'Rehber yazısı'];
+        'city-guide' => 'Şehir rehberi', 'city-guide-section' => 'Rehber yazısı', 'shop-product' => 'Ürün'];
 @endphp
 
 @if ($items->isNotEmpty())

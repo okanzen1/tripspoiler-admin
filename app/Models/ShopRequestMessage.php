@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Aracı mailde iletilen bir mesaj: guest = misafirden satıcıya, seller = satıcıdan misafire. Metin şifreli;
+ * Aracı mailde iletilen bir mesaj: guest = misafirden mağazaya, seller = mağazadan misafire. Metin şifreli;
  * eklerin yalnızca adı ve boyutu tutulur. Talep silinince silinir.
  */
 class ShopRequestMessage extends Model

@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Mağaza ürünleri (sitede /shop). Aktivite sihirbazının aynısı; farkı: şehir, partner linki ve fiyat yok,
- * ürünün bir satıcısı var ve talep formunda neler sorulacağı seçilir. Resmi olmayan ürün sitede görünmez.
+ * ürünün bir mağazası var ve talep formunda neler sorulacağı seçilir. Resmi olmayan ürün sitede görünmez.
  */
 class ShopProductController extends Controller
 {
@@ -64,7 +64,7 @@ class ShopProductController extends Controller
     public function create()
     {
         if (!ShopSeller::exists()) {
-            return redirect()->route('shop-products.index')->with('error', __('Önce bir satıcı ekle: her ürünün bir satıcısı olmalı.'));
+            return redirect()->route('shop-products.index')->with('error', __('Önce bir mağaza ekle: her ürünün bir mağazası olmalı.'));
         }
 
         return view('admin.shop.products.form', $this->formData(new ShopProduct(['active' => false, 'request_fields' => ['quantity']])));

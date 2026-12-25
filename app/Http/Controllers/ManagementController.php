@@ -19,6 +19,7 @@ class ManagementController extends Controller
             'activeCountryCount' => Country::active()->count(),
             'activeCityCount' => City::visible()->count(),
             'activePartnerCount' => Partner::active()->count(),
+            'activeSellerCount' => \App\Models\ShopSeller::where('active', true)->count(),
             'pagesMissingSeo' => Page::all()->reject->isSeoComplete()->count(),
             'activeLanguageCount' => \App\Models\Language::active()->count(),
             'redirectCount' => \App\Models\Redirect::count(),

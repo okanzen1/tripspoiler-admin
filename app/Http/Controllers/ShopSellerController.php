@@ -6,8 +6,8 @@ use App\Models\ShopSeller;
 use Illuminate\Http\Request;
 
 /**
- * Mağaza satıcıları (admin + editör): adı sitede görünür, gerçek e-postası şifreli saklanır ve hiçbir yerde
- * gösterilmez (listede maskeli; düzenleme formunda sadece admin görür). Talepler bu adrese TripSpoiler'ın aracı adresinden iletilir.
+ * Mağazalar (Yönetim, sadece admin; aktivitedeki partner gibi): adı sitede görünür, gerçek e-postası şifreli saklanır ve hiçbir yerde
+ * gösterilmez (listede maskeli). Talepler bu adrese TripSpoiler'ın aracı adresinden iletilir.
  */
 class ShopSellerController extends Controller
 {
@@ -29,7 +29,7 @@ class ShopSellerController extends Controller
         $this->fill($seller, $request);
         $seller->save();
 
-        return redirect()->route('shop-sellers.index')->with('success', __('":name" eklendi. Artık ürün eklerken bu satıcıyı seçebilirsin.', ['name' => $seller->name]));
+        return redirect()->route('shop-sellers.index')->with('success', __('":name" eklendi. Artık ürün eklerken bu mağazayı seçebilirsin.', ['name' => $seller->name]));
     }
 
     public function edit(ShopSeller $seller)
@@ -48,7 +48,7 @@ class ShopSellerController extends Controller
     public function destroy(ShopSeller $seller)
     {
         if ($seller->products()->exists()) {
-            return back()->with('error', __('Bu satıcının ürünleri var; önce ürünleri sil ya da başka satıcıya bağla. İstersen satıcıyı pasif yap.'));
+            return back()->with('error', __('Bu mağazanın ürünleri var; önce ürünleri sil ya da başka mağazaya bağla. İstersen mağazayı pasif yap.'));
         }
         $seller->delete();
 
@@ -69,15 +69,12 @@ class ShopSellerController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            // editör kayıtlı adresi görmez: boş bırakırsa eskisi kalır
-            'contact_email' => [$seller->exists && !$request->user()->isAdmin() ? 'nullable' : 'required', 'email:rfc', 'max:190'],
+            'contact_email' => ['required', 'email:rfc', 'max:190'],
             'about' => ['nullable', 'string', 'max:1000'],
-        ], [], ['name' => __('satıcı adı'), 'contact_email' => __('talep e-postası'), 'about' => __('kısa tanıtım')]);
+        ], [], ['name' => __('mağaza adı'), 'contact_email' => __('talep e-postası'), 'about' => __('kısa tanıtım')]);
 
         $seller->name = trim($data['name']);
-        if (filled($data['contact_email'] ?? null)) {
-            $seller->contact_email = mb_strtolower(trim($data['contact_email']));
-        }
+        $seller->contact_email = mb_strtolower(trim($data['contact_email']));
         $seller->active = $request->boolean('active');
         filled($data['about'] ?? null)
             ? $seller->setTranslation('about', 'en', trim($data['about']))

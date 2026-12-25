@@ -20,7 +20,7 @@ class Notify
     public const KINDS = [
         'mail' => ['E-posta', 'sky', 'M4 6h16v12H4zM4 7l8 6 8-6'],
         'help' => ['Yardım talebi', 'amber', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01'],
-        'shop' => ['Mağaza talebi', 'fuchsia', 'M6 7h12l1 13H5zM9 7a3 3 0 0 1 6 0'],
+        'shop' => ['Ürün talebi', 'fuchsia', 'M6 7h12l1 13H5zM9 7a3 3 0 0 1 6 0'],
         'review' => ['Yorum', 'yellow', 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z'],
         'subscriber' => ['Abone', 'emerald', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6'],
         'translation' => ['Çeviri', 'purple', 'm5 8 6 6M4 14l6-6 2-3M2 5h12M22 22l-5-10-5 10M14 18h6'],

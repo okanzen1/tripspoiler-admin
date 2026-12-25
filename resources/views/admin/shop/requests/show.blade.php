@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Mağaza talebi')
+@section('title', 'Ürün talebi')
 
 @php
     use App\Models\ShopRequest as R;
@@ -16,7 +16,7 @@
 
 @section('header')
     <x-admin.page-header :title="$item->name" :description="__('Talep no :ref · Gönderildi: :date · Site dili: :locale', ['ref' => $item->reference, 'date' => $item->created_at->format('d.m.Y H:i'), 'locale' => strtoupper($item->locale)])"
-        :breadcrumb="['Mağaza talepleri' => route('shop-requests.index')]">
+        :breadcrumb="['Ürün talepleri' => route('shop-requests.index')]">
         <x-slot:icon><path d="M6 7h12l1 13H5z" /><path d="M9 7a3 3 0 0 1 6 0" /><path d="m9.5 14 2 2 3.5-3.5" /></x-slot:icon>
         <form action="{{ route('shop-requests.destroy', $item) }}" method="POST" data-confirm="{{ __(':ref talebi silinsin mi? Geri alınamaz.', ['ref' => $item->reference]) }}">
             @csrf @method('DELETE')
@@ -31,7 +31,7 @@
     @if ($item->isLate())
         <div class="mb-5 flex items-start gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-200">
             <svg class="mt-0.5 size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-            <p><strong class="font-semibold">{{ __('Satıcı 2 gündür cevap vermedi.') }}</strong> {{ __('Misafire otomatik mail gitmez. İstersen satıcıyla konuş ya da misafire panelin e-postasından yaz.') }}</p>
+            <p><strong class="font-semibold">{{ __('Mağaza 2 gündür cevap vermedi.') }}</strong> {{ __('Misafire otomatik mail gitmez. İstersen mağazayla konuş ya da misafire panelin e-postasından yaz.') }}</p>
         </div>
     @endif
 
@@ -49,7 +49,7 @@
                     @else
                         <p class="font-semibold text-slate-900">{{ $item->product_name }} <span class="text-xs font-normal text-slate-400">({{ __('ürün silinmiş') }})</span></p>
                     @endif
-                    <p class="mt-0.5 text-sm text-slate-500">{{ __('Satıcı: :name', ['name' => $item->seller?->name ?? '—']) }}</p>
+                    <p class="mt-0.5 text-sm text-slate-500">{{ __('Mağaza: :name', ['name' => $item->seller?->name ?? '—']) }}</p>
                 </div>
             </x-admin.card>
 
@@ -80,14 +80,14 @@
                     <p class="text-sm font-semibold text-slate-900">{{ __('Yazışma') }}</p>
                     <p class="text-xs text-slate-500">
                         @if ($item->seller_notified_at)
-                            {{ __('Talep satıcıya iletildi: :date', ['date' => $item->seller_notified_at->format('d.m.Y H:i')]) }}
+                            {{ __('Talep mağazaya iletildi: :date', ['date' => $item->seller_notified_at->format('d.m.Y H:i')]) }}
                         @else
-                            {{ __('Talep satıcıya birkaç dakika içinde iletilecek.') }}
+                            {{ __('Talep mağazaya birkaç dakika içinde iletilecek.') }}
                         @endif
                     </p>
                 </div>
                 @if ($item->messages->isEmpty())
-                    <p class="px-6 py-8 text-center text-sm text-slate-500">{{ __('Henüz yazışma yok. Satıcı ya da misafir cevap yazınca burada görünür.') }}</p>
+                    <p class="px-6 py-8 text-center text-sm text-slate-500">{{ __('Henüz yazışma yok. Mağaza ya da misafir cevap yazınca burada görünür.') }}</p>
                 @else
                     <ol class="space-y-4 px-6 py-5">
                         @foreach ($item->messages as $message)
@@ -95,7 +95,7 @@
                             <li @class(['flex', 'justify-end' => $fromSeller])>
                                 <div @class(['max-w-[85%] rounded-2xl px-4 py-3', 'bg-fuchsia-50 ring-1 ring-fuchsia-100' => $fromSeller, 'bg-slate-50 ring-1 ring-slate-200' => !$fromSeller])>
                                     <p class="text-xs font-semibold {{ $fromSeller ? 'text-fuchsia-700' : 'text-slate-600' }}">
-                                        {{ $fromSeller ? __('Satıcı') . ' · ' . ($item->seller?->name ?? '') : __('Misafir') . ' · ' . $item->name }}
+                                        {{ $fromSeller ? __('Mağaza') . ' · ' . ($item->seller?->name ?? '') : __('Misafir') . ' · ' . $item->name }}
                                         <span class="font-normal text-slate-400">· {{ $message->created_at->format('d.m.Y H:i') }}</span>
                                     </p>
                                     <p class="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-800" dir="auto">{{ $message->body }}</p>
@@ -118,7 +118,7 @@
                 <p class="text-sm font-semibold text-slate-900">{{ __('Kendi notun') }} <span class="font-normal text-slate-400">· {{ __('sadece panelde görünür, kimseye gitmez') }}</span></p>
                 <form method="POST" action="{{ route('shop-requests.update', $item) }}" class="mt-3 space-y-3">
                     @csrf @method('PATCH')
-                    <textarea name="admin_note" rows="3" maxlength="3000" placeholder="{{ __('Örn: Satıcıyı telefonla aradım, yarın dönecek.') }}"
+                    <textarea name="admin_note" rows="3" maxlength="3000" placeholder="{{ __('Örn: Mağazayı telefonla aradım, yarın dönecek.') }}"
                         class="block w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-900 focus:ring-4 focus:ring-brand-900/10">{{ old('admin_note', $item->admin_note) }}</textarea>
                     <button class="rounded-xl bg-brand-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-800">{{ __('Notu kaydet') }}</button>
                 </form>
@@ -133,14 +133,14 @@
                 @if ($item->phone)<p class="mt-1 text-sm text-slate-700">{{ $item->phone }}</p>@endif
                 <p class="mt-3 flex items-start gap-1.5 text-xs text-slate-500">
                     <svg class="mt-0.5 size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-                    {{ __('Satıcı bu e-postayı ve telefonu görmez. Onay: :date', ['date' => $item->consented_at?->format('d.m.Y H:i') ?? '—']) }}
+                    {{ __('Mağaza bu e-postayı ve telefonu görmez. Onay: :date', ['date' => $item->consented_at?->format('d.m.Y H:i') ?? '—']) }}
                 </p>
             </x-admin.card>
 
             <x-admin.card class="p-5">
                 <p class="text-sm font-semibold text-slate-900">{{ __('Durum') }}</p>
                 <span class="mt-2 inline-block rounded-md px-2 py-0.5 text-xs font-semibold ring-1 {{ $tones[$item->status] ?? $tones['closed'] }}">{{ __(R::STATUSES[$item->status] ?? $item->status) }}</span>
-                @if ($item->seller_replied_at)<p class="mt-1 text-xs text-slate-500">{{ __('Satıcı cevapladı: :date', ['date' => $item->seller_replied_at->format('d.m.Y H:i')]) }}</p>@endif
+                @if ($item->seller_replied_at)<p class="mt-1 text-xs text-slate-500">{{ __('Mağaza cevapladı: :date', ['date' => $item->seller_replied_at->format('d.m.Y H:i')]) }}</p>@endif
                 <div class="mt-4 grid gap-2">
                     @foreach (R::STATUSES as $key => $label)
                         @continue($key === $item->status)

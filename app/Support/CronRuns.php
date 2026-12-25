@@ -36,7 +36,7 @@ class CronRuns
         'queue:work' => ['Sıradaki işler', 'Panelden tek kayıt çevirisi, e-posta gibi sıradaki işleri yapar (2 dakikada bir; tek kayıt çevirisi bekliyorsa her dakika)'],
         'translations:work' => ['Çeviri sırası', 'Sıradaki kayıtları 11 dile çevirir; en fazla 30 sn (2 dakikada bir, sunucu yoğunsa atlanır)'],
         'translations:repair' => ['Çeviri taraması', 'Çevirisi eksik / yarım kalan kayıtları sıraya alır (saatte bir yalnızca değişenler, gece 04:20 hepsi)'],
-        'shop:relay' => ['Mağaza aracı maili', 'Mağaza taleplerini satıcıya iletir (her dakika)'],
+        'shop:relay' => ['Mağaza aracı maili', 'Ürün taleplerini mağazaya iletir (her dakika)'],
         'notify:scan' => ['Panel bildirimleri', 'Yeni talep, yorum, abone bildirimleri (her dakika)'],
         'mailbox:check' => ['E-posta kontrolü', 'Okunmamış e-posta sayısı (5 dakikada bir)'],
         'panel:refresh-counters' => ['Menü sayaçları', 'Çevirisi / SEO\'su eksik sayıları (5 dakikada bir, yalnızca değişen kayıtlar)'],

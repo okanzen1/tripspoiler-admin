@@ -11,7 +11,7 @@ use Illuminate\Mail\Mailables\Envelope;
 
 /**
  * Mağaza aracı maili: kurum adresinden (info@) gider, cevap da aynı adrese döner. Gönderen adı
- * "Satıcı via TripSpoiler" gibi; gerçek e-posta adresleri hiçbir tarafa görünmez. Düz metin + aynı metnin HTML'i.
+ * "Mağaza via TripSpoiler" gibi; gerçek e-posta adresleri hiçbir tarafa görünmez. Düz metin + aynı metnin HTML'i.
  */
 class ShopRelayMail extends Mailable
 {

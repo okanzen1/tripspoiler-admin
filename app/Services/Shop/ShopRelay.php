@@ -15,12 +15,12 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Mağaza aracı maili (GetYourGuide gibi): misafir ile satıcı kurum adresi (info@) üzerinden yazışır, ikisi de
+ * Mağaza aracı maili (GetYourGuide gibi): misafir ile mağaza kurum adresi (info@) üzerinden yazışır, ikisi de
  * birbirinin gerçek e-postasını görmez.
  *
- * 1) Yeni talep → satıcıya (İngilizce + Türkçe; misafirin e-postası / telefonu yok) ve bize kopya (konusu köşeli
+ * 1) Yeni talep → mağazaya (İngilizce + Türkçe; misafirin e-postası / telefonu yok) ve bize kopya (konusu köşeli
  *    parantezsiz, sistem onu işlemez). Misafire onay maili site gönderir (kendi dilinde).
- * 2) Gelen kutusunda konusunda "[MG-12345]" olan e-postalar: gönderen misafirse satıcıya, satıcıysa misafire iletilir;
+ * 2) Gelen kutusunda konusunda "[MG-12345]" olan e-postalar: gönderen misafirse mağazaya, mağazaysa misafire iletilir;
  *    metin panelde şifreli saklanır, e-posta kutudan silinir. Gönderen ikisi de değilse dokunulmaz, bir kez bildirilir.
  *    Konusunda talep numarası olmayan e-postalara hiç dokunulmaz.
  * Gönderilen kopyalar "Gönderilenler"e eklenmez (alıcı adresleri orada açıkta kalmasın).
@@ -42,7 +42,7 @@ class ShopRelay
         return ['notified' => $this->notifyNew(), ...$this->processInbox()];
     }
 
-    /** Henüz satıcıya iletilmemiş talepler (son 7 gün) */
+    /** Henüz mağazaya iletilmemiş talepler (son 7 gün) */
     public function notifyNew(): int
     {
         $count = 0;
@@ -59,7 +59,7 @@ class ShopRelay
                         $this->sellerNewRequestText($item),
                     ));
                 }
-                // satıcıya gitti: bir daha gönderilmesin (kopya gönderilemese bile)
+                // mağazaya gitti: bir daha gönderilmesin (kopya gönderilemese bile)
                 $item->forceFill(['seller_notified_at' => now()])->save();
                 $count++;
                 // bize kopya: konuda köşeli parantez yok, aracı sistem bunu işlemez
@@ -70,7 +70,7 @@ class ShopRelay
                     $this->adminCopyText($item),
                 )));
             } catch (Throwable $e) {
-                Log::warning('Mağaza talebi satıcıya iletilemedi.', ['id' => $item->id, 'error' => $e->getMessage()]);
+                Log::warning('Mağaza talebi mağazaya iletilemedi.', ['id' => $item->id, 'error' => $e->getMessage()]);
             }
         }
 
@@ -132,14 +132,14 @@ class ShopRelay
         };
 
         if ($direction === null) {
-            // talep numarası var ama gönderen ne misafir ne satıcı: dokunma, bir kez haber ver
+            // talep numarası var ama gönderen ne misafir ne mağaza: dokunma, bir kez haber ver
             Notify::admins('shop', __('Eşleşmeyen mağaza e-postası'), Str::limit((string) $mail['subject'], 120) . ' — ' . __('E-posta sayfasında duruyor; iletilmedi.'), route('mailbox.index'));
 
             return false;
         }
 
         $body = self::cleanBody($mail['text'] ?? null, $mail['html'] ?? null);
-        // misafirin kendi adresi (imza vb.) satıcıya gitmesin
+        // misafirin kendi adresi (imza vb.) mağazaya gitmesin
         if ($direction === 'guest') {
             $body = str_ireplace($item->email, '[e-mail hidden by TripSpoiler]', $body);
         }
@@ -153,7 +153,7 @@ class ShopRelay
             $this->send(new ShopRelayMail($item->email, "{$sellerName} via TripSpoiler", "[{$item->reference}] {$sellerName}: {$item->product_name}", $text, $files));
         } else {
             if (!$item->seller || blank($item->seller->contact_email)) {
-                Notify::admins('shop', __('Satıcının e-postası yok: :ref', ['ref' => $item->reference]), __('Misafirin mesajı iletilemedi; E-posta sayfasında duruyor.'), route('shop-requests.show', $item));
+                Notify::admins('shop', __('Mağazanın e-postası yok: :ref', ['ref' => $item->reference]), __('Misafirin mesajı iletilemedi; E-posta sayfasında duruyor.'), route('shop-requests.show', $item));
 
                 return false;
             }
@@ -167,7 +167,7 @@ class ShopRelay
 
         $status = match (true) {
             $direction === 'seller' && $item->status === 'new' => 'replied',
-            $item->status === 'new' => 'new', // misafir ek bilgi yazdı, satıcı henüz cevap vermedi
+            $item->status === 'new' => 'new', // misafir ek bilgi yazdı, mağaza henüz cevap vermedi
             default => 'talking',
         };
         $item->forceFill([
@@ -177,7 +177,7 @@ class ShopRelay
         ])->save();
 
         Notify::everyone('shop', $direction === 'seller'
-            ? __('Satıcı cevap verdi: :ref', ['ref' => $item->reference])
+            ? __('Mağaza cevap verdi: :ref', ['ref' => $item->reference])
             : __('Misafir yazdı: :ref', ['ref' => $item->reference]), $item->product_name, route('shop-requests.show', $item));
 
         // iletildi: e-posta kutudan kalkar (metni panelde şifreli)
@@ -275,11 +275,11 @@ class ShopRelay
         $lines = collect(\App\Models\ShopRequest::DETAIL_LABELS)->filter(fn ($l, $k) => filled($d[$k] ?? null))->map(fn ($l, $k) => "{$l}: {$d[$k]}")->implode("\n");
 
         return "Yeni mağaza talebi {$item->reference}\n\n"
-            . "Ürün: {$item->product_name}\nSatıcı: " . ($item->seller?->name ?? '—') . "\n"
+            . "Ürün: {$item->product_name}\nMağaza: " . ($item->seller?->name ?? '—') . "\n"
             . "Misafir: {$item->name} <{$item->email}>" . ($item->phone ? " · {$item->phone}" : '') . "\n"
             . "Site dili: " . strtoupper($item->locale) . "\n\n{$lines}\n\n"
             . "Panel: " . route('shop-requests.show', $item) . "\n"
-            . "(Bu bir kopyadır; yazışma kendiliğinden misafir ile satıcı arasında iletilir.)";
+            . "(Bu bir kopyadır; yazışma kendiliğinden misafir ile mağaza arasında iletilir.)";
     }
 
     private function send(ShopRelayMail $mail): void

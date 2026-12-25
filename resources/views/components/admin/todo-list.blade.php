@@ -11,7 +11,8 @@
     $waiting = $scope(\App\Support\TranslationTodo::queued());
     $kinds = ['activity' => 'Aktivite', 'blog' => 'Blog yazısı', 'faq' => 'SSS', 'page' => 'Sayfa SEO', 'announcement' => 'Duyuru', 'campaign' => 'Kampanya',
         'hero' => 'Hero', 'feature' => 'Özellik kartı', 'section' => 'Bölüm yazısı', 'step' => 'Adım', 'city-guide' => 'Şehir rehberi girişi',
-        'city-guide-section' => 'Rehber yazısı', 'city-guide-topic' => 'Rehber alanının adı', 'attraction' => 'Yer'];
+        'city-guide-section' => 'Rehber yazısı', 'city-guide-topic' => 'Rehber alanının adı', 'attraction' => 'Yer',
+        'shop-product' => 'Ürün', 'shop-category' => 'Ürün kategorisi', 'shop-seller' => 'Mağaza'];
 @endphp
 
 @if ($items->isEmpty() && $waiting->isNotEmpty())

@@ -10,16 +10,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Mağaza talebi (sitede ürün sayfasındaki form). Ad, e-posta, telefon ve formdaki cevaplar şifreli; site yazar
- * (tripspoiler/app/Models/ShopRequest.php), panel okur. Satıcıya misafirin e-postası ve telefonu verilmez:
+ * (tripspoiler/app/Models/ShopRequest.php), panel okur. Mağazaya misafirin e-postası ve telefonu verilmez:
  * yazışma TripSpoiler'ın aracı adresinden gider. 12 ay sonra silinir.
  */
 class ShopRequest extends Model
 {
     use MassPrunable;
 
-    public const STATUSES = ['new' => 'Yeni', 'replied' => 'Satıcı cevapladı', 'talking' => 'Yazışıyorlar', 'closed' => 'Kapandı'];
+    public const STATUSES = ['new' => 'Yeni', 'replied' => 'Mağaza cevapladı', 'talking' => 'Yazışıyorlar', 'closed' => 'Kapandı'];
 
-    /** Satıcı bu kadar saat cevap vermezse talep panelde kırmızı görünür (misafire mail gitmez) */
+    /** Mağaza bu kadar saat cevap vermezse talep panelde kırmızı görünür (misafire mail gitmez) */
     public const LATE_HOURS = 48;
 
     /** Formdaki alanların paneldeki adları (sitedeki anahtarlarla aynı) */
@@ -83,7 +83,7 @@ class ShopRequest extends Model
         $query->where('status', 'new');
     }
 
-    /** Satıcı 48 saattir cevap vermedi */
+    /** Mağaza 48 saattir cevap vermedi */
     public function scopeLate(Builder $query): void
     {
         $query->where('status', 'new')->where('created_at', '<', now()->subHours(self::LATE_HOURS));
@@ -109,7 +109,7 @@ class ShopRequest extends Model
         return $this->hasMany(ShopRequestMessage::class)->orderBy('id');
     }
 
-    /** Misafirin adının ilk kelimesi (satıcıya giden maillerde) */
+    /** Misafirin adının ilk kelimesi (mağazaya giden maillerde) */
     public function firstName(): string
     {
         return (string) strtok(trim((string) $this->name), ' ');

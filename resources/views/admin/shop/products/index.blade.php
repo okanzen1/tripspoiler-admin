@@ -1,10 +1,15 @@
 @extends('layouts.admin')
 
-@section('title', 'Mağaza')
+@section('title', 'Ürünler')
 
 @section('header')
-    <x-admin.page-header :title="__('Mağaza')" description="{{ $visibleCount }} ürün sitede · toplam {{ $totalCount }} ürün · satış yapmıyoruz, ürünleri tanıtıyoruz">
+    <x-admin.page-header :title="__('Ürünler')" description="{{ $visibleCount }} sitede · toplam {{ $totalCount }} ürün">
         <x-slot:icon><path d="M6 7h12l1 13H5z" /><path d="M9 7a3 3 0 0 1 6 0" /></x-slot:icon>
+        <a href="{{ route('shop-categories.index') }}" title="{{ __('Sitede ürünleri gruplayan düğmeler') }}"
+            class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-fuchsia-700 ring-1 ring-fuchsia-200 transition hover:bg-fuchsia-50">
+            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4zM13 14h7v6h-7z" /></svg>
+            {{ __('Kategoriler') }}
+        </a>
         @if ($hasSellers)
             <a href="{{ route('shop-products.create') }}"
                 class="inline-flex items-center gap-2 rounded-xl bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800">
@@ -15,25 +20,27 @@
 @endsection
 
 @section('content')
-    @include('admin.shop.tabs')
-
-    {{-- Başlarken: satıcı yoksa ürün eklenemez --}}
+    {{-- Başlarken: mağaza yoksa ürün eklenemez --}}
     @unless ($hasSellers)
         <div class="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-fuchsia-50 px-5 py-4 ring-1 ring-fuchsia-200">
             <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-fuchsia-600 text-white">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6" /></svg>
             </span>
             <div class="min-w-0 flex-1 text-sm">
-                <p class="font-semibold text-fuchsia-900">{{ __('Önce bir satıcı ekle') }}</p>
-                <p class="text-fuchsia-800">{{ __('Her ürünün bir satıcısı olur. Satıcının adı sitede görünür, e-postası gizli kalır; talepler ona bizim üzerimizden gider.') }}</p>
+                <p class="font-semibold text-fuchsia-900">{{ __('Önce bir mağaza ekle') }}</p>
+                <p class="text-fuchsia-800">{{ __('Her ürünün bir mağazası olur. Mağazanın adı sitede görünür, e-postası gizli kalır; talepler ona bizim üzerimizden gider.') }}</p>
             </div>
+            @can('admin')
                 <a href="{{ route('shop-sellers.create') }}" class="inline-flex items-center gap-2 rounded-xl bg-fuchsia-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-fuchsia-700">
-                    <x-admin.icon name="plus" /> {{ __('Satıcı ekle') }}
+                    <x-admin.icon name="plus" /> {{ __('Mağaza ekle') }}
                 </a>
+            @else
+                <p class="text-sm font-semibold text-fuchsia-900">{{ __('Mağazayı yönetici ekler.') }}</p>
+            @endcan
         </div>
     @endunless
 
-    <x-admin.todo-list :types="['shop-product', 'shop-category', 'shop-seller']" />
+    <x-admin.todo-list :types="['shop-product', 'shop-category']" />
     <x-admin.content-todo :types="['shop-product']" />
 
     <x-admin.card class="overflow-hidden">
@@ -41,7 +48,7 @@
             :tabs="['name' => 'status', 'value' => $status, 'options' => ['' => ['Tümü', $filteredTotal], 'active' => ['Yayında', $filteredActive], 'passive' => ['Pasif', $filteredTotal - $filteredActive]]]"
             :filters="array_values(array_filter([
                 $filterCategories ? ['name' => 'category', 'label' => 'Kategori', 'value' => $categoryId, 'options' => $filterCategories + ['none' => __('Kategorisiz')], 'icon' => 'image'] : null,
-                $filterSellers->isNotEmpty() ? ['name' => 'seller', 'label' => 'Satıcı', 'value' => $sellerId, 'options' => $filterSellers->all(), 'icon' => 'link'] : null,
+                $filterSellers->isNotEmpty() ? ['name' => 'seller', 'label' => 'Mağaza', 'value' => $sellerId, 'options' => $filterSellers->all(), 'icon' => 'link'] : null,
             ]))" />
 
         @if ($products->isEmpty())
@@ -59,7 +66,7 @@
                         <tr>
                             <th class="w-14 py-3 pl-4 pr-0 text-center font-medium" title="{{ __('Sitede bu sırayla görünür. Tutamaçtan sürükleyerek değiştir.') }}">{{ __('Sıra') }}</th>
                             <th class="px-6 py-3 font-medium">{{ __('Ürün') }}</th>
-                            <th class="px-6 py-3 font-medium">{{ __('Satıcı') }}</th>
+                            <th class="px-6 py-3 font-medium">{{ __('Mağaza') }}</th>
                             <th class="px-6 py-3 font-medium">{{ __('Kategori') }}</th>
                             <th class="px-6 py-3 text-center font-medium" title="{{ __('Yıldızlı ürünler Mağaza sayfasının en başında gösterilir') }}">{{ __('Öne çıkan') }}</th>
                             <th class="px-6 py-3 font-medium">{{ __('Yayında') }}</th>
@@ -122,7 +129,7 @@
                                     @if ($product->active && !$product->cover)
                                         <span class="mt-1 block whitespace-nowrap text-[11px] font-semibold text-amber-600" title="{{ __('Resim eklenince sitede kendiliğinden görünür') }}">{{ __('Resim yok · sitede görünmüyor') }}</span>
                                     @elseif ($product->active && $product->seller && !$product->seller->active)
-                                        <span class="mt-1 block whitespace-nowrap text-[11px] font-semibold text-amber-600">{{ __('Satıcı pasif · sitede görünmüyor') }}</span>
+                                        <span class="mt-1 block whitespace-nowrap text-[11px] font-semibold text-amber-600">{{ __('Mağaza pasif · sitede görünmüyor') }}</span>
                                     @endif
                                 </td>
                                 <td class="px-6 py-3">

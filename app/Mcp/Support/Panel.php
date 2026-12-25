@@ -50,7 +50,7 @@ class Panel
             ?? throw new RuntimeException("Activity \"{$activity}\" not found. Use search-activities.");
     }
 
-    /** Mağaza satıcısı: id ya da ad (e-postası hiçbir zaman döndürülmez) */
+    /** Mağaza: id ya da ad (e-postası hiçbir zaman döndürülmez) */
     public static function shopSeller(string|int $seller): \App\Models\ShopSeller
     {
         return (is_numeric($seller) ? \App\Models\ShopSeller::find((int) $seller) : \App\Models\ShopSeller::where('name', $seller)->first())

@@ -6,13 +6,13 @@ use App\Services\Shop\ShopRelay;
 use Illuminate\Console\Command;
 
 /**
- * Mağaza aracı maili: yeni talepleri satıcıya iletir, gelen kutusundaki "[MG-…]" e-postalarını karşı tarafa iletir.
+ * Mağaza aracı maili: yeni talepleri mağazaya iletir, gelen kutusundaki "[MG-…]" e-postalarını karşı tarafa iletir.
  */
 class ShopRelaySync extends Command
 {
     protected $signature = 'shop:relay';
 
-    protected $description = 'Mağaza taleplerini satıcıya iletir ve misafir–satıcı yazışmasını aracı adresten taşır';
+    protected $description = 'Mağaza taleplerini mağazaya iletir ve misafir–mağaza yazışmasını aracı adresten taşır';
 
     public function handle(ShopRelay $relay): int
     {
