@@ -12,24 +12,27 @@
                 <span data-note class="absolute bottom-2 right-2 rounded-md bg-slate-950/70 px-2 py-1 text-[11px] font-medium text-white/85">{{ $note }}</span>
             @endif
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800">
-                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
-                {{ $desktop ? __('Resmi değiştir') : __('Resim seç') }}
+        {{-- eşit kareler: seç · ChatGPT · Gemini · Flow · AI Mode · yapıştır (diğerlerini resources/js/ai-image.js ekler, data-ai-tiles) --}}
+        <div class="grid {{ $spec['preview_width'] === 'max-w-sm' ? 'grid-cols-3' : 'grid-cols-3 xl:grid-cols-6' }} {{ $spec['preview_width'] }} gap-2" data-ai-tiles>
+            <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl bg-white px-2 py-3 text-center text-xs font-semibold leading-tight text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-slate-300">
+                <i class="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand-800 to-brand-900 text-white shadow-sm">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
+                </i>
+                <span>{{ $desktop ? __('Resmi değiştir') : __('Resim seç') }}</span>
                 <input type="file" name="{{ $desktopName }}" accept="image/jpeg,image/png,image/webp" class="sr-only" data-ai-size="{{ $spec['desktop'][0][0] }}x{{ $spec['desktop'][0][1] }}">
             </label>
-            @if ($desktop)
-                <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-500 hover:bg-red-50 hover:text-red-600">
-                    <input type="checkbox" name="{{ $removeDesktop }}" value="1" data-remove-image class="rounded border-slate-300 text-red-600 focus:ring-red-500">
-                    {{ __('Kaldır') }}
-                </label>
-            @endif
-            <span class="text-xs font-medium text-emerald-700" data-file-name></span>
         </div>
+        <span class="block text-xs font-medium text-emerald-700 empty:hidden" data-file-name></span>
+        @if ($desktop)
+            <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-red-50 hover:text-red-600">
+                <input type="checkbox" name="{{ $removeDesktop }}" value="1" data-remove-image class="rounded border-slate-300 text-red-600 focus:ring-red-500">
+                {{ __('Kaldır') }}
+            </label>
+        @endif
     </div>
 
     {{-- TELEFON --}}
-    <div class="space-y-3 lg:w-48" data-banner-box>
+    <div class="space-y-3 lg:w-72 lg:shrink-0" data-banner-box>
         <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M11 18.5h2" /></svg>
             {{ __('Telefon') }}
@@ -42,20 +45,23 @@
                 @endif
             </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50">
-                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
-                {{ $mobile ? __('Değiştir') : __('Seç') }}
+        {{-- eşit kareler: seç · ChatGPT · Gemini · Flow · AI Mode · yapıştır (diğerlerini resources/js/ai-image.js ekler, data-ai-tiles) --}}
+        <div class="grid grid-cols-3 gap-2" data-ai-tiles>
+            <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl bg-white px-2 py-3 text-center text-xs font-semibold leading-tight text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-slate-300">
+                <i class="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand-800 to-brand-900 text-white shadow-sm">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
+                </i>
+                <span>{{ $mobile ? __('Değiştir') : __('Resim seç') }}</span>
                 <input type="file" name="{{ $mobileName }}" accept="image/jpeg,image/png,image/webp" class="sr-only" data-ai-size="{{ $spec['mobile'][0][0] }}x{{ $spec['mobile'][0][1] }}">
             </label>
-            @if ($mobile)
-                <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium text-slate-500 hover:bg-red-50 hover:text-red-600">
-                    <input type="checkbox" name="{{ $removeMobile }}" value="1" data-remove-image class="rounded border-slate-300 text-red-600 focus:ring-red-500">
-                    {{ __('Kaldır') }}
-                </label>
-            @endif
         </div>
-        <span class="block text-xs font-medium text-emerald-700" data-file-name></span>
+        <span class="block text-xs font-medium text-emerald-700 empty:hidden" data-file-name></span>
+        @if ($mobile)
+            <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-red-50 hover:text-red-600">
+                <input type="checkbox" name="{{ $removeMobile }}" value="1" data-remove-image class="rounded border-slate-300 text-red-600 focus:ring-red-500">
+                {{ __('Kaldır') }}
+            </label>
+        @endif
         <div class="mt-2 flex items-center gap-2">
             <span class="text-[11px] font-medium text-slate-500">Sol</span>
             <input type="range" name="{{ $desktopName }}_focus" min="0" max="100" step="5" value="{{ old($desktopName . '_focus', $focus ?? 50) }}" class="w-full accent-brand-900" data-banner-focus>

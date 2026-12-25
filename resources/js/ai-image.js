@@ -692,7 +692,7 @@ inputs.forEach((input) => {
     const block = open.parentElement;
 
     // Hangi alana yapıştırılacak: en son düğmesine basılan / üstüne gelinen / tıklanan alan
-    const area = input.closest('[data-image-upload], [data-cover]') ?? block.parentElement?.parentElement;
+    const area = input.closest('[data-image-upload], [data-cover], [data-banner-box]') ?? block.parentElement?.parentElement;
     ['pointerenter', 'click'].forEach((type) => area?.addEventListener(type, () => (active = input)));
 
     [['chatgpt', open], ['gemini', gem], ['flow', flw], ['aimode', aim]].forEach(([engine, button]) => button.addEventListener('click', () => {
