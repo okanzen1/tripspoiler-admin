@@ -24,7 +24,9 @@ class Visit extends Model
     protected $casts = ['ip' => 'encrypted', 'created_at' => 'datetime'];
 
     /**
-     * Gerçek ziyaretçiler: demo kayıtlar ve bot sayılan ziyaretçiler hariç (kayıtlar silinmez, sadece gösterilmez).
+     * Gerçek ziyaretçiler. Asıl karar App\Services\VisitJudge'da (bot_reason); henüz bakılmamış kayıtta aşağıdaki eski kural geçer.
+     *
+     * Eski kural: demo kayıtlar ve bot sayılan ziyaretçiler hariç (kayıtlar silinmez, sadece gösterilmez).
      * Bot: (1) Çin'den gelip hiçbir ziyaretinde kaynağı (arama motoru, site, utm) olmayan ziyaretçi; (2) aşağıdaki insan izlerinden hiçbiri olmayan.
      * Bunlar hep "Doğrudan", Chrome/Windows, tek sayfa (/ko/weather, /ko/reviews…); gerçek Çinliler cn.bing.com'dan gelir.
      */
@@ -50,9 +52,14 @@ class Visit extends Model
                 ->orWhere(fn ($d) => $d->where('duration', '>=', 3)->when(self::hasInteracted(), fn ($q) => $q->where(fn ($i) => $i->whereNull('interacted')->orWhere('interacted', true)))));
         $clickers = \Illuminate\Support\Facades\DB::table('affiliate_clicks')->selectRaw($who);
 
-        return $query->where('visitor_id', 'not like', 'demo_%')
-            ->where(fn ($w) => $w->whereNotIn($column, $china())->orWhereIn($column, $chinaSourced))
+        $old = fn ($q) => $q->where(fn ($w) => $w->whereNotIn($column, $china())->orWhereIn($column, $chinaSourced))
             ->where(fn ($w) => $w->whereIn($column, $humanSign)->orWhereIn($column, $clickers));
+        $query->where('visitor_id', 'not like', 'demo_%');
+
+        // Sütunlar henüz yoksa (migrate çalışmadan) yalnızca eski kural
+        return \App\Services\VisitJudge::ready()
+            ? $query->whereNull('bot_reason')->where(fn ($w) => $w->whereNotNull('judged_at')->orWhere($old))
+            : $query->where($old);
     }
 
     /** visits.interacted sütunu var mı (migrate çalıştı mı) */

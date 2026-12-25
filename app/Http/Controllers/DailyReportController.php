@@ -52,7 +52,7 @@ class DailyReportController extends Controller
             'failedJobs' => $failedJobs,
             'visits' => Visit::human()->whereBetween('created_at', $range)->count(),
             'visitors' => Visit::human()->whereBetween('created_at', $range)->distinct()->count(DB::raw('COALESCE(ip_hash, visitor_id)')),
-            'clicks' => AffiliateClick::whereBetween('created_at', $range)->count(),
+            'clicks' => AffiliateClick::human()->whereBetween('created_at', $range)->count(),
             // Yapay zekâ: botların okuduğu sayfa ve asistanlardan gelen kişiler (App\Services\AiVisibility)
             'ai' => \App\Services\AiVisibility::day($day),
             // Gömülü araçlar: o gün ilk kez görülen siteler ve görüntüleme (App\Services\EmbedUsageStats)

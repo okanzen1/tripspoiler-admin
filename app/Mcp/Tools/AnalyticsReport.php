@@ -34,6 +34,7 @@ class AnalyticsReport extends PanelTool
             'last_visit_at' => $live['last_at']?->toDateTimeString(),
             'pages_open_now' => $live['pages']->map(fn ($p) => ['path' => $p->path, 'people' => (int) $p->total])->all(),
             'totals' => $analytics->kpis(),
+            'excluded_bots' => \App\Services\VisitJudge::excluded($analytics->start, $analytics->end),
             'top_pages' => $analytics->topPages(),
             'sources' => $analytics->sources(),
             'devices' => $analytics->devices(),
@@ -44,6 +45,7 @@ class AnalyticsReport extends PanelTool
                 'last_seen' => (string) $v->last->created_at, 'last_page' => $v->last->path,
                 'pages' => $v->views, 'sessions' => $v->sessions, 'partner_clicks' => $v->clicks,
                 'came_from' => $v->first->utm_source ?: ($v->first->referrer_host ?: 'direct'),
+                'seconds_on_site' => $v->duration, 'moved_or_touched' => $v->last->interacted === null ? null : (bool) $v->last->interacted, 'network' => $v->last->network,
                 'device' => trim($v->last->device . ' ' . $v->last->browser . ' ' . $v->last->os),
             ])->all(),
         ];

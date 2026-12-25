@@ -23,6 +23,20 @@ class AffiliateClick extends Model
 
     protected $casts = ['ip' => 'encrypted', 'created_at' => 'datetime'];
 
+    /** Robot sayılan ziyaretçilerin tıklamaları hariç (App\Services\VisitJudge): bütün ziyaretleri robot olan kişi */
+    public function scopeHuman(Builder $query): Builder
+    {
+        if (!\App\Services\VisitJudge::ready()) {
+            return $query;
+        }
+        $who = 'COALESCE(ip_hash, visitor_id)';
+        $column = \Illuminate\Support\Facades\DB::raw($who);
+        $visits = fn () => \Illuminate\Support\Facades\DB::table('visits')->selectRaw($who);
+
+        return $query->where(fn ($w) => $w->whereNotIn($column, $visits()->whereNotNull('bot_reason'))
+            ->orWhereIn($column, $visits()->whereNull('bot_reason')));
+    }
+
     public function prunable(): Builder
     {
         return static::where('created_at', '<', now()->subMonths(self::KEEP_MONTHS));

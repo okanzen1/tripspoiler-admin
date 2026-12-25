@@ -32,7 +32,9 @@ class VisitorHistory extends PanelTool
             'page_views' => $data['visits']->count(),
             'partner_clicks' => $data['clicks']->count(),
             'sessions' => $data['sessions']->take(20)->map(fn ($items) => $items->map(fn ($i) => empty($i->is_click)
-                ? ['at' => (string) $i->created_at, 'page' => $i->path, 'from' => $i->utm_source ?: $i->referrer_host]
+                ? ['at' => (string) $i->created_at, 'page' => $i->path, 'from' => $i->utm_source ?: $i->referrer_host,
+                    'seconds' => $i->duration, 'moved_or_touched' => $i->interacted === null ? null : (bool) $i->interacted, 'network' => $i->network,
+                    'counted_as' => $i->bot_reason ? 'bot: ' . (\App\Services\VisitJudge::REASONS[$i->bot_reason] ?? $i->bot_reason) : 'human']
                 : ['at' => (string) $i->created_at, 'clicked_partner' => $i->partner, 'url' => $i->target_url])->all())->all(),
         ];
     }

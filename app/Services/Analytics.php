@@ -371,7 +371,7 @@ class Analytics
 
     private function clicks(CarbonImmutable $from, CarbonImmutable $to): Builder
     {
-        return $this->filtered(AffiliateClick::query()->whereBetween('created_at', [$from, $to]));
+        return $this->filtered(AffiliateClick::query()->human()->whereBetween('created_at', [$from, $to]));
     }
 
     /** Cihaz ve ülke filtresi (ziyaret ve tıklama tablolarında aynı sütunlar) */

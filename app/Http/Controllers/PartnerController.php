@@ -15,7 +15,7 @@ class PartnerController extends Controller
     public function index()
     {
         // Son 30 günün tıklamaları, partner koduna göre
-        $clicks = AffiliateClick::where('created_at', '>=', now()->subDays(30)->startOfDay())
+        $clicks = AffiliateClick::human()->where('created_at', '>=', now()->subDays(30)->startOfDay())
             ->selectRaw('partner, COUNT(*) as total')
             ->groupBy('partner')
             ->pluck('total', 'partner');

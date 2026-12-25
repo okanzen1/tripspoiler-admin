@@ -121,6 +121,9 @@ Schedule::command('translations:work --max-time=30')->everyTwoMinutes()->without
 Schedule::command('translations:repair --sweep')->hourlyAt(20)->withoutOverlapping(30)
     ->skip(fn () => ServerLoad::busy('translations:repair'));
 
+// Ziyaretler insan mı robot mu (App\Services\VisitJudge): yeni ve son 24 saatteki kayıtlar; robotlar sayılmaz, silinmez
+Schedule::call(fn () => \App\Services\VisitJudge::run())->everyMinute()->name('visits-judge')->withoutOverlapping(5);
+
 // Günlük rapor: 1 yıldan eski görev kayıtları silinir
 // Trafikten düşürülen ziyaretçiler 30 gün geri alınabilir, sonra silinir
 Schedule::call(fn () => \App\Support\AnalyticsIps::pruneDropped())->dailyAt('04:55')->name('dropped-visitors-prune');

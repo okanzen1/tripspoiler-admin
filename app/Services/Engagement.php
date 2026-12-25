@@ -63,7 +63,7 @@ class Engagement
 
         $clicks = $this->clicks()->whereIn('path', $paths)
             ->selectRaw('path, COUNT(*) as total, SUM(rage) as rage, SUM(dead) as dead')->groupBy('path')->get()->keyBy('path');
-        $partner = AffiliateClick::query()->whereBetween('created_at', [$this->start, $this->end])->whereIn('device', $this->devices())
+        $partner = AffiliateClick::query()->human()->whereBetween('created_at', [$this->start, $this->end])->whereIn('device', $this->devices())
             ->whereIn('path', $paths)->selectRaw('path, COUNT(DISTINCT COALESCE(ip_hash, visitor_id)) as clickers')->groupBy('path')->pluck('clickers', 'path');
 
         return $views->map(function ($row) use ($clicks, $partner) {
@@ -103,7 +103,7 @@ class Engagement
 
         $clickedVisits = $this->clicks()->distinct()->count('visit_id');
         $people = (int) $this->visits()->distinct()->count(DB::raw('COALESCE(ip_hash, visitor_id)'));
-        $partnerPeople = AffiliateClick::query()->whereBetween('created_at', [$this->start, $this->end])->whereIn('device', $this->devices())
+        $partnerPeople = AffiliateClick::query()->human()->whereBetween('created_at', [$this->start, $this->end])->whereIn('device', $this->devices())
             ->distinct()->count(DB::raw('COALESCE(ip_hash, visitor_id)'));
         $pct = fn ($n, $of) => $of ? (int) round($n / $of * 100) : 0;
 
@@ -122,7 +122,7 @@ class Engagement
 
         $topClicked = $this->clicks()->whereNotNull('label')->where('label', '!=', '')
             ->selectRaw('label, href, COUNT(*) as total')->groupBy('label', 'href')->orderByDesc('total')->first();
-        $partnerPage = AffiliateClick::query()->whereBetween('created_at', [$this->start, $this->end])->whereIn('device', $this->devices())
+        $partnerPage = AffiliateClick::query()->human()->whereBetween('created_at', [$this->start, $this->end])->whereIn('device', $this->devices())
             ->whereNotNull('path')->selectRaw('path, COUNT(*) as total')->groupBy('path')->orderByDesc('total')->first();
 
         $best = array_values(array_filter([
@@ -310,7 +310,7 @@ class Engagement
         }
         ksort($reach);
 
-        $partnerClickers = AffiliateClick::query()->whereBetween('created_at', [$this->start, $this->end])->whereIn('device', $this->devices())
+        $partnerClickers = AffiliateClick::query()->human()->whereBetween('created_at', [$this->start, $this->end])->whereIn('device', $this->devices())
             ->where('path', $path)->distinct()->count(DB::raw('COALESCE(ip_hash, visitor_id)'));
 
         $group = fn (Collection $items) => $items

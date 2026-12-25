@@ -53,7 +53,7 @@ class ActivityController extends Controller
             ->paginate(25)
             ->withQueryString();
 
-        $clicks = AffiliateClick::whereIn('activity_id', $activities->pluck('id'))
+        $clicks = AffiliateClick::human()->whereIn('activity_id', $activities->pluck('id'))
             ->where('created_at', '>=', now()->subDays(30)->startOfDay())
             ->selectRaw('activity_id, COUNT(*) as total')->groupBy('activity_id')->pluck('total', 'activity_id');
 

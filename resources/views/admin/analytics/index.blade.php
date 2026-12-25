@@ -198,6 +198,15 @@
             <p class="mx-auto mt-2 max-w-md text-sm text-slate-500">{{ __('Site yayına girip ziyaret ve affiliate tıklamaları gelmeye başlayınca burada görünecek.') }}</p>
         </x-admin.card>
     @else
+        {{-- Robot diye elenenler (App\Services\VisitJudge): sayılara girmez --}}
+            <details class="mb-4 [&:not(:has(li))]:hidden rounded-2xl bg-white px-5 py-3 text-sm text-slate-700 ring-1 ring-slate-200" data-page-part="excluded">
+                <summary class="cursor-pointer font-semibold text-slate-900">{{ __(':count robot elendi, aşağıdaki sayılara girmiyor', ['count' => $fmt($excluded['visitors'])]) }}</summary>
+                <ul class="mt-2 space-y-1">
+                    @foreach ($excluded['reasons'] as $reason)
+                        <li class="flex justify-between gap-4"><span>{{ $reason['label'] }}</span><span class="font-semibold tabular-nums">{{ $fmt($reason['total']) }}</span></li>
+                    @endforeach
+                </ul>
+            </details>
         {{-- KPI'lar: tıklanınca grafik o metriğe geçer --}}
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" role="tablist" aria-label="{{ __('Metrik') }}" data-page-part="kpis">
             @foreach ($metrics as $key => $metric)

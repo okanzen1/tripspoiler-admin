@@ -440,7 +440,7 @@ class ContentStats
 
     private function clicks(CarbonImmutable $from, CarbonImmutable $to): Builder
     {
-        return AffiliateClick::query()->whereBetween('created_at', [$from, $to])
+        return AffiliateClick::query()->human()->whereBetween('created_at', [$from, $to])
             ->when($this->device, fn ($q, $d) => $q->where('device', $d));
     }
 }
