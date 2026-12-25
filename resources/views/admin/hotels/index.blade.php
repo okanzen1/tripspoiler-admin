@@ -43,7 +43,7 @@
                     @foreach ($cities as $city)
                         @php $left = $missing[$city->id] ?? 0; @endphp
                         {{-- satırın her yeri şehrin sayfasını açar (bağlantı satırı kaplar); göz ikonu (sitede göster) üstte kalır --}}
-                        <li class="group relative flex flex-wrap items-center gap-x-6 gap-y-3 px-6 py-2.5 transition hover:bg-slate-50">
+                        <li class="group relative flex flex-wrap items-center gap-x-6 gap-y-3 px-6 py-2.5 transition hover:bg-slate-200/70">
                             <div class="flex min-w-56 flex-1 items-center gap-4">
                                 <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-xl leading-none">{{ $city->country?->flag ?: '📍' }}</span>
                                 <div class="min-w-0">
