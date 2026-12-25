@@ -28,6 +28,21 @@ class HotelChoice extends Model
         return str_starts_with((string) $this->hotel_id, self::CARD_PREFIX);
     }
 
+    protected static function booted(): void
+    {
+        // menüdeki kırmızı sayı (MissingImages::hotelCards) hemen değişsin
+        $forget = fn (self $choice) => $choice->isCard() && \Illuminate\Support\Facades\Cache::forget('menu-count:hotelCards');
+        static::saved($forget);
+        static::deleted($forget);
+    }
+
+    /** Şehrin dört kartının kaydı (yoksa açılır): resim bu kaydın numarasına gelir */
+    public static function ensureCards(City $city): void
+    {
+        static::insertOrIgnore(array_map(fn (string $code) => ['city_id' => $city->id, 'hotel_id' => self::CARD_PREFIX . $code,
+            'hidden' => false, 'featured' => false, 'created_at' => now(), 'updated_at' => now()], array_keys(\App\Support\HotelFirms::CARDS)));
+    }
+
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);

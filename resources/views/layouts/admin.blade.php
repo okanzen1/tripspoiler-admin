@@ -121,7 +121,7 @@
                 :link="\App\Support\LinkTodo::activitiesWithoutBlog()" :link-title="__('ürünün blogu yok')">
                 <path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4Z" /><path d="M14 7v2M14 12v1M14 16v1" />
             </x-admin.nav-link>
-            <x-admin.nav-link route="hotels.index" :match="['hotels.*']" :label="__('Oteller')">
+            <x-admin.nav-link route="hotels.index" :match="['hotels.*']" :label="__('Oteller')" :badge="\App\Support\MissingImages::hotelCards()" :badge-title="__('resmi eksik otel kartı')">
                 <path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6" /><circle cx="7" cy="11.5" r="2" />
             </x-admin.nav-link>
             <x-admin.nav-link route="shop-products.index" :todo="\App\Support\TranslationTodo::area('shop')" :seo="\App\Support\ContentTodo::area('shop')" :match="['shop-products.*', 'shop-categories.*']" :label="__('Ürünler')" :badge="\App\Support\MissingImages::shopProducts()" :badge-title="__('resmi eksik ürün')">

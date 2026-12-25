@@ -4,30 +4,29 @@ namespace App\Http\Controllers;
 
 use App\Models\AffiliateClick;
 use App\Models\City;
+use App\Models\CityGuideSection;
 use App\Models\HotelChoice;
 use App\Models\Setting;
 use App\Services\ImageUploader;
 use App\Support\HotelFirms;
+use App\Support\MissingImages;
 use App\Support\Stays;
 use Illuminate\Http\Request;
 
-/** Oteller (sol menü, Aktiviteler'in altında): sitede aç/kapat, şehir şehir firma bağlantıları ve tıklamalar */
+/** Oteller (sol menü, Aktiviteler'in altında): sitede aç/kapat; şehir seçilir, kart resimleri, rehber yazısı ve oteller açılır */
 class HotelController extends Controller
 {
-    public function index()
+    /** Üstte şehir seçilir (?sehir=), altında o şehir açılır; seçim oturumda kalır. Şehir ya da otel partneri yoksa boş ekran */
+    public function index(Request $request)
     {
-        $clicks = AffiliateClick::human()->where('type', 'hotel')->where('created_at', '>=', now()->subDays(30))
-            ->selectRaw('city_id, COUNT(*) as total')->groupBy('city_id')->pluck('total', 'city_id');
+        $cities = City::visible()->orderByDesc('population')->get();
+        $wanted = $request->integer('sehir') ?: (int) $request->session()->get('hotel_city');
+        $city = $cities->firstWhere('id', $wanted) ?? $cities->first();
+        if (!$city || HotelFirms::active()->isEmpty()) {
+            return view('admin.hotels.empty', ['active' => Setting::get('travel_hotel_active') === '1']);
+        }
 
-        return view('admin.hotels.index', [
-            'active' => Setting::get('travel_hotel_active') === '1',
-            'firms' => HotelFirms::active(),
-            'clicks' => $clicks,
-            // çok tıklanan şehir üstte, sonra nüfusa göre
-            'cards' => HotelFirms::hasCards() ? count(HotelFirms::CARDS) : 0,
-            'cardImages' => HotelChoice::where('hotel_id', 'like', HotelChoice::CARD_PREFIX . '%')->whereNotNull('image')->selectRaw('city_id, COUNT(*) as total')->groupBy('city_id')->pluck('total', 'city_id'),
-            'cities' => City::visible()->with('country')->orderByDesc('population')->get()->sortByDesc(fn ($city) => $clicks[$city->id] ?? 0)->values(),
-        ]);
+        return $this->show($request, $city);
     }
 
     /**
@@ -38,6 +37,13 @@ class HotelController extends Controller
     {
         // Menü sayılarını tazeleyen arka plan isteği (live-refresh.js) Stay22'ye sormaz; ekrandaki liste yerinde kalır
         $background = $request->hasHeader('X-Live-Refresh');
+        $request->session()->put('hotel_city', $city->id);
+        $cards = HotelFirms::hasCards() ? HotelFirms::CARDS : [];
+        if ($cards && !$background && ImageCenterController::allowed()) {
+            HotelChoice::ensureCards($city); // resim düğmeleri kaydın numarasını ister
+        }
+        $cities = City::visible()->with('country')->orderByDesc('population')->get();
+        $missing = MissingImages::hotelCardsByCity($cities->pluck('id')->all());
         $ready = Stays::ready();
         $choices = HotelChoice::where('city_id', $city->id)->orderBy('id')->get()->keyBy('hotel_id');
         $chosen = $choices->filter(fn (HotelChoice $choice) => $choice->featured || $choice->hidden)->pluck('hotel_id')->values();
@@ -49,7 +55,14 @@ class HotelController extends Controller
             'city' => $city->load('country'),
             'active' => Setting::get('travel_hotel_active') === '1',
             'ready' => $ready,
-            'cards' => HotelFirms::hasCards() ? HotelFirms::CARDS : [],
+            'cards' => $cards,
+            'cities' => $cities->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values(),
+            'missing' => $missing,
+            // sıradaki resmi eksik şehir (kalabalık şehirler önce)
+            'nextCity' => $cities->first(fn ($row) => $row->id !== $city->id && ($missing[$row->id] ?? 0) > 0),
+            'firms' => HotelFirms::active(),
+            'clicks' => AffiliateClick::human()->where('type', 'hotel')->where('city_id', $city->id)->where('created_at', '>=', now()->subDays(30))->count(),
+            'staySection' => CityGuideSection::where('city_id', $city->id)->whereHas('topic', fn ($q) => $q->where('key', 'stay'))->first(),
             'background' => $background,
             // öne alınanlar seçildikleri sırayla üstte, gerisi Stay22'nin sırasıyla (sitedeki gibi)
             'stays' => $stays === null ? null : collect($stays)->sortBy(fn ($stay) => $order[$stay['id'] ?? ''] ?? PHP_INT_MAX)->values(),

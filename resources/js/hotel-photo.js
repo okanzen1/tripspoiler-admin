@@ -46,13 +46,15 @@ document.addEventListener('click', async (event) => {
     try {
         const data = await send(holder.dataset.url, removing ? 'DELETE' : 'POST');
         if (removing) {
-            const row = holder.closest('tr');
+            const row = holder.closest('tr, li');
             const thumb = row.querySelector('img[data-image-thumb]');
             thumb.src = thumb.dataset.liveSrc;
-            row.querySelector('[data-image-badge]').className = 'hidden';
+            const badge = row.querySelector('[data-image-badge]');
+            if (badge) badge.className = 'hidden';
             toast(data.message);
         }
         put(holder, data.html);
+        if (removing) window.liveRefresh?.(); // "Resim eksik" uyarısı ve sayılar geri gelsin
     } catch {
         button.disabled = false;
         toast(t('Kaydedilemedi, tekrar dene.'), true);
