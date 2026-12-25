@@ -105,7 +105,7 @@ class ImageCenterController extends Controller
                     $model instanceof Activity => route('activities.edit', $model),
                     $model instanceof CityGuideSection => route('city-guides.show', $model->city_id),
                     $model instanceof PartnerLink => route('partner-links.index'),
-                    $model instanceof HotelChoice => $model->city_id ? route('hotels.show', $model->city_id) : route('hotels.index'),
+                    $model instanceof HotelChoice => $model->city_id ? route('hotels.show', $model->city_id) : route('hotels.general'),
                     default => null,
                 }, null, false);
                 // Sitede göründüğü sayfa (İngilizce): rehber alanı ve partner linki şehir sayfasında görünür

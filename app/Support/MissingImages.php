@@ -44,7 +44,7 @@ class MissingImages
         return self::cached('partnerLinks', fn () => \Illuminate\Support\Facades\Schema::hasTable('partner_links') ? \App\Models\PartnerLink::whereNull('image_path')->count() : 0);
     }
 
-    /** Resmi olmayan otel kartları (Oteller: her şehirde Booking.com, Expedia, Hotels.com, Agoda) */
+    /** Resmi olmayan otel kartları (Oteller: her şehirde HotelFirms::CARDS) */
     public static function hotelCards(): int
     {
         return self::cached('hotelCards', fn () => array_sum(self::hotelCardsByCity()));

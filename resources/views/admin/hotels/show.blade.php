@@ -18,12 +18,12 @@
 
 @section('content')
     <div class="space-y-6">
-        {{-- Şehrin sitedeki dört kartı (Booking.com, Expedia…): arka plan resmi. Otel listesi gelse de gelmese de durur --}}
+        {{-- Şehrin sitedeki kartları (Booking.com, Expedia…): arka plan resmi. Otel listesi gelse de gelmese de durur --}}
         @if ($cards)
             <x-admin.card class="overflow-hidden">
                 <div class="border-b border-slate-100 px-6 py-4">
                     <p class="font-semibold text-slate-900">{{ $city->country?->flag }} {{ $city->name }}{{ $city->country ? ', ' . $city->country->name : '' }} · {{ __('Kart resimleri') }}</p>
-                    <p class="mt-0.5 text-sm text-slate-500">{{ __('Sitede :city için çıkan "Otelleri gör" kartlarının arkasında görünür. Dördünün de resmi olmalı.', ['city' => $city->name]) }}</p>
+                    <p class="mt-0.5 text-sm text-slate-500">{{ __('Sitede :city için çıkan "Otelleri gör" kartlarının arkasında görünür. Hepsinin resmi olmalı.', ['city' => $city->name]) }}</p>
                 </div>
                 <div class="relative overflow-x-auto">
                     <table class="w-full text-left text-sm">

@@ -17,7 +17,7 @@ class HotelFirms
     public const STAY22_URL = 'https://www.stay22.com/allez/roam?aid=tripspoiler&address={city},%20{country}&campaign={campaign}';
 
     /** Şehrin otel sayfasındaki kartlar (adresteki ad => görünen ad); sitede aynısı: TravelLinks::SITES */
-    public const CARDS = ['booking' => 'Booking.com', 'expedia' => 'Expedia', 'hotelscom' => 'Hotels.com', 'agoda' => 'Agoda'];
+    public const CARDS = ['booking' => 'Booking.com', 'expedia' => 'Expedia', 'hotelscom' => 'Hotels.com', 'agoda' => 'Agoda', 'airbnb' => 'Airbnb', 'vrbo' => 'Vrbo'];
 
     /** Kartlar sitede var mı: Stay22 adresinde (…/allez/…) otel sitesi seçilebilir, başka firmada tek ve resimsiz kart çıkar */
     public static function hasCards(): bool

@@ -61,9 +61,8 @@ class HotelController extends Controller
             'clicks' => $clicks,
             'cards' => HotelFirms::hasCards() ? count(HotelFirms::CARDS) : 0,
             'missing' => $missing,
-            // genel kart resimleri (resim üretimi site sahibinde)
-            'generalCards' => HotelFirms::hasCards() && ImageCenterController::allowed() ? HotelFirms::CARDS : [],
-            'general' => HotelChoice::general(),
+            // genel kart resimleri: eksik sayısı (kart yalnızca site sahibinde; resim üretimi onda)
+            'generalMissing' => HotelFirms::hasCards() && ImageCenterController::allowed() ? count(HotelFirms::CARDS) - HotelChoice::general()->whereNotNull('image')->count() : null,
             'cities' => (new LengthAwarePaginator($rows, $found->count(), 10, $page, ['path' => $request->url()]))->withQueryString(),
             'search' => $search,
             'status' => $status,
@@ -73,6 +72,14 @@ class HotelController extends Controller
             'countries' => $all->pluck('country')->filter()->unique('id')->sortBy(fn ($row) => Str::ascii($row->name_tr))->mapWithKeys(fn ($row) => [$row->id => trim($row->flag . ' ' . $row->name_tr)])->all(),
             'total' => $all->count(),
         ]);
+    }
+
+    /** Genel kart resimleri: şehrin kendi resmi yoksa sitede bunlar görünür */
+    public function general()
+    {
+        abort_unless(ImageCenterController::allowed() && HotelFirms::hasCards(), 404);
+
+        return view('admin.hotels.general', ['city' => null, 'cards' => HotelFirms::CARDS, 'choices' => HotelChoice::general(), 'general' => collect(), 'canMakeImages' => true]);
     }
 
     /**
@@ -148,7 +155,7 @@ class HotelController extends Controller
         return response()->json(['message' => $choice->isCard() ? __('Resim kaldırıldı.') : __('Resim kaldırıldı, otelin kendi fotoğrafı görünür.'), 'html' => view('admin.hotels._photo', ['choice' => $choice])->render()]);
     }
 
-    /** Şehir yoksa genel kart resmi: yalnızca dört kart (kart-booking…) */
+    /** Şehir yoksa genel kart resmi: yalnızca kartlar (kart-booking…) */
     private function choice(Request $request, ?City $city): HotelChoice
     {
         $cards = array_map(fn ($code) => HotelChoice::CARD_PREFIX . $code, array_keys(HotelFirms::CARDS));

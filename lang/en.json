@@ -1369,11 +1369,11 @@
     "Yaz": "Write",
     "Şehir seç": "Choose city",
     "Sitede gör": "View on site",
-    "Menüdeki kırmızı sayı: :n otel kartının resmi yok. Her şehirde dört kartın da resmi olmalı.": "Red number in the menu: :n hotel cards have no image. All four cards need one in every city.",
+    "Menüdeki kırmızı sayı: :n otel kartının resmi yok. Her şehirde bütün kartların resmi olmalı.": "Red number in the menu: :n hotel cards have no image. All cards need one in every city.",
     "Yükleniyor…": "Loading…",
     "Şehir ya da ülke ara…": "Search city or country…",
     "Resmi tamam": "Images done",
     "Şehir bulunamadı": "No city found",
     ":n tıklama": ":n clicks",
-    "Sitede :city için çıkan \"Otelleri gör\" kartlarının arkasında görünür. Dördünün de resmi olmalı.": "Shown behind the \"See hotels\" cards for :city on the site. All four need an image."
+    "Sitede :city için çıkan \"Otelleri gör\" kartlarının arkasında görünür. Hepsinin resmi olmalı.": "Shown behind the \"See hotels\" cards for :city on the site. All of them need an image."
 }

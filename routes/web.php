@@ -133,6 +133,7 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::patch('/aktiviteler/{activity}/populer', [ActivityController::class, 'togglePopular'])->name('activities.popular');
     // Oteller: şehir şehir bağlantılar ve tıklamalar (admin + editör); firmalar ve açma/kapama Yönetim'de, sadece admin
     Route::get('/oteller', [\App\Http\Controllers\HotelController::class, 'index'])->name('hotels.index');
+    Route::get('/oteller/genel', [\App\Http\Controllers\HotelController::class, 'general'])->name('hotels.general');
     Route::post('/oteller/genel/fotograf', [\App\Http\Controllers\HotelController::class, 'photo'])->name('hotels.general-photo');
     Route::delete('/oteller/genel/fotograf', [\App\Http\Controllers\HotelController::class, 'removePhoto'])->name('hotels.general-photo.destroy');
     Route::controller(\App\Http\Controllers\HotelController::class)->prefix('/oteller/{city}')->whereNumber('city')->name('hotels.')->group(function () {

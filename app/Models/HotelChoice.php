@@ -67,6 +67,8 @@ class HotelChoice extends Model
         'expedia' => 'a calm hotel pool with sun loungers at golden hour',
         'hotelscom' => 'a stylish, welcoming hotel lobby with armchairs and warm lamps',
         'agoda' => 'a breakfast table on a sunny hotel balcony',
+        'airbnb' => 'a cosy holiday apartment living room with a sofa, plants and daylight',
+        'vrbo' => 'a holiday house with a garden terrace and an outdoor dining table on a sunny day',
     ];
 
     public function aiContext(): string
@@ -98,9 +100,9 @@ class HotelChoice extends Model
         }
         $seed = crc32($this->hotel_id);
         if ($this->isCard()) {
-            // aynı şehrin dört kartı yan yana durur: sahneleri hep farklı, sıra şehirden şehre kayar
+            // aynı şehrin kartları yan yana durur: sahneleri hep farklı (3 ile 8 aralarında asal), sıra şehirden şehre kayar
             $position = (int) array_search(substr($this->hotel_id, strlen(self::CARD_PREFIX)), array_keys(\App\Support\HotelFirms::CARDS), true);
-            $seed = ($this->city->id + $position * 2) % count(self::SCENES) + count(self::SCENES) * ($this->city->id + $position);
+            $seed = ($this->city->id + $position * 3) % count(self::SCENES) + count(self::SCENES) * ($this->city->id + $position);
         }
         $place = implode(', ', array_filter([$this->city->name, $this->city->country?->name]));
 

@@ -13,9 +13,21 @@
 
 @section('content')
     @php $missingTotal = array_sum($missing); @endphp
-    <div data-live="hotel-missing"><x-admin.badge-note :count="$missingTotal" :text="__('Menüdeki kırmızı sayı: :n otel kartının resmi yok. Her şehirde dört kartın da resmi olmalı.', ['n' => number_format($missingTotal, 0, ',', '.')])" /></div>
+    <div data-live="hotel-missing"><x-admin.badge-note :count="$missingTotal" :text="__('Menüdeki kırmızı sayı: :n otel kartının resmi yok. Her şehirde bütün kartların resmi olmalı.', ['n' => number_format($missingTotal, 0, ',', '.')])" /></div>
     <div class="space-y-6">
-        @if ($generalCards) @include('admin.hotels._general') @endif
+        @if ($generalMissing !== null)
+            {{-- kartın her yeri genel resimler sayfasını açar --}}
+            <x-admin.card class="relative flex flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4 transition hover:bg-slate-200/70">
+                <div class="min-w-56 flex-1">
+                    <p class="font-semibold text-slate-900"><a href="{{ route('hotels.general') }}" class="after:absolute after:inset-0">{{ __('Genel otel resimleri') }}</a></p>
+                    <p class="mt-0.5 text-sm text-slate-500">{{ __('Resmi olmayan şehirlerin kartlarında bunlar görünür. Şehre kendi resmini ekleyince onunki görünür.') }}</p>
+                </div>
+                <span data-live="hotel-general">
+                    <span @class(['whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1', 'bg-rose-50 text-rose-700 ring-rose-200' => $generalMissing, 'bg-emerald-50 text-emerald-700 ring-emerald-200' => !$generalMissing])>{{ $generalMissing ? __(':n resim eksik', ['n' => $generalMissing]) : __('Tamam') }}</span>
+                </span>
+                <svg class="size-5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+            </x-admin.card>
+        @endif
         <x-admin.card class="overflow-hidden">
             @if ($firms->isEmpty())
                 <div class="px-6 py-16 text-center">
