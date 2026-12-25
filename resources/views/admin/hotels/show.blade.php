@@ -31,6 +31,8 @@
             </x-admin.card>
         @endif
 
+        {{-- Otel listesi: yalnızca otel gelince görünür (ortak cevap vermezse boş kutu ya da uyarı çıkmaz) --}}
+        @if ($stays?->isNotEmpty() || (!$ready && !$cards))
         <x-admin.card class="overflow-hidden">
             @if (!$ready)
                 <div class="px-6 py-16 text-center">
@@ -39,20 +41,6 @@
                     @can('admin')
                         <a href="{{ route('partners.index', ['tur' => 'hotel']) }}" class="mt-4 inline-block text-sm font-semibold text-brand-900 hover:underline">{{ __('Partnerler') }} →</a>
                     @endcan
-                </div>
-            @elseif ($stays === null)
-                @unless ($background)
-                    <div class="px-6 py-16 text-center">
-                        <p class="text-sm font-semibold text-slate-900">{{ __('Stay22\'den cevap gelmedi') }}</p>
-                        <p class="mt-1 text-sm text-slate-500">{{ __('Biraz sonra sayfayı yenile. Hep böyleyse Stay22 anahtarını kontrol et.') }}</p>
-                        @can('admin')
-                            <a href="{{ route('partners.index', ['tur' => 'hotel']) }}" class="mt-4 inline-block text-sm font-semibold text-brand-900 hover:underline">{{ __('Partnerler') }} →</a>
-                        @endcan
-                    </div>
-                @endunless
-            @elseif ($stays->isEmpty())
-                <div class="px-6 py-16 text-center">
-                    <p class="text-sm font-semibold text-slate-900">{{ __('Bu şehirde otel bulunamadı') }}</p>
                 </div>
             @else
                 <div class="relative overflow-x-auto">
@@ -119,6 +107,7 @@
                 <p class="border-t border-slate-100 px-6 py-3.5 text-sm text-slate-500">{{ __('Toplam') }} <strong class="font-semibold text-slate-700">{{ $stays->count() }}</strong> {{ __('otel ve daire') }}</p>
             @endif
         </x-admin.card>
+        @endif
 
         @if ($gone->isNotEmpty())
             <x-admin.card class="overflow-hidden">

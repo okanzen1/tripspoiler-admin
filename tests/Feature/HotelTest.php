@@ -159,7 +159,7 @@ class HotelTest extends TestCase
         $this->partner(['name' => 'Stay22', 'slug' => 'stay22', 'hotel_url' => HotelFirms::STAY22_URL], 'gizli-anahtar');
         Http::fake(['*' => Http::response([], 500)]);
         HotelChoice::create(['city_id' => $city->id, 'hotel_id' => 'eski-1', 'hidden' => true]);
-        $this->get(route('hotels.show', $city))->assertOk()->assertSee('cevap gelmedi')->assertDontSee('gizli-anahtar')->assertDontSee('eski-1');
+        $this->get(route('hotels.show', $city))->assertOk()->assertSee('Kart resimleri')->assertDontSee('cevap gelmedi')->assertDontSee('anahtarı gerekiyor')->assertDontSee('gizli-anahtar')->assertDontSee('eski-1');
     }
 
     public function test_hotels_are_hidden_and_moved_to_the_front(): void
