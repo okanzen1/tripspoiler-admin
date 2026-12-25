@@ -40,7 +40,11 @@ class HotelController extends Controller
         $search = trim((string) $request->query('search'));
         $status = in_array($request->query('status'), ['missing', 'done'], true) ? $request->query('status') : '';
         $country = $request->integer('country') ?: null;
+        // şehir seçenekleri seçili ülkeninkiler; ülke değişince başka ülkenin şehri seçili kalmaz
+        $cityOptions = $all->when($country, fn ($rows) => $rows->where('country_id', $country))->sortBy(fn ($row) => Str::ascii($row->name));
+        $city = $cityOptions->firstWhere('id', $request->integer('city'))?->id;
         $found = $all
+            ->when($city, fn ($rows) => $rows->where('id', $city))
             ->when($search !== '', fn ($rows) => $rows->filter(fn ($city) => str_contains($plain(implode(' | ', [$city->name, self::TURKISH[$city->slug] ?? '', $city->country?->name, $city->country?->name_tr])), $plain($search))))
             ->when($country, fn ($rows) => $rows->where('country_id', $country))
             ->when($status === 'missing', fn ($rows) => $rows->filter(fn ($city) => isset($missing[$city->id])))
@@ -58,6 +62,8 @@ class HotelController extends Controller
             'search' => $search,
             'status' => $status,
             'country' => $country,
+            'city' => $city,
+            'cityOptions' => $cityOptions->mapWithKeys(fn ($row) => [$row->id => trim($row->country?->flag . ' ' . $row->name)])->all(),
             'countries' => $all->pluck('country')->filter()->unique('id')->sortBy(fn ($row) => Str::ascii($row->name_tr))->mapWithKeys(fn ($row) => [$row->id => trim($row->flag . ' ' . $row->name_tr)])->all(),
             'total' => $all->count(),
         ]);

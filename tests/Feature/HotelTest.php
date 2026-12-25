@@ -246,6 +246,8 @@ class HotelTest extends TestCase
         $this->assertNotContains('Rome', [...$names(['status' => 'missing']), ...$names(['status' => 'missing', 'page' => 2])]);
         $this->get(route('hotels.index', ['search' => 'yokböyleyer']))->assertOk()->assertSee('Şehir bulunamadı');
         $this->assertSame([], $names(['country' => 99999]));
+        $this->assertSame(['Rome'], $names(['city' => $done->id]));
+        $this->assertSame([], $names(['country' => 99999, 'city' => $done->id]));
         app()->terminate(); // istek dışındaki kayıtlar da yazılsın (sonraki teste taşmasın)
     }
 

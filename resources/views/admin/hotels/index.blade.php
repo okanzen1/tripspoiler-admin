@@ -34,7 +34,7 @@
             @else
                 <x-admin.filter-bar :search="$search" placeholder="Şehir ya da ülke ara…"
                     :tabs="$cards ? ['name' => 'status', 'value' => $status, 'options' => ['' => ['Tümü', $total], 'missing' => ['Resmi eksik', count($missing)], 'done' => ['Resmi tamam', $total - count($missing)]]] : null"
-                    :filters="[['name' => 'country', 'label' => 'Ülke', 'value' => $country, 'options' => $countries, 'icon' => 'globe']]" />
+                    :filters="[['name' => 'country', 'label' => 'Ülke', 'value' => $country, 'options' => $countries, 'icon' => 'globe'], ['name' => 'city', 'label' => 'Şehir', 'value' => $city, 'options' => $cityOptions, 'icon' => 'pin']]" />
                 @if ($cities->isEmpty())
                     <p class="border-t border-slate-100 px-6 py-16 text-center text-sm font-semibold text-slate-900">{{ __('Şehir bulunamadı') }}</p>
                 @else
