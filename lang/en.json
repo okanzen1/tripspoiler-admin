@@ -1355,5 +1355,10 @@
     "Buffer hesabında bağlı bir TikTok hesabı yok. Önce Buffer'da TikTok'u bağla.": "No TikTok account is connected in Buffer. Connect TikTok in Buffer first.",
     "Buffer cevap vermedi; gönderi çıkmış olabilir. TikTok hesabına bak, çıkmadıysa yeniden planla.": "Buffer did not answer; the post may have gone out. Check TikTok and reschedule it if it did not.",
     "Buffer hatası: :message": "Buffer error: :message",
-    "Buffer anahtarı geçersiz; Yönetim › TikTok'a yenisini yapıştır.": "The Buffer key is invalid; paste a new one in Management › TikTok."
+    "Buffer anahtarı geçersiz; Yönetim › TikTok'a yenisini yapıştır.": "The Buffer key is invalid; paste a new one in Management › TikTok.",
+    "Kart resimleri": "Card images",
+    "Resmi değiştir": "Change image",
+    "Resim kaldırıldı.": "Image removed.",
+    "Kart resimsiz görünür.": "The card will show without an image.",
+    "Sitede bu şehrin \"Otelleri gör\" kartlarının arkasında görünür. Resim yoksa kart renkli kalır.": "Shown behind this city's \"See hotels\" cards on the site. Without an image the card stays coloured."
 }

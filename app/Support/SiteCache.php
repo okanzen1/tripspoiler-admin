@@ -23,7 +23,7 @@ class SiteCache
         \App\Models\Feature::class, \App\Models\HeroText::class, \App\Models\Language::class, \App\Models\Page::class,
         \App\Models\PageBanner::class, \App\Models\Partner::class, \App\Models\PartnerLink::class, \App\Models\Redirect::class,
         \App\Models\Review::class, \App\Models\SectionText::class, \App\Models\ShopCategory::class, \App\Models\ShopProduct::class,
-        \App\Models\ShopProductImage::class, \App\Models\ShopSeller::class, \App\Models\Step::class, \App\Models\Setting::class,
+        \App\Models\HotelChoice::class, \App\Models\ShopProductImage::class, \App\Models\ShopSeller::class, \App\Models\Step::class, \App\Models\Setting::class,
     ];
 
     /** Siteyi etkilemeyen, sık yazılan ayarlar (zamanlayıcı, Pinterest, Search Console…) */
@@ -46,6 +46,10 @@ class SiteCache
     private static function changed(Model $model): void
     {
         if ($model instanceof \App\Models\Setting && self::quiet((string) $model->getKey())) {
+            return;
+        }
+        // Otel seçimleri canlı listeden okunur (hazır sayfada yok); yalnızca kartların resmi hazır sayfanın içinde
+        if ($model instanceof \App\Models\HotelChoice && !$model->isCard()) {
             return;
         }
         // Arka plan işi: hemen eskitme, site:cache-refresh toplu yazar (testte hemen yazılır)

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Bir otel için bizim seçimimiz: gizli mi, öne alındı mı, kendi resmimiz. hotel_id ortağın (Stay22) otel numarasıdır;
  * otelin adı, resmi, puanı, bağlantısı şartları gereği hiçbir yere yazılmaz, her açılışta canlı sorulur (App\Support\Stays).
+ * hotel_id "kart-booking" gibiyse otel değil, şehrin Booking.com / Expedia… kartıdır (HotelFirms::CARDS): yalnızca resmi kullanılır.
  */
 class HotelChoice extends Model
 {
@@ -18,6 +19,13 @@ class HotelChoice extends Model
     protected function casts(): array
     {
         return ['hidden' => 'boolean', 'featured' => 'boolean'];
+    }
+
+    public const CARD_PREFIX = 'kart-';
+
+    public function isCard(): bool
+    {
+        return str_starts_with((string) $this->hotel_id, self::CARD_PREFIX);
     }
 
     public function city(): BelongsTo
@@ -55,6 +63,11 @@ class HotelChoice extends Model
     public function aiTitle(): string
     {
         $seed = crc32($this->hotel_id);
+        if ($this->isCard()) {
+            // aynı şehrin dört kartı yan yana durur: sahneleri hep farklı, sıra şehirden şehre kayar
+            $position = (int) array_search(substr($this->hotel_id, strlen(self::CARD_PREFIX)), array_keys(\App\Support\HotelFirms::CARDS), true);
+            $seed = ($this->city->id + $position * 2) % count(self::SCENES) + count(self::SCENES) * ($this->city->id + $position);
+        }
         $place = implode(', ', array_filter([$this->city->name, $this->city->country?->name]));
 
         return $place . ': ' . self::SCENES[$seed % count(self::SCENES)] . ' ' . self::TIMES[intdiv($seed, count(self::SCENES)) % count(self::TIMES)];

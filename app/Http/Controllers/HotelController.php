@@ -24,6 +24,8 @@ class HotelController extends Controller
             'firms' => HotelFirms::active(),
             'clicks' => $clicks,
             // çok tıklanan şehir üstte, sonra nüfusa göre
+            'cards' => HotelFirms::hasCards() ? count(HotelFirms::CARDS) : 0,
+            'cardImages' => HotelChoice::where('hotel_id', 'like', HotelChoice::CARD_PREFIX . '%')->whereNotNull('image')->selectRaw('city_id, COUNT(*) as total')->groupBy('city_id')->pluck('total', 'city_id'),
             'cities' => City::visible()->with('country')->orderByDesc('population')->get()->sortByDesc(fn ($city) => $clicks[$city->id] ?? 0)->values(),
         ]);
     }
@@ -47,6 +49,7 @@ class HotelController extends Controller
             'city' => $city->load('country'),
             'active' => Setting::get('travel_hotel_active') === '1',
             'ready' => $ready,
+            'cards' => HotelFirms::hasCards() ? HotelFirms::CARDS : [],
             'background' => $background,
             // öne alınanlar seçildikleri sırayla üstte, gerisi Stay22'nin sırasıyla (sitedeki gibi)
             'stays' => $stays === null ? null : collect($stays)->sortBy(fn ($stay) => $order[$stay['id'] ?? ''] ?? PHP_INT_MAX)->values(),
@@ -95,7 +98,7 @@ class HotelController extends Controller
         $uploader->delete($choice->image);
         $choice->update(['image' => null]);
 
-        return response()->json(['message' => __('Resim kaldırıldı, otelin kendi fotoğrafı görünür.'), 'html' => view('admin.hotels._photo', ['choice' => $choice])->render()]);
+        return response()->json(['message' => $choice->isCard() ? __('Resim kaldırıldı.') : __('Resim kaldırıldı, otelin kendi fotoğrafı görünür.'), 'html' => view('admin.hotels._photo', ['choice' => $choice])->render()]);
     }
 
     private function choice(Request $request, City $city): HotelChoice

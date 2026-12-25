@@ -225,6 +225,35 @@ class HotelTest extends TestCase
         $this->assertNull($choice->refresh()->image);
     }
 
+    public function test_city_cards_take_their_own_images(): void
+    {
+        Storage::fake('media');
+        $owner = User::factory()->admin()->create(['id' => 1]);
+        $city = $this->city();
+        $partner = $this->partner(); // Stay22 değil: tek kart, resim yeri yok
+        $this->actingAs($owner)->get(route('hotels.show', $city))->assertOk()->assertDontSee('Kart resimleri');
+        $partner->update(['hotel_url' => HotelFirms::STAY22_URL]);
+        $this->get(route('hotels.show', $city))->assertOk()->assertSeeInOrder(['Kart resimleri', 'Booking.com', 'Expedia', 'Hotels.com', 'Agoda']);
+        $this->get(route('hotels.index'))->assertOk()->assertSee('0/4');
+
+        $key = ['city' => $city, 'otel' => 'kart-booking'];
+        $this->postJson(route('hotels.photo', $key))->assertOk();
+        $choice = HotelChoice::firstOrFail();
+        Setting::put('page_cache_version', 'eski');
+        $this->postJson(route('quick-cover.store', ['hotel', $choice->id]), ['image' => UploadedFile::fake()->image('x.jpg', 1600, 900)])->assertOk();
+        $this->assertNotSame('eski', Setting::get('page_cache_version')); // kart hazır sayfanın içinde: site hemen yenilenir
+        $this->get(route('hotels.index'))->assertSee('1/4');
+        $this->get(route('hotels.show', $city))->assertSee(basename($choice->refresh()->image, '.webp') . '-sm.webp', false);
+        $this->deleteJson(route('hotels.photo.destroy', $key))->assertOk()->assertJson(['message' => 'Resim kaldırıldı.']);
+
+        // dört kartın sahnesi her şehirde birbirinden farklı
+        foreach ([$city, $this->city('Rome', 'rome')] as $place) {
+            $scenes = collect(HotelFirms::CARDS)->keys()->map(fn ($code) => (new HotelChoice(['hotel_id' => 'kart-' . $code]))->setRelation('city', $place->load('country'))->aiTitle());
+            $this->assertSame(4, $scenes->map(fn ($title) => preg_replace('/ (in soft|on a bright|at golden|at blue|after a light).*$/', '', $title))->unique()->count());
+        }
+        app()->terminate(); // istek dışındaki kayıtlar da yazılsın (sonraki teste taşmasın)
+    }
+
     public function test_prompt_shows_the_city_never_the_hotel(): void
     {
         $city = $this->city();
