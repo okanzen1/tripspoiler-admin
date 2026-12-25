@@ -264,12 +264,7 @@ class HotelTest extends TestCase
         Cache::flush(); // menü sayısı 60 sn saklanır (partner az önce değişti)
         $this->assertSame(4, MissingImages::hotelCards());
 
-        // listede tıklanınca altında açılan bölüm: kartlar, Stay22'ye sorulmaz
-        $this->get(route('hotels.index'))->assertSee('data-hotel-open', false);
-        Http::fake();
-        $this->get(route('hotels.show', ['city' => $city, 'kartlar' => 1]))->assertOk()->assertSeeInOrder(['Booking.com', 'Resim eksik', 'Resim ekle', 'Agoda'])->assertDontSee('<html', false);
-        Http::assertNothingSent();
-
+        $this->get(route('hotels.index'))->assertSee(route('hotels.show', $city)); // satır şehrin sayfasını açar
         $key = ['city' => $city, 'otel' => 'kart-booking'];
         $this->postJson(route('hotels.photo', $key))->assertOk();
         $choice = HotelChoice::firstOrFail();

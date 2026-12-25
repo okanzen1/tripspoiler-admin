@@ -140,7 +140,7 @@ const TILE = 'flex flex-col items-center justify-center gap-2 rounded-2xl bg-whi
 
 // Resim üretimi sadece site sahibinin hesabında (layout'ta <meta name="ts-images">): editörde düğmeler hiç çıkmaz
 const owner = !!document.querySelector('meta[name="ts-images"]');
-const lazy = owner && !!document.querySelector('[data-hotel-photo], [data-hotel-open]'); // resim düğmeleri sonradan gelen satırlar (hotel-photo.js)
+const lazy = owner && !!document.querySelector('[data-hotel-photo]'); // resim düğmeleri sonradan gelen satırlar (hotel-photo.js)
 const inputs = !owner ? [] : [...document.querySelectorAll('input[type="file"][accept*="image"]:not([multiple]):not([data-no-compress])')]
     .filter((input) => {
         const box = input.closest('[data-image-upload]');

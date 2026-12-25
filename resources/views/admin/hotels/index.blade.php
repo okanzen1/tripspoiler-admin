@@ -51,16 +51,16 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($cities as $city)
-                            {{-- satırın her yeri tıklanır, altında açılır (resources/js/hotel-photo.js); soldaki ok yönü değişir --}}
-                            <tr data-hotel-open="{{ route('hotels.show', ['city' => $city, 'kartlar' => 1]) }}" aria-expanded="false" class="group/row cursor-pointer bg-white transition hover:bg-slate-50/60 aria-expanded:bg-slate-50">
-                                <td class="px-6 py-3"><svg class="mr-2 inline size-4 text-slate-400 transition-transform group-aria-expanded/row:rotate-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg><a data-hotel-toggle href="{{ route('hotels.show', $city) }}" class="font-semibold text-slate-900 hover:text-brand-900 hover:underline">{{ $city->name }}</a> <span class="text-xs text-slate-400">{{ $city->country?->name }}</span></td>
+                            {{-- satırın her yeri şehrin sayfasını açar (bağlantı satırı kaplar); "Stay22" ve "Sitede gör" üstte kalır --}}
+                            <tr class="relative bg-white transition hover:bg-slate-50">
+                                <td class="px-6 py-3"><a href="{{ route('hotels.show', $city) }}" class="font-semibold text-slate-900 after:absolute after:inset-0 hover:text-brand-900">{{ $city->name }}</a> <span class="text-xs text-slate-400">{{ $city->country?->name }}</span></td>
                                 <td class="px-6 py-3 text-right font-semibold tabular-nums text-slate-900">{{ $clicks[$city->id] ?? 0 }}</td>
                                 @if ($cards)
                                     @php $filled = $cards - ($missing[$city->id] ?? 0); @endphp
-                                    <td class="px-6 py-3" data-live="hotel-count-{{ $city->id }}"><a data-hotel-toggle href="{{ route('hotels.show', $city) }}" @class(['inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums ring-1 transition', 'bg-emerald-50 text-emerald-700 ring-emerald-200' => $filled >= $cards, 'bg-rose-50 text-rose-700 ring-rose-200 hover:bg-rose-100' => $filled < $cards])>@if ($filled < $cards)<svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg>@endif{{ $filled }}/{{ $cards }}{{ $filled < $cards ? ' · ' . __(':n resim eksik', ['n' => $cards - $filled]) : '' }}</a></td>
+                                    <td class="px-6 py-3" data-live="hotel-count-{{ $city->id }}"><a href="{{ route('hotels.show', $city) }}" @class(['inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums ring-1 transition', 'bg-emerald-50 text-emerald-700 ring-emerald-200' => $filled >= $cards, 'bg-rose-50 text-rose-700 ring-rose-200 hover:bg-rose-100' => $filled < $cards])>@if ($filled < $cards)<svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg>@endif{{ $filled }}/{{ $cards }}{{ $filled < $cards ? ' · ' . __(':n resim eksik', ['n' => $cards - $filled]) : '' }}</a></td>
                                 @endif
                                 <td class="px-6 py-3">
-                                    <span class="flex flex-wrap gap-1.5">
+                                    <span class="relative z-10 inline-flex flex-wrap gap-1.5">
                                         @foreach ($firms as $firm)
                                             <a href="{{ \App\Support\HotelFirms::link($firm, $city) }}" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50">{{ $firm['name'] }} ↗</a>
                                         @endforeach
@@ -68,7 +68,7 @@
                                 </td>
                                 <td class="px-6 py-3 text-right">
                                     @if ($active)
-                                        <a href="{{ \App\Support\HotelFirms::siteUrl($city) }}" target="_blank" rel="noopener" class="whitespace-nowrap text-sm font-medium text-blue-700 hover:underline">{{ __('Sitede gör') }} ↗</a>
+                                        <a href="{{ \App\Support\HotelFirms::siteUrl($city) }}" target="_blank" rel="noopener" class="relative z-10 whitespace-nowrap text-sm font-medium text-blue-700 hover:underline">{{ __('Sitede gör') }} ↗</a>
                                     @endif
                                 </td>
                             </tr>
