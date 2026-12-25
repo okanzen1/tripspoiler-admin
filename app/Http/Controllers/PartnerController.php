@@ -7,12 +7,13 @@ use App\Models\AffiliateClick;
 use App\Models\Partner;
 use App\Services\ImageUploader;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 
 class PartnerController extends Controller
 {
     public function __construct(private ImageUploader $uploader) {}
 
-    public function index()
+    public function index(Request $request)
     {
         // Son 30 günün tıklamaları, partner koduna göre
         $clicks = AffiliateClick::human()->where('created_at', '>=', now()->subDays(30)->startOfDay())
@@ -20,8 +21,14 @@ class PartnerController extends Controller
             ->groupBy('partner')
             ->pluck('total', 'partner');
 
+        $partners = Partner::orderBy('sort_order')->orderBy('name')->get();
+        $type = array_key_exists((string) $request->query('tur'), Partner::TYPES) ? (string) $request->query('tur') : '';
+
         return view('admin.partners.index', [
-            'partners' => Partner::orderBy('sort_order')->orderBy('name')->get(),
+            'partners' => $type === '' ? $partners : $partners->filter(fn (Partner $partner) => $partner->sells($type))->values(),
+            'type' => $type,
+            'typeTabs' => ['' => ['Tümü', $partners->count()]] + collect(Partner::TYPES)
+                ->map(fn ($label, $key) => [$label, $partners->filter(fn (Partner $partner) => $partner->sells($key))->count()])->all(),
             'clicks' => $clicks,
         ]);
     }
@@ -33,14 +40,16 @@ class PartnerController extends Controller
 
     public function store(PartnerRequest $request)
     {
-        $data = $request->safe()->except(['logo', 'remove_logo']);
+        $data = $this->data($request);
 
         if ($request->hasFile('logo')) {
             $data['logo_path'] = $this->uploader->logo($request->file('logo'));
         }
 
         $data['sort_order'] = (int) Partner::max('sort_order') + 1; // yeni partner sona
-        $partner = Partner::create($data);
+        $partner = new Partner($data);
+        $this->setHotelKey($partner, $request);
+        $partner->save();
 
         return redirect()->route('partners.index')->with('success', __(':name eklendi.', ['name' => $partner->name]));
     }
@@ -55,7 +64,7 @@ class PartnerController extends Controller
 
     public function update(PartnerRequest $request, Partner $partner)
     {
-        $data = $request->safe()->except(['logo', 'remove_logo']);
+        $data = $this->data($request);
 
         if ($request->hasFile('logo')) {
             $data['logo_path'] = $this->uploader->logo($request->file('logo'), replace: $partner->logo_path);
@@ -64,9 +73,33 @@ class PartnerController extends Controller
             $data['logo_path'] = null;
         }
 
-        $partner->update($data);
+        $partner->fill($data);
+        $this->setHotelKey($partner, $request);
+        $partner->save();
 
         return redirect()->route('partners.index')->with('success', __(':name güncellendi.', ['name' => $partner->name]));
+    }
+
+    private function data(PartnerRequest $request): array
+    {
+        $data = $request->safe()->except(['logo', 'remove_logo', 'hotel_key', 'remove_hotel_key']);
+        $data['types'] = array_values(array_intersect(array_keys(Partner::TYPES), $data['types'])); // hep aynı sırada
+
+        return $data;
+    }
+
+    /** Otel listesi anahtarı şifreli saklanır, hiçbir yerde gösterilmez; boş bırakılırsa kayıtlı olan kalır */
+    private function setHotelKey(Partner $partner, PartnerRequest $request): void
+    {
+        $key = trim((string) $request->input('hotel_key'));
+        if (!$partner->sells('hotel')) {
+            return;
+        }
+        if ($key !== '') {
+            $partner->hotel_key = Crypt::encryptString($key);
+        } elseif ($request->boolean('remove_hotel_key')) {
+            $partner->hotel_key = null;
+        }
     }
 
     /** Listede sürükleyerek verilen sıra (sitedeki partner şeridi de bu sırayla) */
@@ -78,8 +111,15 @@ class PartnerController extends Controller
         ])['order'])));
         abort_if(Partner::whereIn('id', $ids)->count() !== count($ids), 422);
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($ids) {
-            foreach ($ids as $i => $id) {
+        // Liste türe göre süzülmüşse yalnızca görünenler gelir: onların yerleri kendi aralarında değişir, diğerleri yerinde kalır
+        $queue = $ids;
+        $order = Partner::orderBy('sort_order')->orderBy('name')->pluck('id')
+            ->map(function ($id) use ($ids, &$queue) {
+                return in_array($id, $ids, true) ? array_shift($queue) : $id;
+            });
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($order) {
+            foreach ($order as $i => $id) {
                 Partner::whereKey($id)->update(['sort_order' => $i + 1]);
             }
         });

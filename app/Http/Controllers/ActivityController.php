@@ -346,7 +346,7 @@ class ActivityController extends Controller
         return [
             'activity' => $activity,
             'cities' => $cities,
-            'partners' => Partner::where('active', true)->orWhere('id', $activity->partner_id)->orderBy('name')->get(),
+            'partners' => Partner::where(fn ($q) => $q->active()->selling('activity'))->orWhere('id', $activity->partner_id)->orderBy('name')->get(),
             'hasActiveCountry' => Country::active()->exists(),
         ];
     }

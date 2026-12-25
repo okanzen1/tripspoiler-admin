@@ -8,6 +8,7 @@ use App\Models\Faq;
 use App\Models\HotelChoice;
 use App\Models\Page;
 use App\Models\PageBanner;
+use App\Models\Partner;
 use App\Models\SectionText;
 use App\Models\Setting;
 use App\Models\User;
@@ -25,67 +26,47 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-/** Oteller (sol menü) ve Yönetim › Otel firmaları */
+/** Oteller (sol menü); firmalar Otel etiketli partnerler */
 class HotelTest extends TestCase
 {
     use RefreshDatabase;
 
     private const URL = 'https://x.test/{city}?t={campaign}';
 
-    public function test_editor_sees_hotels_but_not_firms(): void
+    public function test_editor_sees_hotels_but_not_partners(): void
     {
         $this->actingAs(User::factory()->create());
-        $this->get(route('hotels.index'))->assertOk()->assertDontSee(route('hotel-firms.index'))->assertDontSee(route('hotels.toggle'));
-        $this->get(route('hotel-firms.index'))->assertRedirect(route('analytics.index'));
-        $this->post(route('hotel-firms.store'), ['name' => 'X', 'url' => self::URL])->assertForbidden();
+        $this->get(route('hotels.index'))->assertOk()->assertDontSee(route('partners.index'))->assertDontSee(route('hotels.toggle'));
         $this->patchJson(route('hotels.toggle'))->assertForbidden();
-        $this->assertNull(Setting::get('travel_hotel_firms'));
     }
 
-    public function test_firm_is_added_listed_per_city_and_opened(): void
+    public function test_hotels_open_with_a_hotel_partner(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-        $this->get(route('management.index'))->assertOk()->assertSee(route('hotel-firms.index'));
-        $country = Country::create(['code' => 'IT', 'name' => 'Italy', 'slug' => 'italy', 'active' => true]);
-        City::create(['country_id' => $country->id, 'name' => 'La Spezia', 'slug' => 'la-spezia', 'active' => true]);
+        $this->get('/yonetim/otel-firmalari')->assertRedirect(route('partners.index'));
+        $this->get(route('management.index'))->assertOk()->assertDontSee('Otel firmaları');
+        $this->city('La Spezia', 'la-spezia');
 
-        $this->patchJson(route('hotels.toggle'))->assertStatus(422); // firma yokken açılmaz
-        $this->get(route('hotel-firms.create'))->assertOk()->assertSee('aid=tripspoiler');
-        $this->post(route('hotel-firms.store'), ['name' => 'Stay 22', 'url' => self::URL])->assertRedirect(route('hotel-firms.index'));
-        $this->post(route('hotel-firms.store'), ['name' => 'stay 22', 'url' => self::URL])->assertSessionHasErrors('name');
-        $this->get(route('hotel-firms.index'))->assertOk()->assertSee('Stay 22');
+        $partner = $this->partner(['types' => ['activity']]);
+        $this->patchJson(route('hotels.toggle'))->assertStatus(422); // otel etiketi yok
+        $partner->update(['types' => ['hotel'], 'hotel_url' => null]);
+        $this->patchJson(route('hotels.toggle'))->assertStatus(422); // adresi yok
+        $this->get(route('hotels.index'))->assertOk()->assertSee('Otel etiketi ve anahtar ekle');
+        $partner->update(['types' => ['activity', 'hotel'], 'hotel_url' => self::URL]);
         $this->get(route('hotels.index'))->assertOk()->assertSee('https://x.test/La%20Spezia?t=la_spezia_en');
         $this->patchJson(route('hotels.toggle'))->assertOk()->assertJson(['active' => true]);
 
-        $this->patchJson(route('hotel-firms.toggle', 'stay-22'))->assertJson(['active' => false]);
+        $partner->update(['active' => false]);
         $this->get(route('hotels.index'))->assertDontSee('x.test');
-        $this->delete(route('hotel-firms.destroy', 'stay-22'))->assertRedirect();
-        $this->assertCount(0, HotelFirms::all());
-        $this->get(route('hotel-firms.edit', 'stay-22'))->assertNotFound();
+        $this->assertCount(0, HotelFirms::active());
     }
 
-    public function test_address_needs_https_and_city(): void
+    private function partner(array $data = [], ?string $key = null): Partner
     {
-        $this->actingAs(User::factory()->admin()->create());
-        foreach (['https://x.test/hotels', 'http://x.test/{city}', 'javascript:{city}'] as $url) {
-            $this->post(route('hotel-firms.store'), ['name' => 'X', 'url' => $url])->assertSessionHasErrors('url');
-        }
-    }
-
-    public function test_key_is_encrypted_and_never_shown(): void
-    {
-        $this->actingAs(User::factory()->admin()->create());
-        $form = ['name' => 'X', 'url' => self::URL];
-        $this->post(route('hotel-firms.store'), $form + ['api_key' => ' gizli-123 ']);
-        $key = HotelFirms::find('x')['key'];
-        $this->assertSame('gizli-123', Crypt::decryptString($key));
-        foreach ([route('hotel-firms.index'), route('hotel-firms.edit', 'x'), route('hotels.index')] as $page) {
-            $this->get($page)->assertOk()->assertDontSee('gizli-123')->assertDontSee($key);
-        }
-        $this->put(route('hotel-firms.update', 'x'), ['name' => 'Y'] + $form);
-        $this->assertSame(['x', 'Y', $key], [HotelFirms::find('x')['code'], HotelFirms::find('x')['name'], HotelFirms::find('x')['key']]);
-        $this->put(route('hotel-firms.update', 'x'), $form + ['remove_key' => '1']);
-        $this->assertNull(HotelFirms::find('x')['key']);
+        return tap(new Partner($data + ['name' => 'X Firma', 'slug' => 'x', 'types' => ['hotel'], 'hotel_url' => self::URL, 'active' => true]), function (Partner $partner) use ($key) {
+            $partner->hotel_key = $key === null ? null : Crypt::encryptString($key);
+            $partner->save();
+        });
     }
 
     private function city(string $name = 'Istanbul', string $slug = 'istanbul'): City
@@ -157,7 +138,7 @@ class HotelTest extends TestCase
     /** Stay22 açık, anahtar kayıtlı; cevap uydurma */
     private function stay22(array $hotels, array $chosen = []): void
     {
-        HotelFirms::save(['code' => 'stay22', 'name' => 'Stay22', 'url' => HotelFirms::STAY22_URL, 'key' => Crypt::encryptString('gizli-anahtar'), 'active' => true]);
+        $this->partner(['name' => 'Stay22', 'slug' => 'stay22', 'hotel_url' => HotelFirms::STAY22_URL], 'gizli-anahtar');
         Http::preventStrayRequests();
         Http::fake(['*hotelids=*' => Http::response(['results' => $chosen]), '*type=hotel*' => Http::response(['results' => $hotels]), '*type=rental*' => Http::response([], 500)]);
     }
@@ -172,10 +153,10 @@ class HotelTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
         $city = $this->city();
         Http::preventStrayRequests();
-        $this->get(route('hotels.show', $city))->assertOk()->assertSee('Stay22 anahtarı gerekiyor')->assertSee(route('hotel-firms.index'));
+        $this->get(route('hotels.show', $city))->assertOk()->assertSee('Stay22 anahtarı gerekiyor')->assertSee(route('partners.index', ['tur' => 'hotel']));
         Http::assertNothingSent();
 
-        HotelFirms::save(['code' => 'stay22', 'name' => 'Stay22', 'url' => HotelFirms::STAY22_URL, 'key' => Crypt::encryptString('gizli-anahtar'), 'active' => true]);
+        $this->partner(['name' => 'Stay22', 'slug' => 'stay22', 'hotel_url' => HotelFirms::STAY22_URL], 'gizli-anahtar');
         Http::fake(['*' => Http::response([], 500)]);
         HotelChoice::create(['city_id' => $city->id, 'hotel_id' => 'eski-1', 'hidden' => true]);
         $this->get(route('hotels.show', $city))->assertOk()->assertSee('cevap gelmedi')->assertDontSee('gizli-anahtar')->assertDontSee('eski-1');
@@ -298,7 +279,7 @@ class HotelTest extends TestCase
     {
         $this->actingAs(User::factory()->admin()->create());
         $city = $this->city();
-        HotelFirms::save(['code' => 'x', 'name' => 'X Firma', 'url' => self::URL, 'key' => null, 'active' => true]);
+        $this->partner();
         $this->click('activity');
         $this->click('activity');
         $this->click(null); // eski kayıt: tahmin edilmez
@@ -310,9 +291,9 @@ class HotelTest extends TestCase
         \App\Models\Visit::create(['visitor_id' => 'a', 'session_id' => 's', 'path' => '/en/hotels', 'page_type' => 'hotel', 'interacted' => 1, 'duration' => 60, 'created_at' => now()]);
         $this->get(route('analytics.index'))->assertOk()->assertSee('2 Aktivite · 1 Otel · 1 Araç kiralama · 1 Diğer')->assertSee('bg-indigo-100 text-indigo-700', false);
         $this->get(route('reports.daily', ['tarih' => now()->toDateString()]))->assertOk()->assertSee('2 Aktivite · 1 Otel · 1 Araç kiralama · 1 Diğer');
-        // Oteller ve Otel firmaları yalnızca otel tıklamasını sayar (aynı firmanın diğer türleri değil)
+        // Oteller yalnızca otel tıklamasını sayar (aynı firmanın diğer türleri değil); firmanın adı partnerden
         $this->assertSame(1, (int) $this->get(route('hotels.index'))->viewData('clicks')[$city->id]);
-        $this->assertSame(1, (int) $this->get(route('hotel-firms.index'))->viewData('clicks')['x']);
+        $this->assertSame('X Firma', (new \App\Services\Analytics(7))->partners()->first()->label);
     }
 
     public function test_click_type_migration_runs_twice_and_fills_only_certain_rows(): void
@@ -336,38 +317,5 @@ class HotelTest extends TestCase
         $this->assertSame('hotels,steps,popular', \App\Support\SiteSections::cardOrder());
         $this->patchJson(route('site-settings.section', 'home_hotels'))->assertOk()->assertJson(['active' => false]);
         $this->assertSame('home_hotels', Setting::get('sections_disabled'));
-    }
-
-    public function test_activity_log_shows_firm_changes_but_never_the_key(): void
-    {
-        $this->actingAs(User::factory()->admin()->create());
-        $form = ['name' => 'X', 'url' => self::URL];
-        $log = function (): array {
-            $this->app->terminate();
-
-            // aynı istekteki teknik ayarlar (önbellek sürümü vb.) hariç
-            return array_filter(\App\Models\ActivityLog::latest('id')->first()->changes, fn ($field) => str_starts_with($field, 'hotel_firm_'), ARRAY_FILTER_USE_KEY);
-        };
-        $keys = [];
-        $remember = function () use (&$keys) { $keys[] = HotelFirms::find('x')['key']; };
-
-        $this->post(route('hotel-firms.store'), $form + ['api_key' => 'gizli-1']);
-        $remember();
-        $this->assertEquals(['hotel_firm_name (X)' => [null, 'X'], 'hotel_firm_url (X)' => [null, self::URL], 'hotel_firm_active (X)' => [null, 'açık'], 'hotel_firm_key (X)' => [null, 'anahtar eklendi']], $log());
-        $this->put(route('hotel-firms.update', 'x'), ['name' => 'Y', 'api_key' => 'gizli-2'] + $form);
-        $remember();
-        $this->assertEquals(['hotel_firm_name (Y)' => ['X', 'Y'], 'hotel_firm_key (Y)' => [null, 'anahtar değişti']], $log());
-        $this->patchJson(route('hotel-firms.toggle', 'x'));
-        $this->assertEquals(['hotel_firm_active (Y)' => ['açık', 'kapalı']], $log());
-        $this->put(route('hotel-firms.update', 'x'), ['name' => 'Y', 'url' => self::URL, 'remove_key' => '1']);
-        $this->assertEquals(['hotel_firm_key (Y)' => [null, 'anahtar silindi']], $log());
-        $this->delete(route('hotel-firms.destroy', 'x'));
-        $this->assertSame(['Y', null], $log()['hotel_firm_name (Y)']);
-
-        $all = \App\Models\ActivityLog::all()->map(fn ($l) => json_encode($l->changes, JSON_UNESCAPED_SLASHES))->implode('');
-        foreach (['gizli-', ...$keys] as $secret) {
-            $this->assertStringNotContainsString($secret, $all);
-        }
-        $this->get(route('activity-logs.index'))->assertOk()->assertSee('Otel firmasının anahtarı (Y)')->assertSee('anahtar değişti')->assertDontSee($keys[0]);
     }
 }

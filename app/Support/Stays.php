@@ -99,7 +99,7 @@ class Stays
 
     private static function key(): ?string
     {
-        $firm = HotelFirms::all()->first(fn ($firm) => $firm['active'] && filled($firm['key'] ?? null)
+        $firm = HotelFirms::active()->first(fn ($firm) => filled($firm['key'] ?? null)
             && preg_match('~(^|\.)stay22\.com$~i', (string) parse_url($firm['url'], PHP_URL_HOST)));
 
         return $firm ? rescue(fn () => Crypt::decryptString($firm['key']), null, false) : null;

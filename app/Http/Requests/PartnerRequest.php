@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Partner;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -27,7 +28,17 @@ class PartnerRequest extends FormRequest
 
     public function rules(): array
     {
+        // adres sadece seçilen tür için istenir; seçilmeyen türün kayıtlı adresine dokunulmaz
+        $address = fn (string $type) => [Rule::excludeIf(!in_array($type, (array) $this->input('types'), true)),
+            'required', 'string', 'max:1000', 'starts_with:https://', 'regex:/\{city\}/'];
+
         return [
+            'types' => ['required', 'array', 'min:1'],
+            'types.*' => ['distinct', Rule::in(array_keys(Partner::TYPES))],
+            'hotel_url' => $address('hotel'),
+            'car_url' => $address('car'),
+            'hotel_key' => ['nullable', 'string', 'max:300'],
+            'remove_hotel_key' => ['boolean'],
             'name' => ['required', 'string', 'max:100'],
             'slug' => ['required', 'alpha_num', 'max:50', Rule::unique('partners')->ignore($this->route('partner'))],
             'website' => ['nullable', 'url', 'max:255'],
@@ -47,9 +58,22 @@ class PartnerRequest extends FormRequest
         ];
     }
 
+    public function messages(): array
+    {
+        return [
+            'types.required' => __('Ne sattığını seç: en az biri işaretli olmalı.'),
+            'hotel_url.regex' => __('Adreste {city} geçmeli; yoksa her şehir aynı yere gider.'),
+            'car_url.regex' => __('Adreste {city} geçmeli; yoksa her şehir aynı yere gider.'),
+        ];
+    }
+
     public function attributes(): array
     {
         return [
+            'types' => __('ne satıyor'),
+            'hotel_url' => __('otel adresi'),
+            'hotel_key' => __('otel listesi anahtarı'),
+            'car_url' => __('araç adresi'),
             'name' => __('partner adı'),
             'slug' => __('kod'),
             'website' => __('web sitesi'),

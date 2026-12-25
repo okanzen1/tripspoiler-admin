@@ -19,7 +19,7 @@
                 <section class="grid gap-6 p-6 sm:p-8 lg:grid-cols-3">
                     <div>
                         <h2 class="text-sm font-semibold text-slate-900">{{ __('Partner') }}</h2>
-                        <p class="mt-1 text-sm text-slate-500">{{ __('Logo, ad, kod ve web sitesi.') }}</p>
+                        <p class="mt-1 text-sm text-slate-500">{{ __('Logo, ad, kod, web sitesi ve ne sattığı.') }}</p>
                     </div>
                     <div class="space-y-5 lg:col-span-2">
                         @include('admin.partners._basics')

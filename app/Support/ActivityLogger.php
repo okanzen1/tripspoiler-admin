@@ -116,14 +116,9 @@ class ActivityLogger
             $changes = $event === 'deleted'
                 ? [$key => [self::short($model->getOriginal('value')), null]]
                 : [$key => [$event === 'created' ? null : self::short($model->getOriginal('value')), self::short($model->getAttribute('value'))]];
-            $created = $event === 'created';
-            $deleted = $event === 'deleted';
             $event = 'updated';
-            if ($key === HotelFirms::SETTING) {
-                $changes = HotelFirms::changes($created ? null : $model->getOriginal('value'), $deleted ? null : $model->getAttribute('value')); // firmanın anahtarı kayda hiç girmez
-            }
             // Boş ayarın boş olarak oluşturulması gibi gerçekte değişmeyenler yazılmaz
-            if (!$changes || (isset($changes[$key]) && $changes[$key][0] === $changes[$key][1])) {
+            if ($changes[$key][0] === $changes[$key][1]) {
                 return;
             }
         }
@@ -194,6 +189,16 @@ class ActivityLogger
                 continue;
             }
             $old = $model->getRawOriginal($field);
+            if ($model instanceof \App\Models\Partner && $field === 'hotel_key') {
+                // anahtarın kendisi (şifreli hali de) yazılmaz, yalnızca ne olduğu
+                $out[$field] = [null, blank($old) ? __('anahtar eklendi') : (blank($new) ? __('anahtar silindi') : __('anahtar değişti'))];
+                continue;
+            }
+            if ($model instanceof \App\Models\Partner && $field === 'types') {
+                $names = fn ($json) => implode(', ', array_map(fn ($type) => __(\App\Models\Partner::TYPES[$type] ?? $type), json_decode((string) $json, true) ?: []));
+                $out[$field] = [$names($old), $names($new)];
+                continue;
+            }
             // Şifreli alan (ad, e-posta): ham değer her seferinde farklı şifreli metin; çözülmüş halleri karşılaştırılır
             // (kayıt da şifreli saklanır: ActivityLog::$casts)
             if (str_starts_with((string) ($model->getCasts()[$field] ?? ''), 'encrypted')) {

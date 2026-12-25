@@ -54,7 +54,7 @@
             '',
             $popularCount ? __('✓ :count popüler aktivite', ['count' => $popularCount]) : __('Popüler işaretli aktivite yok, bölüm gizli'), $popularCount > 0,
             'bg-red-500', '<path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.5a2.5 2.5 0 0 0 0 5V16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1.5a2.5 2.5 0 0 0 0-5z" />'];
-        $hotelsOn = \App\Models\Setting::get('travel_hotel_active') === '1' && \App\Support\HotelFirms::all()->where('active', true)->isNotEmpty();
+        $hotelsOn = \App\Models\Setting::get('travel_hotel_active') === '1' && \App\Support\HotelFirms::active()->isNotEmpty();
         $rows['home_hotels'] = ['hotels', route('hotels.index'), 'Şehir şehir oteller', 'Anasayfada popüler aktivitelerin altındaki şehir kartları; her kart o şehrin oteller sayfasını açar.',
             '',
             $hotelsOn ? __('✓ Oteller sitede açık') : __('Oteller kapalı, bölüm gizli'), $hotelsOn,

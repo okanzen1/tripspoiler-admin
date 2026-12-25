@@ -16,13 +16,12 @@ class HotelController extends Controller
 {
     public function index()
     {
-        $firms = HotelFirms::all();
         $clicks = AffiliateClick::human()->where('type', 'hotel')->where('created_at', '>=', now()->subDays(30))
             ->selectRaw('city_id, COUNT(*) as total')->groupBy('city_id')->pluck('total', 'city_id');
 
         return view('admin.hotels.index', [
             'active' => Setting::get('travel_hotel_active') === '1',
-            'firms' => $firms->where('active', true),
+            'firms' => HotelFirms::active(),
             'clicks' => $clicks,
             // çok tıklanan şehir üstte, sonra nüfusa göre
             'cities' => City::visible()->with('country')->orderByDesc('population')->get()->sortByDesc(fn ($city) => $clicks[$city->id] ?? 0)->values(),
@@ -115,8 +114,8 @@ class HotelController extends Controller
     public function toggle(Request $request)
     {
         $active = Setting::get('travel_hotel_active') !== '1';
-        if ($active && HotelFirms::all()->where('active', true)->isEmpty()) {
-            $message = __('Önce bir otel firması ekle.');
+        if ($active && HotelFirms::active()->isEmpty()) {
+            $message = __('Önce Yönetim › Partnerler\'de bir partnere Otel etiketi ve otel adresi ekle.');
 
             return $request->expectsJson() ? response()->json(['active' => false, 'message' => $message], 422) : back()->with('error', $message);
         }

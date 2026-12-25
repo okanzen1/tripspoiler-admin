@@ -21,6 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: [App\Http\Middleware\MarkStaffDevice::COOKIE]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Form hatasında yazılanlar oturumda saklanır; otel anahtarı saklanmaz
+        $exceptions->dontFlash(['hotel_key']);
+
         // MCP bağlantıları (Claude, ChatGPT) hangi Accept başlığını gönderirse göndersin giriş sayfasına yönlenmez:
         // geçersiz / süresi dolmuş token → JSON 401 + WWW-Authenticate (istemci OAuth'u yeniler)
         $exceptions->shouldRenderJsonWhen(fn (Illuminate\Http\Request $request) => $request->is('mcp', 'mcp/*', 'oauth/register') || $request->expectsJson());
@@ -48,7 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Sayfa çok uzun açık kaldıysa form güvenlik anahtarı (CSRF) eskir: hata sayfası yerine geri dön, yazılanlar kaybolmasın
         $exceptions->render(function (Symfony\Component\HttpKernel\Exception\HttpException $e, Illuminate\Http\Request $request) {
             if ($e->getStatusCode() === 419 && !$request->expectsJson()) {
-                return back()->withInput($request->except(['_token', 'password', 'password_confirmation']))
+                return back()->withInput($request->except(['_token', 'password', 'password_confirmation', 'hotel_key']))
                     ->with('error', __('Sayfa uzun süre açık kaldığı için işlem yapılamadı. Bilgilerin korundu, tekrar kaydet.'));
             }
         });

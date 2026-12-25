@@ -432,11 +432,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::patch('/partnerler/{partner}/durum', [PartnerController::class, 'toggle'])->name('partners.toggle');
     Route::patch('/partnerler/{partner}/sitede', [PartnerController::class, 'toggleShowcase'])->name('partners.showcase');
 
-    // Oteller: sitede aç/kapat + otel firmaları (App\Support\HotelFirms)
+    // Oteller: sitede aç/kapat (otel firmaları = Otel etiketli partnerler)
     Route::patch('/oteller/durum', [\App\Http\Controllers\HotelController::class, 'toggle'])->name('hotels.toggle');
-    Route::resource('otel-firmalari', \App\Http\Controllers\HotelFirmController::class)
-        ->except('show')->names('hotel-firms')->parameters(['otel-firmalari' => 'firm']);
-    Route::patch('/otel-firmalari/{firm}/durum', [\App\Http\Controllers\HotelFirmController::class, 'toggle'])->name('hotel-firms.toggle');
+    Route::redirect('/otel-firmalari', '/yonetim/partnerler'); // eski sayfa
 
     // Mağazalar: ürünlerin sahibi olan mağazalar (aktivitedeki partner gibi)
     Route::resource('magazalar', \App\Http\Controllers\ShopSellerController::class)

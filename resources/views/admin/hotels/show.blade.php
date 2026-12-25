@@ -18,9 +18,9 @@
             @if (!$ready)
                 <div class="px-6 py-16 text-center">
                     <p class="text-sm font-semibold text-slate-900">{{ __('Otel listesi için Stay22 anahtarı gerekiyor') }}</p>
-                    <p class="mt-1 text-sm text-slate-500">{{ __('Anahtar Otel firmaları sayfasında Stay22\'nin içine yapıştırılır; sonra oteller burada çıkar.') }}</p>
+                    <p class="mt-1 text-sm text-slate-500">{{ __('Yönetim › Partnerler\'de partnere Otel etiketi ve anahtar ekle; sonra oteller burada çıkar.') }}</p>
                     @can('admin')
-                        <a href="{{ route('hotel-firms.index') }}" class="mt-4 inline-block text-sm font-semibold text-brand-900 hover:underline">{{ __('Otel firmaları') }} →</a>
+                        <a href="{{ route('partners.index', ['tur' => 'hotel']) }}" class="mt-4 inline-block text-sm font-semibold text-brand-900 hover:underline">{{ __('Partnerler') }} →</a>
                     @endcan
                 </div>
             @elseif ($stays === null)
@@ -29,7 +29,7 @@
                         <p class="text-sm font-semibold text-slate-900">{{ __('Stay22\'den cevap gelmedi') }}</p>
                         <p class="mt-1 text-sm text-slate-500">{{ __('Biraz sonra sayfayı yenile. Hep böyleyse Stay22 anahtarını kontrol et.') }}</p>
                         @can('admin')
-                            <a href="{{ route('hotel-firms.index') }}" class="mt-4 inline-block text-sm font-semibold text-brand-900 hover:underline">{{ __('Otel firmaları') }} →</a>
+                            <a href="{{ route('partners.index', ['tur' => 'hotel']) }}" class="mt-4 inline-block text-sm font-semibold text-brand-900 hover:underline">{{ __('Partnerler') }} →</a>
                         @endcan
                     </div>
                 @endunless

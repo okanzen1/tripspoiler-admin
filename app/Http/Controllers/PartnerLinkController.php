@@ -153,7 +153,7 @@ class PartnerLinkController extends Controller
             'link' => $link,
             'cities' => City::with('country')->where(fn ($q) => $q->whereHas('country', fn ($c) => $c->where('active', true))->orWhere('id', $link->city_id))
                 ->orderByDesc('active')->orderBy('name')->get(),
-            'partners' => Partner::orderByDesc('active')->orderBy('name')->get(),
+            'partners' => Partner::where(fn ($q) => $q->selling('activity'))->orWhere('id', $link->partner_id)->orderByDesc('active')->orderBy('name')->get(),
         ];
     }
 }

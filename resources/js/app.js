@@ -13,6 +13,7 @@ import './image-center';
 import './image-zoom';
 import './mailbox';
 import './activity-form';
+import './partner-form';
 import './repeater';
 import './faq-bulk';
 import './review-bulk';

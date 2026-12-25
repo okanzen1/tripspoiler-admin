@@ -15,7 +15,12 @@
 
 @section('content')
     <x-admin.card class="overflow-hidden">
-        @if ($partners->isEmpty())
+        @if ($typeTabs[''][1])
+            <x-admin.filter-bar :searchable="false" :tabs="['name' => 'tur', 'value' => $type, 'options' => $typeTabs]" class="border-b border-slate-100" />
+        @endif
+        @if ($partners->isEmpty() && $type !== '')
+            <p class="px-6 py-16 text-center text-sm font-semibold text-slate-900">{{ __('Bu etikette partner yok') }}</p>
+        @elseif ($partners->isEmpty())
             <div class="px-6 py-20 text-center">
                 <div class="mx-auto grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-900">
                     <svg class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
@@ -29,7 +34,7 @@
                 <span>{{ __("Sırayı değiştirmek için soldaki tutamaçtan tutup sürükle. Sitedeki partnerler şeridi de bu sırayla görünür.") }}</span>
                 <span data-order-saved="partners" class="ml-auto hidden font-semibold text-emerald-600">✓ {{ __("Sıra kaydedildi") }}</span>
             </div>
-            <div class="overflow-x-auto">
+            <div class="relative overflow-x-auto">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-slate-100 bg-slate-50/60 text-xs text-slate-500">
                         <tr>
@@ -61,6 +66,11 @@
                                             @else
                                                 <p class="text-slate-400">{{ __('Web sitesi yok') }}</p>
                                             @endif
+                                            <div class="mt-1 flex gap-1">
+                                                @foreach ($partner->types ?? [] as $sold)
+                                                    <span @class(['whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium', 'bg-indigo-100 text-indigo-700' => $sold === 'hotel', 'bg-amber-100 text-amber-700' => $sold === 'car', 'bg-emerald-100 text-emerald-700' => !in_array($sold, ['hotel', 'car'], true)])>{{ __(\App\Models\Partner::TYPES[$sold] ?? $sold) }}</span>
+                                                @endforeach
+                                            </div>
                                         </div>
                                     </div>
                                 </td>

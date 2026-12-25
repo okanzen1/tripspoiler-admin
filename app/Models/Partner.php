@@ -6,14 +6,23 @@ use App\Services\ImageUploader;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Partner extends Model
 {
-    protected $fillable = ['name', 'slug', 'website', 'logo_path', 'active', 'show_on_site', 'sort_order'];
+    /** Ne satıyor (birden fazla olabilir) → panelde görünen ad */
+    public const TYPES = AffiliateClick::TYPES;
+
+    /** hotel_key bilerek yok: yalnızca partner formu yazar (şifreli) */
+    protected $fillable = ['name', 'slug', 'website', 'logo_path', 'types', 'hotel_url', 'car_url', 'active', 'show_on_site', 'sort_order'];
+
+    protected $attributes = ['types' => '["activity"]'];
+
+    protected $hidden = ['hotel_key'];
 
     protected function casts(): array
     {
-        return ['active' => 'boolean', 'show_on_site' => 'boolean', 'sort_order' => 'integer'];
+        return ['types' => 'array', 'active' => 'boolean', 'show_on_site' => 'boolean', 'sort_order' => 'integer'];
     }
 
     public function activities(): HasMany
@@ -29,6 +38,22 @@ class Partner extends Model
     public function scopeActive(Builder $query): void
     {
         $query->where('active', true);
+    }
+
+    /** Bu türü satanlar (activity, hotel, car) */
+    public function scopeSelling(Builder $query, string $type): void
+    {
+        $query->whereJsonContains('types', $type);
+    }
+
+    public function sells(string $type): bool
+    {
+        return in_array($type, $this->types ?? [], true);
+    }
+
+    public function isStay22(): bool
+    {
+        return Str::slug($this->name, '') === 'stay22' || preg_match('~(^|\.)stay22\.com$~i', (string) $this->websiteHost()) === 1;
     }
 
     public function initials(): string
