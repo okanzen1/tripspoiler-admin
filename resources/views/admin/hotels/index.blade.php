@@ -38,44 +38,53 @@
                 @if ($cities->isEmpty())
                     <p class="border-t border-slate-100 px-6 py-16 text-center text-sm font-semibold text-slate-900">{{ __('Şehir bulunamadı') }}</p>
                 @else
-                <div class="relative overflow-x-auto border-t border-slate-100">
-                <table class="w-full text-left text-sm">
-                    <thead class="border-b border-slate-100 bg-slate-50/60 text-xs text-slate-500">
-                        <tr>
-                            <th class="px-6 py-3 font-medium">{{ __('Şehir') }}</th>
-                            <th class="px-6 py-3 text-right font-medium">{{ __('Tıklama (30 gün)') }}</th>
-                            @if ($cards) <th class="whitespace-nowrap px-6 py-3 font-medium">{{ __('Kart resimleri') }}</th> @endif
-                            <th class="px-6 py-3 font-medium">{{ __('Bağlantıyı dene') }}</th>
-                            <th class="px-6 py-3"><span class="sr-only">{{ __('Sitede') }}</span></th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @foreach ($cities as $city)
-                            {{-- satırın her yeri şehrin sayfasını açar (bağlantı satırı kaplar); "Stay22" ve "Sitede gör" üstte kalır --}}
-                            <tr class="relative bg-white transition hover:bg-slate-50">
-                                <td class="px-6 py-3"><a href="{{ route('hotels.show', $city) }}" class="font-semibold text-slate-900 after:absolute after:inset-0 hover:text-brand-900">{{ $city->name }}</a> <span class="text-xs text-slate-400">{{ $city->country?->name }}</span></td>
-                                <td class="px-6 py-3 text-right font-semibold tabular-nums text-slate-900">{{ $clicks[$city->id] ?? 0 }}</td>
-                                @if ($cards)
-                                    @php $filled = $cards - ($missing[$city->id] ?? 0); @endphp
-                                    <td class="px-6 py-3" data-live="hotel-count-{{ $city->id }}"><a href="{{ route('hotels.show', $city) }}" @class(['inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums ring-1 transition', 'bg-emerald-50 text-emerald-700 ring-emerald-200' => $filled >= $cards, 'bg-rose-50 text-rose-700 ring-rose-200 hover:bg-rose-100' => $filled < $cards])>@if ($filled < $cards)<svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg>@endif{{ $filled }}/{{ $cards }}{{ $filled < $cards ? ' · ' . __(':n resim eksik', ['n' => $cards - $filled]) : '' }}</a></td>
-                                @endif
-                                <td class="px-6 py-3">
-                                    <span class="relative z-10 inline-flex flex-wrap gap-1.5">
-                                        @foreach ($firms as $firm)
-                                            <a href="{{ \App\Support\HotelFirms::link($firm, $city) }}" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50">{{ $firm['name'] }} ↗</a>
-                                        @endforeach
-                                    </span>
-                                </td>
-                                <td class="px-6 py-3 text-right">
-                                    @if ($active)
-                                        <a href="{{ \App\Support\HotelFirms::siteUrl($city) }}" target="_blank" rel="noopener" class="relative z-10 whitespace-nowrap text-sm font-medium text-blue-700 hover:underline">{{ __('Sitede gör') }} ↗</a>
+                @php $warn = '<path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />'; @endphp
+                <ul class="divide-y divide-slate-100 border-t border-slate-100">
+                    @foreach ($cities as $city)
+                        @php $left = $missing[$city->id] ?? 0; @endphp
+                        {{-- satırın her yeri şehrin sayfasını açar (bağlantı satırı kaplar); "Sitede gör" üstte kalır --}}
+                        <li class="group relative flex flex-wrap items-center gap-x-6 gap-y-3 px-6 py-2.5 transition hover:bg-slate-50">
+                            <div class="flex min-w-56 flex-1 items-center gap-4">
+                                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-xl leading-none">{{ $city->country?->flag ?: '📍' }}</span>
+                                <div class="min-w-0">
+                                    <a href="{{ route('hotels.show', $city) }}" class="block truncate text-base font-semibold text-slate-900 after:absolute after:inset-0 group-hover:text-brand-900">{{ $city->name }}</a>
+                                    <p class="truncate text-xs text-slate-500">{{ $city->country?->name }} · {{ __(':n tıklama', ['n' => $clicks[$city->id] ?? 0]) }}</p>
+                                </div>
+                            </div>
+
+                            @if ($cards)
+                                {{-- dört kartın küçük resimleri; resmi olmayan kesik çizgili --}}
+                                <div class="flex items-center gap-1.5" data-live="hotel-thumbs-{{ $city->id }}">
+                                    @foreach (\App\Support\HotelFirms::CARDS as $code => $name)
+                                        @php $image = $images[$city->id][$code] ?? null; @endphp
+                                        @if ($image)
+                                            <img src="{{ $image }}" alt="{{ $name }}" title="{{ $name }}" loading="lazy" class="h-10 w-14 rounded-lg object-cover ring-1 ring-slate-200">
+                                        @else
+                                            <span title="{{ $name }}: {{ __('Resim eksik') }}" class="grid h-10 w-14 place-items-center rounded-lg border border-dashed border-rose-300 bg-rose-50/60 text-rose-400"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5L5 20" /></svg></span>
+                                        @endif
+                                    @endforeach
+                                </div>
+                                <div class="w-32" data-live="hotel-count-{{ $city->id }}">
+                                    @if ($left)
+                                        <span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-200"><svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $warn !!}</svg>{{ __(':n resim eksik', ['n' => $left]) }}</span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200"><svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{{ __('Tamam') }}</span>
                                     @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-                </div>
+                                </div>
+                            @endif
+
+                            <div class="flex items-center gap-2">
+                                @if ($active)
+                                    <a href="{{ \App\Support\HotelFirms::siteUrl($city) }}" target="_blank" rel="noopener" class="relative z-10 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium text-slate-500 transition hover:bg-white hover:text-brand-900">{{ __('Sitede gör') }} ↗</a>
+                                @endif
+                                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold text-brand-900 ring-1 ring-slate-200 transition group-hover:bg-white group-hover:ring-brand-200" aria-hidden="true">
+                                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+                                    {{ __('Düzenle') }}
+                                </span>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
                 <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-4 text-sm text-slate-500">
                     <span>{{ __('Toplam') }} <strong class="font-semibold text-slate-700">{{ $cities->total() }}</strong> {{ __('şehir') }}</span>
                     @if ($cities->hasPages()) {{ $cities->links() }} @endif

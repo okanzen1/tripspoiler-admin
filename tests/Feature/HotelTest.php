@@ -45,7 +45,7 @@ class HotelTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
         $this->get('/yonetim/otel-firmalari')->assertRedirect(route('partners.index'));
         $this->get(route('management.index'))->assertOk()->assertDontSee('Otel firmaları');
-        $this->city('La Spezia', 'la-spezia');
+        $spezia = $this->city('La Spezia', 'la-spezia');
 
         $partner = $this->partner(['types' => ['activity']]);
         $this->patchJson(route('hotels.toggle'))->assertStatus(422); // otel etiketi yok
@@ -53,7 +53,8 @@ class HotelTest extends TestCase
         $this->patchJson(route('hotels.toggle'))->assertStatus(422); // adresi yok
         $this->get(route('hotels.index'))->assertOk()->assertSee('Otel etiketi ve anahtar ekle');
         $partner->update(['types' => ['activity', 'hotel'], 'hotel_url' => self::URL]);
-        $this->get(route('hotels.index'))->assertOk()->assertSee('https://x.test/La%20Spezia?t=la_spezia_en');
+        $this->get(route('hotels.index'))->assertOk()->assertSee('La Spezia');
+        $this->get(route('hotels.show', $spezia))->assertOk()->assertSee('https://x.test/La%20Spezia?t=la_spezia_en');
         $this->patchJson(route('hotels.toggle'))->assertOk()->assertJson(['active' => true]);
 
         $partner->update(['active' => false]);
@@ -238,12 +239,12 @@ class HotelTest extends TestCase
             $this->city("Town $i", "town-$i");
         }
         $names = fn (array $query) => collect($this->get(route('hotels.index', $query))->assertOk()->viewData('cities')->items())->pluck('name')->values()->all();
-        $this->assertCount(20, $names([]));
-        $this->assertCount(2, $names(['page' => 2]));
+        $this->assertCount(10, $names([]));
+        $this->assertCount(2, $names(['page' => 3]));
         $this->assertSame(['London'], $names(['search' => 'LONDRA']));
         $this->assertSame(['London'], $names(['search' => 'lond']));
         $this->assertSame(['Rome'], $names(['status' => 'done']));
-        $this->assertNotContains('Rome', [...$names(['status' => 'missing']), ...$names(['status' => 'missing', 'page' => 2])]);
+        $this->assertNotContains('Rome', [...$names(['status' => 'missing']), ...$names(['status' => 'missing', 'page' => 2]), ...$names(['status' => 'missing', 'page' => 3])]);
         $this->get(route('hotels.index', ['search' => 'yokböyleyer']))->assertOk()->assertSee('Şehir bulunamadı');
         $this->assertSame([], $names(['country' => 99999]));
         $this->assertSame(['Rome'], $names(['city' => $done->id]));
@@ -260,7 +261,7 @@ class HotelTest extends TestCase
         $this->actingAs($owner)->get(route('hotels.show', $city))->assertOk()->assertDontSee('Kart resimleri');
         $partner->update(['hotel_url' => HotelFirms::STAY22_URL]);
         $this->get(route('hotels.show', $city))->assertOk()->assertSeeInOrder(['Kart resimleri', 'Booking.com', 'Expedia', 'Hotels.com', 'Agoda']);
-        $this->get(route('hotels.index'))->assertOk()->assertSee('0/4')->assertSee('4 resim eksik');
+        $this->get(route('hotels.index'))->assertOk()->assertSee('4 resim eksik');
         Cache::flush(); // menü sayısı 60 sn saklanır (partner az önce değişti)
         $this->assertSame(4, MissingImages::hotelCards());
 
@@ -271,7 +272,7 @@ class HotelTest extends TestCase
         Setting::put('page_cache_version', 'eski');
         $this->postJson(route('quick-cover.store', ['hotel', $choice->id]), ['image' => UploadedFile::fake()->image('x.jpg', 1600, 900)])->assertOk();
         $this->assertNotSame('eski', Setting::get('page_cache_version')); // kart hazır sayfanın içinde: site hemen yenilenir
-        $this->get(route('hotels.index'))->assertSee('1/4')->assertSee('3 resim eksik');
+        $this->get(route('hotels.index'))->assertSee('3 resim eksik');
         $this->assertSame(3, MissingImages::hotelCards());
         $this->get(route('hotels.show', $city))->assertSee(basename($choice->refresh()->image, '.webp') . '-sm.webp', false);
         $this->deleteJson(route('hotels.photo.destroy', $key))->assertOk()->assertJson(['message' => 'Resim kaldırıldı.']);
