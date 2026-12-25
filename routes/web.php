@@ -355,6 +355,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
         Route::get('/', 'index')->name('index');
         Route::put('/uygulama', 'saveApp')->name('app');
         Route::post('/dogrulama', 'saveVerifyFile')->middleware('throttle:10,1,tiktok-verify')->name('verify');
+        Route::put('/buffer', 'saveBuffer')->middleware('throttle:10,1,tiktok-buffer')->name('buffer');
+        Route::delete('/buffer', 'disconnectBuffer')->name('buffer.disconnect');
         Route::get('/connect', 'connect')->name('connect');
         Route::get('/callback', 'callback')->name('callback');
         Route::delete('/baglanti', 'disconnect')->name('disconnect');

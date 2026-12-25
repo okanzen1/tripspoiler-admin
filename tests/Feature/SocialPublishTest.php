@@ -8,6 +8,7 @@ use App\Models\Blog;
 use App\Models\Setting;
 use App\Models\SocialPost;
 use App\Models\User;
+use App\Services\Buffer;
 use App\Services\TikTok;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -338,5 +339,95 @@ class SocialPublishTest extends TestCase
 
         $this->assertSame('published', $post->fresh()->status);
         $this->assertFalse(TikTok::paused());
+    }
+
+    private function buffer(): void
+    {
+        Setting::put('buffer_api_key', Crypt::encryptString('buf-key'));
+        Setting::put('buffer_tiktok_channel_id', 'ch1');
+    }
+
+    public function test_buffer_key_is_checked_and_tiktok_channel_found(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $channel = fn (string $service) => ['id' => 'ch-' . $service, 'name' => 'tripspoilerofficial', 'service' => $service, 'isDisconnected' => false, 'isLocked' => false];
+        Http::fake(['api.buffer.com*' => Http::sequence()
+            ->push(['errors' => [['message' => 'Not authorized', 'extensions' => ['code' => 'UNAUTHORIZED']]]])
+            ->push(['data' => ['account' => ['organizations' => [['id' => 'org1']]]]])
+            ->push(['data' => ['channels' => [$channel('instagram')]]])
+            ->push(['data' => ['account' => ['organizations' => [['id' => 'org1']]]]])
+            ->push(['data' => ['channels' => [$channel('instagram'), $channel('tiktok')]]])]);
+
+        $this->actingAs($admin)->put(route('tiktok.buffer'), ['buffer_key' => 'bad'])->assertSessionHas('error');
+        $this->actingAs($admin)->put(route('tiktok.buffer'), ['buffer_key' => 'no-tiktok'])->assertSessionHas('error');
+        $this->assertFalse(Buffer::connected());
+        $this->actingAs($admin)->put(route('tiktok.buffer'), ['buffer_key' => 'good'])->assertSessionHas('success');
+
+        $this->assertTrue(Buffer::connected());
+        $this->assertSame('ch-tiktok', Setting::get('buffer_tiktok_channel_id'));
+        $this->assertNotSame('good', Setting::get('buffer_api_key'));
+        $this->actingAs($admin)->get(route('tiktok.index'))->assertOk()->assertSee('tripspoilerofficial');
+        $this->actingAs($admin)->delete(route('tiktok.buffer.disconnect'))->assertSessionHas('success');
+        $this->assertFalse(Buffer::connected());
+    }
+
+    public function test_tiktok_goes_through_buffer_even_while_own_app_is_unapproved(): void
+    {
+        $this->tiktok();
+        $this->buffer();
+        Setting::put('tiktok_paused_until', (string) now()->addHours(20)->timestamp);
+        $post = $this->makePost('tiktok');
+        Http::fake(['api.buffer.com*' => Http::sequence()
+            ->push(['data' => ['createPost' => ['post' => ['id' => 'b1']]]])
+            ->push(['data' => ['post' => ['status' => 'sending', 'externalLink' => null, 'error' => null]]])
+            ->push(['data' => ['post' => ['status' => 'sent', 'externalLink' => 'https://www.tiktok.com/@tripspoilerofficial/photo/1', 'error' => null]]])]);
+
+        $this->artisan('social:publish')->assertSuccessful();
+        $this->assertSame('publish:buffer:b1', $post->fresh()->external_id);
+        Http::assertSent(fn ($r) => ($in = $r['variables']['input'] ?? []) && ($in['mode'] ?? null) === 'shareNow' && $in['channelId'] === 'ch1'
+            && $in['schedulingType'] === 'automatic' && $in['assets'] === [['image' => ['url' => self::IMG]]]
+            && $in['metadata']['tiktok'] === ['title' => 'Colosseum Tickets Sold Out', 'isAiGenerated' => true, 'isBrandOrganic' => true]
+            && $r->hasHeader('Authorization', 'Bearer buf-key'));
+
+        $this->artisan('social:publish')->assertSuccessful();
+        $post->refresh();
+        $this->assertSame('published', $post->status);
+        $this->assertSame('https://www.tiktok.com/@tripspoilerofficial/photo/1', $post->post_url);
+        Http::assertSentCount(3); // TikTok'un kendisine istek gitmez
+    }
+
+    public function test_buffer_errors_retry_but_unknown_results_are_not_resent(): void
+    {
+        $this->buffer();
+        $post = $this->makePost('tiktok');
+        Http::fake(['api.buffer.com*' => Http::sequence()
+            ->push(['data' => ['createPost' => ['message' => 'Image is too small']]])
+            ->push(['data' => ['createPost' => ['post' => ['id' => 'b2']]]])
+            ->whenEmpty(Http::response(['data' => ['post' => ['status' => 'sending', 'externalLink' => null, 'error' => null]]]))]);
+
+        $this->artisan('social:publish');
+        $post->refresh();
+        $this->assertSame('scheduled', $post->status);
+        $this->assertStringContainsString('Image is too small', $post->error);
+
+        $this->travel(31)->minutes();
+        $this->artisan('social:publish');
+        $this->assertSame('publish:buffer:b2', $post->fresh()->external_id);
+
+        // sonucu öğrenilemeyen gönderi yeniden gönderilmez (iki kez çıkmasın)
+        $this->travel(3)->hours();
+        $this->artisan('social:publish');
+        $this->assertSame('failed', $post->fresh()->status);
+    }
+
+    public function test_buffer_timeout_while_creating_is_not_retried(): void
+    {
+        $this->buffer();
+        $post = $this->makePost('tiktok');
+        Http::fake(['api.buffer.com*' => fn () => throw new \Illuminate\Http\Client\ConnectionException('timeout')]);
+
+        $this->artisan('social:publish');
+
+        $this->assertSame('failed', $post->fresh()->status);
     }
 }

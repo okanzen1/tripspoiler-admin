@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Setting;
+use App\Services\Buffer;
 use App\Services\TikTok;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -10,6 +11,7 @@ use Illuminate\Support\Str;
 
 /**
  * Yönetim › TikTok: uygulama bilgileri, alan adı doğrulama dosyası, "TikTok'a bağlan".
+ * Herkese açık paylaşım Buffer üzerinden gider (App\Services\Buffer): buraya yalnızca Buffer anahtarı yapıştırılır.
  * Bağlıyken Yönetim › Social Media'daki planlı TikTok paylaşımları saatinde kendiliğinden gider (App\Services\Social\SocialPublisher).
  */
 class TikTokController extends Controller
@@ -20,7 +22,7 @@ class TikTokController extends Controller
     {
         $privacy = null;
         $infoError = null;
-        if (TikTok::connected()) {
+        if (!Buffer::connected() && TikTok::connected()) {
             try {
                 $privacy = $this->tiktok->creatorInfo()['privacy_level_options'] ?? [];
             } catch (\Throwable $e) {
@@ -29,6 +31,8 @@ class TikTokController extends Controller
         }
 
         return view('admin.tiktok.index', [
+            'buffer' => Buffer::connected(),
+            'bufferAccount' => Buffer::account(),
             'hasApp' => TikTok::hasApp(),
             'clientKey' => TikTok::clientKey(),
             'connected' => TikTok::connected(),
@@ -39,6 +43,26 @@ class TikTokController extends Controller
             'privacy' => $privacy,
             'infoError' => $infoError,
         ]);
+    }
+
+    /** Buffer API anahtarı: denenir, TikTok kanalı bulunursa şifreli saklanır */
+    public function saveBuffer(Request $request, Buffer $buffer)
+    {
+        $data = $request->validate(['buffer_key' => ['required', 'string', 'max:500', 'regex:/^\S+$/']], ['buffer_key.regex' => __('Anahtarda boşluk olmamalı.')]);
+        try {
+            $buffer->connect($data['buffer_key']);
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', __('Buffer bağlandı; planlı TikTok paylaşımları saatinde herkese açık gider.'));
+    }
+
+    public function disconnectBuffer(Buffer $buffer)
+    {
+        $buffer->disconnect();
+
+        return back()->with('success', __('Buffer bağlantısı kaldırıldı.'));
     }
 
     /** TikTok uygulamasının client key / secret'ı (secret şifreli; boşsa eskisi kalır) */

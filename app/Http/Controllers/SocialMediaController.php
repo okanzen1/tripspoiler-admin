@@ -70,7 +70,7 @@ class SocialMediaController extends Controller
             'stats' => self::stats(),
             'connections' => [
                 'instagram' => ['connected' => \App\Services\Instagram::connected(), 'url' => route('instagram.index')],
-                'tiktok' => ['connected' => \App\Services\TikTok::connected(), 'paused' => \App\Services\TikTok::paused(), 'url' => route('tiktok.index')],
+                'tiktok' => ['connected' => \App\Services\Social\SocialPublisher::connected('tiktok'), 'paused' => \App\Services\Social\SocialPublisher::paused('tiktok'), 'url' => route('tiktok.index')],
             ],
             'resultCount' => $posts->count(),
         ]);

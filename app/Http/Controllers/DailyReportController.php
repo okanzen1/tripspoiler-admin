@@ -174,7 +174,7 @@ class DailyReportController extends Controller
         foreach (['instagram' => 'Instagram', 'tiktok' => 'TikTok'] as $key => $name) {
             $list[] = [
                 'key' => $key, 'name' => $name, 'url' => route('social-media.index'),
-                'connected' => $key === 'instagram' ? \App\Services\Instagram::connected() : \App\Services\TikTok::connected(), 'enabled' => true, 'target' => null,
+                'connected' => \App\Services\Social\SocialPublisher::connected($key), 'enabled' => true, 'target' => null,
                 'items' => ($social[$key] ?? collect())->map(fn ($p) => [
                     'title' => $p->blog?->getTranslation('title', 'en', false) ?? Str::limit((string) $p->caption, 80),
                     'kind' => __('Paylaşım'), 'url' => \App\Services\Channels\Channel::safeUrl($p->post_url),

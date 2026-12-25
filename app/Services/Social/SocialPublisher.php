@@ -3,6 +3,7 @@
 namespace App\Services\Social;
 
 use App\Models\SocialPost;
+use App\Services\Buffer;
 use App\Services\Instagram;
 use App\Services\TikTok;
 use Illuminate\Support\Str;
@@ -12,6 +13,7 @@ use Illuminate\Support\Str;
  *  - saati gelmiş "scheduled" kayıtlar ilgili platforma gönderilir (Instagram: hemen yayında; TikTok: işlenip yayına girer),
  *  - TikTok'ta işlenmekte olanların durumu sorulur,
  *  - başarısız deneme RETRY_MINUTES sonra tekrarlanır; MAX_TRIES denemeden sonra "failed" olur (sebebi kayıtta).
+ * TikTok: Buffer bağlıysa Buffer üzerinden (herkese açık), değilse kendi TikTok uygulamamızla gider.
  * Platform bağlı değilse kayıt beklemede kalır (bağlanınca gider). Aynı kayıt iki kez gönderilmez: her deneme önce
  * kaydı "attempted_at" ile kilitler.
  */
@@ -21,6 +23,9 @@ class SocialPublisher
 
     public const RETRY_MINUTES = 30;
 
+    /** Buffer'a verilmiş, sonucu beklenen gönderi (genel "publish:" önekinin altında: aynı durum sorgusuna girer) */
+    private const BUFFER_PREFIX = 'publish:buffer:';
+
     /** TikTok bu kadar süre "işleniyor" derse başarısız sayılır */
     public const TIKTOK_TIMEOUT_MINUTES = 120;
 
@@ -29,23 +34,29 @@ class SocialPublisher
 
     public const CATCH_UP_GAP_HOURS = 20;
 
-    public function __construct(private Instagram $instagram, private TikTok $tiktok) {}
+    public function __construct(private Instagram $instagram, private TikTok $tiktok, private Buffer $buffer) {}
 
     public static function connected(string $platform): bool
     {
         return match ($platform) {
             'instagram' => Instagram::connected(),
-            'tiktok' => TikTok::connected(),
+            'tiktok' => Buffer::connected() || TikTok::connected(),
             default => false,
         };
+    }
+
+    /** TikTok onayı bekleniyor (yalnızca kendi uygulamamızla giderken; Buffer'ın onayı var) */
+    public static function paused(string $platform): bool
+    {
+        return $platform === 'tiktok' && !Buffer::connected() && TikTok::paused();
     }
 
     /** @return array{published: int, failed: int, waiting: int} */
     public function run(int $limit = 10): array
     {
         $counts = ['published' => 0, 'failed' => 0, 'waiting' => 0];
-        // TikTok onay beklerken (TikTok::paused) TikTok gönderileri sırada kalır
-        $platforms = array_values(array_filter(SocialPost::PLATFORMS, fn ($p) => self::connected($p) && !($p === 'tiktok' && TikTok::paused())));
+        // TikTok onay beklerken TikTok gönderileri sırada kalır
+        $platforms = array_values(array_filter(SocialPost::PLATFORMS, fn ($p) => self::connected($p) && !self::paused($p)));
         if (!$platforms) {
             return $counts;
         }
@@ -131,8 +142,10 @@ class SocialPublisher
             }
 
             $title = $post->blog?->getTranslation('title', 'en', false) ?: Str::before(trim((string) $post->caption), "\n");
-            $result = $this->tiktok->publishPhoto($post->image_url, (string) $title, (string) $post->caption);
-            $post->forceFill(['external_id' => 'publish:' . $result['publish_id'], 'error' => null])->save();
+            $id = Buffer::connected()
+                ? self::BUFFER_PREFIX . $this->buffer->publishPhoto($post->image_url, (string) $title, (string) $post->caption)
+                : 'publish:' . $this->tiktok->publishPhoto($post->image_url, (string) $title, (string) $post->caption)['publish_id'];
+            $post->forceFill(['external_id' => $id, 'error' => null])->save();
 
             // fotoğraf çoğunlukla birkaç saniyede işlenir; olmazsa sonraki çalıştırmada sorulur
             sleep(5);
@@ -155,8 +168,11 @@ class SocialPublisher
 
     private function checkTikTok(SocialPost $post): string
     {
+        $viaBuffer = str_starts_with($post->external_id, self::BUFFER_PREFIX);
         try {
-            $status = $this->tiktok->status(Str::after($post->external_id, 'publish:'));
+            $status = $viaBuffer
+                ? $this->buffer->status(Str::after($post->external_id, self::BUFFER_PREFIX))
+                : $this->tiktok->status(Str::after($post->external_id, 'publish:'));
         } catch (\Throwable $e) {
             $post->forceFill(['error' => Str::limit($e->getMessage(), 1000)])->save();
 
@@ -164,7 +180,7 @@ class SocialPublisher
         }
 
         if ($status['state'] === 'done') {
-            $this->markPublished($post, $status['post_id'] ?? $post->external_id, null);
+            $this->markPublished($post, $status['post_id'] ?? $post->external_id, $status['url'] ?? null);
 
             return 'published';
         }
@@ -176,6 +192,10 @@ class SocialPublisher
         }
         if ($post->attempted_at && $post->attempted_at->lt(now()->subMinutes(self::TIKTOK_TIMEOUT_MINUTES))) {
             $post->external_id = null;
+            if ($viaBuffer) {
+                // sonucu belli değil: yeniden göndermek aynı gönderiyi iki kez paylaşabilir
+                $post->attempts = self::MAX_TRIES;
+            }
 
             return $this->fail($post, __('TikTok gönderiyi :min dakikada işleyemedi.', ['min' => self::TIKTOK_TIMEOUT_MINUTES]));
         }

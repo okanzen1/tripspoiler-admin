@@ -1337,5 +1337,21 @@
     "yazının altında ürün kartı olarak çıkar": "shown as product cards below the post",
     "Ürün adı, satıcı ya da ID ile ara…": "Search by product name, seller or ID…",
     "Mağazada henüz ürün yok.": "No shop products yet.",
-    "Etiketler yazıyı gruplar; seçtiğin aktiviteler yazının altında 'ilgili turlar', mağaza ürünleri de ürün kartı olarak çıkar.": "Tags group the post; the activities you pick appear below it as 'related tours', and shop products as product cards."
+    "Etiketler yazıyı gruplar; seçtiğin aktiviteler yazının altında 'ilgili turlar', mağaza ürünleri de ürün kartı olarak çıkar.": "Tags group the post; the activities you pick appear below it as 'related tours', and shop products as product cards.",
+    "Anahtarda boşluk olmamalı.": "The key must not contain spaces.",
+    "Buffer bağlandı; planlı TikTok paylaşımları saatinde herkese açık gider.": "Buffer connected; scheduled TikTok posts go out publicly on time.",
+    "Buffer bağlantısı kaldırıldı.": "Buffer disconnected.",
+    "Paylaşımlar Buffer üzerinden saatinde, herkese açık gidiyor.": "Posts go out publicly on time through Buffer.",
+    "TikTok, kendi uygulamamıza herkese açık paylaşım izni vermiyor: gönderiler sırada bekliyor. Aşağıya Buffer anahtarını yapıştırınca gider.": "TikTok does not allow our own app to post publicly: posts are waiting. Paste the Buffer key below and they will go out.",
+    "Buffer (ücretsiz)": "Buffer (free)",
+    "Buffer bağlantısı kaldırılsın mı? Planlı TikTok paylaşımları gitmez, bekler.": "Disconnect Buffer? Scheduled TikTok posts will wait.",
+    "sayfasında yeni bir anahtar oluştur ve kopyala.": "page: create a new key and copy it.",
+    "Buraya yapıştır; TikTok hesabını panel kendisi bulur.": "Paste it here; the panel finds the TikTok account itself.",
+    "Buffer anahtarı": "Buffer key",
+    "Kaydet ve bağla": "Save and connect",
+    "Kendi TikTok uygulamamız (Buffer varken gerekmez)": "Our own TikTok app (not needed with Buffer)",
+    "Buffer hesabında bağlı bir TikTok hesabı yok. Önce Buffer'da TikTok'u bağla.": "No TikTok account is connected in Buffer. Connect TikTok in Buffer first.",
+    "Buffer cevap vermedi; gönderi çıkmış olabilir. TikTok hesabına bak, çıkmadıysa yeniden planla.": "Buffer did not answer; the post may have gone out. Check TikTok and reschedule it if it did not.",
+    "Buffer hatası: :message": "Buffer error: :message",
+    "Buffer anahtarı geçersiz; Yönetim › TikTok'a yenisini yapıştır.": "The Buffer key is invalid; paste a new one in Management › TikTok."
 }

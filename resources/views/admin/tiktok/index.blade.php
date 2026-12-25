@@ -6,7 +6,7 @@
     $btn = 'inline-flex items-center justify-center gap-2 rounded-xl bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800';
     $tt = 'inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-sm ring-2 ring-[#25F4EE]/60 transition hover:bg-slate-800';
     $public = $privacy !== null && in_array('PUBLIC_TO_EVERYONE', $privacy, true) && !\App\Services\TikTok::paused();
-    $steps = [[__('Uygulama'), $hasApp], [__('Alan adı'), (bool) $verifyFiles], [__('Hesap'), $connected], [__('Herkese açık'), $public]];
+    $steps = $buffer ? [[__('Buffer'), true], [__('Herkese açık'), true]] : [[__('Uygulama'), $hasApp], [__('Alan adı'), (bool) $verifyFiles], [__('Hesap'), $connected], [__('Herkese açık'), $public]];
     $copy = fn (string $text) => '<div class="mt-2 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200"><code class="min-w-0 flex-1 truncate text-xs text-slate-700">' . e($text) . '</code><button type="button" class="shrink-0 text-xs font-semibold text-brand-900 hover:underline" onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent); this.textContent = ' . e(json_encode(__('Kopyalandı ✓'))) . '">' . e(__('Kopyala')) . '</button></div>';
 @endphp
 
@@ -25,14 +25,16 @@
         <div class="flex flex-wrap items-start justify-between gap-6">
             <div>
                 <p class="text-xs font-bold uppercase tracking-[0.18em] text-white/60">{{ __('TikTok paylaşımları') }}</p>
-                <p class="mt-1 text-2xl font-extrabold tracking-tight">{{ $connected ? ($account ?: __('Bağlı')) : __('Henüz bağlı değil') }}</p>
+                <p class="mt-1 text-2xl font-extrabold tracking-tight">{{ $buffer ? ($bufferAccount ?: __('Bağlı')) : ($connected ? ($account ?: __('Bağlı')) : __('Henüz bağlı değil')) }}</p>
                 <p class="mt-1 max-w-xl text-sm text-white/80">
-                    @if (!$connected)
+                    @if ($buffer)
+                        {{ __('Paylaşımlar Buffer üzerinden saatinde, herkese açık gidiyor.') }}
+                    @elseif (!$connected)
                         {{ __('Aşağıdaki adımları tamamla; sonra planlı TikTok paylaşımları kendiliğinden gider.') }}
                     @elseif ($public)
                         {{ __('Paylaşımlar herkese açık gidiyor.') }}
                     @elseif ($privacy !== null)
-                        {{ __('TikTok uygulaman henüz onaylanmadı: TikTok gönderileri sırada bekliyor, onay gelince kendiliğinden gider.') }}
+                        {{ __('TikTok, kendi uygulamamıza herkese açık paylaşım izni vermiyor: gönderiler sırada bekliyor. Aşağıya Buffer anahtarını yapıştırınca gider.') }}
                     @endif
                 </p>
             </div>
@@ -53,7 +55,33 @@
         </div>
     @endif
 
-    <h2 class="mt-10 text-sm font-bold uppercase tracking-wide text-slate-500">{{ __('Ayarlar') }}</h2>
+    {{-- BUFFER: herkese açık paylaşımın yolu --}}
+    <x-admin.card class="mt-6 p-6">
+        <h3 class="text-sm font-semibold text-slate-900">{{ __('Buffer (ücretsiz)') }}</h3>
+        @if ($buffer)
+            <p class="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
+                <span class="size-2 rounded-full bg-emerald-500"></span>{{ $bufferAccount ? __('Bağlı: :name', ['name' => $bufferAccount]) : __('Bağlı') }}
+            </p>
+            <form method="POST" action="{{ route('tiktok.buffer.disconnect') }}" class="mt-3" data-confirm="{{ __('Buffer bağlantısı kaldırılsın mı? Planlı TikTok paylaşımları gitmez, bekler.') }}">
+                @csrf @method('DELETE')
+                <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">{{ __('Bağlantıyı kaldır') }}</button>
+            </form>
+        @else
+            <ol class="mt-2 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-slate-500">
+                <li><a href="https://publish.buffer.com/settings/api" target="_blank" rel="noopener" class="underline">publish.buffer.com › Settings › API</a> {{ __('sayfasında yeni bir anahtar oluştur ve kopyala.') }}</li>
+                <li>{{ __('Buraya yapıştır; TikTok hesabını panel kendisi bulur.') }}</li>
+            </ol>
+            <form method="POST" action="{{ route('tiktok.buffer') }}" class="mt-3 space-y-3">
+                @csrf @method('PUT')
+                <x-admin.input name="buffer_key" type="password" :label="__('Buffer anahtarı')" required autocomplete="new-password" :hint="__('Şifreli saklanır, bir daha gösterilmez.')" />
+                <button type="submit" class="{{ $btn }}">{{ __('Kaydet ve bağla') }}</button>
+            </form>
+        @endif
+    </x-admin.card>
+
+    {{-- ESKİ YOL: kendi TikTok uygulamamız (Buffer varken gerekmez) --}}
+    <details class="mt-10">
+    <summary class="cursor-pointer text-sm font-bold uppercase tracking-wide text-slate-500">{{ __('Kendi TikTok uygulamamız (Buffer varken gerekmez)') }}</summary>
     <div class="mt-3 grid gap-6 lg:grid-cols-3">
         {{-- 1. UYGULAMA --}}
         <x-admin.card class="p-6">
@@ -136,4 +164,5 @@
             <li>{{ __('Panelde bağlanma ve paylaşmayı gösteren kısa bir ekran videosu') }}</li>
         </ul>
     </x-admin.card>
+    </details>
 @endsection
