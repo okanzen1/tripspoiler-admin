@@ -68,7 +68,8 @@
             </div>
         </div>
 
-        <nav data-side-nav class="flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-4 pb-6 text-sm lg:collapsed:space-y-1.5 lg:collapsed:px-3 lg:collapsed:[scrollbar-width:none]">
+        <nav data-side-nav class="flex min-h-0 flex-1 flex-col text-sm">
+        <div class="min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-4 pb-4 lg:collapsed:space-y-1.5 lg:collapsed:px-3 lg:collapsed:[scrollbar-width:none]">
             {{-- ANALİTİK grubu: Genel bakış, İçerik performansı, Search Console. Hep kapalı başlar; sadece başlığa tıklanınca açılır (hatırlanmaz).
                  Başlık sadece aç/kapa yapar (sayfa açmaz).
                  Dar menüde başlık gizlenir, alt menüler ikon olarak görünür --}}
@@ -207,12 +208,16 @@
             <x-admin.nav-link route="subscribers.index" :match="['subscribers.*']" :label="__('Blog aboneleri')">
                 <path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4Z" /><path d="M8 9h8M8 13h5" />
             </x-admin.nav-link>
+        </div>
 
+            {{-- Yönetim: menü kaysa da altta sabit --}}
             @can('admin')
+                <div class="shrink-0 border-t border-white/10 px-4 py-3 lg:collapsed:px-3">
                 <x-admin.nav-link route="management.index" :todo="\App\Support\TranslationTodo::area('management')" :seo="\App\Support\ContentTodo::area('management')" :match="['management.*', 'users.*', 'roles.*', 'locations.*', 'countries.*', 'cities.*', 'partners.*', 'hotel-firms.*', 'shop-sellers.*', 'pages.*', 'translations.index', 'redirects.*', 'media-trash.*', 'site-settings.*', 'features.*', 'steps.*', 'blog-section.*', 'section-texts.*', 'social-media.*']" :label="__('Yönetim')" :badge="array_sum(\Illuminate\Support\Arr::except(\App\Support\MissingImages::cityBanners(), ['activities', 'hotels']))" :badge-title="__('şehrin sayfa resmi eksik')">
                     <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.32 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
                 </x-admin.nav-link>
+                </div>
             @endcan
             <script>
                 // Açılır gruplar (Analitik, Tanıtım, Talepler): hep kapalı başlar, sadece tıklayınca açılır / kapanır
