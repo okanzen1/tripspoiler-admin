@@ -89,6 +89,12 @@ class TranslationsWork extends Command
 
             return ['done', 0];
         }
+        // toplu sıradaki yönlendirilmiş (arşiv) blog yazısı çevrilmez
+        if ($model instanceof \App\Models\Blog && (int) $row->priority === TranslationQueue::BULK && empty(json_decode((string) $row->forced_locales, true)) && $model->isRetired()) {
+            TranslationQueue::complete($row);
+
+            return ['done', 0];
+        }
 
         $forced = json_decode((string) $row->forced_locales, true) ?: [];
         $targets = \App\Models\Language::targets()->pluck('code')->all();

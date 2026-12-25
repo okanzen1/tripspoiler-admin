@@ -153,6 +153,13 @@ class TranslationQueue
             }
         }
 
+        // toplu sıra yönlendirilmiş (arşiv) blog yazılarını (SSS'leriyle) almaz; elle istenen çeviri alır
+        if ($priority === self::BULK && $targets) {
+            foreach (\App\Models\Blog::retired() as $id => $to) {
+                unset($targets['blog:' . $id]);
+            }
+        }
+
         $now = now();
         $rows = [];
         foreach (array_keys($targets) as $key) {

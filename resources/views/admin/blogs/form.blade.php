@@ -39,6 +39,15 @@
 @endsection
 
 @section('content')
+    @if ($editing && ($retiredTo = \App\Models\Blog::retired()[$blog->id] ?? null) && !$blog->active)
+        <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 px-5 py-3.5 text-sm text-slate-600 ring-1 ring-slate-200">
+            <p>{{ __('Yönlendirildi') }} → <strong class="font-semibold text-slate-800">{{ $retiredTo }}</strong> · {{ __('Bu yazı bilerek yayından kaldırıldı (arşiv); toplu yayına alma ve çeviri atlar.') }}</p>
+            <form method="POST" action="{{ route('blogs.unretire', $blog) }}" data-confirm="{{ __('Bu yazı yönlendirilmiş; yayına alırsan yönlendirme kaldırılsın mı?') }}" data-confirm-button="{{ __('Evet, kaldır ve yayına al') }}">
+                @csrf @method('PATCH')
+                <button type="submit" class="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-100">{{ __('Yayına al') }}</button>
+            </form>
+        </div>
+    @endif
     @if ($editing)
         <x-admin.translation-bar type="blog" :model="$blog" />
 

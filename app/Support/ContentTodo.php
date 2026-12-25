@@ -132,7 +132,8 @@ class ContentTodo
             ]);
         }
 
-        foreach (Blog::latest('id')->get() as $m) {
+        // yönlendirilmiş (arşiv) yazılar eksik sayılmaz
+        foreach (Blog::notRetired()->latest('id')->get() as $m) {
             $add('blog', $m, route('blogs.edit', $m), self::en($m, 'title') ?: '#' . $m->id, [
                 __('SEO başlığı') => self::filled($m, 'meta_title'),
                 __('SEO açıklaması') => self::filled($m, 'meta_description'),

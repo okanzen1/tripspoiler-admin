@@ -11,6 +11,25 @@ class Redirect extends Model
 {
     protected $fillable = ['from_path', 'to_path'];
 
+    /**
+     * Blog adresinden yönlendirme eklenince / silinince o yazı "Yönlendirildi / Arşiv" olur ya da çıkar (Blog::retired):
+     * yazının zaman damgası güncellenir ki çeviri ve eksik listeleri (artımlı yenileme) yeni durumu görsün.
+     */
+    protected static function booted(): void
+    {
+        $touch = function (self $redirect) {
+            foreach (array_unique([$redirect->from_path, $redirect->getOriginal('from_path')]) as $path) {
+                if (is_string($path) && preg_match('#^/[^/]+/' . Blog::SITE_PATH . '/([^/]+)$#', $path, $m)) {
+                    Blog::where('slug', $m[1])->orWhere(fn ($q) => $q->whereIn('id', Blog::where('active', false)->get(['id', 'slugs'])
+                        ->filter(fn ($b) => in_array($m[1], (array) $b->slugs, true))->pluck('id')))
+                        ->get()->each->touch();
+                }
+            }
+        };
+        static::saved($touch);
+        static::deleted($touch);
+    }
+
     protected function casts(): array
     {
         return ['last_hit_at' => 'datetime'];

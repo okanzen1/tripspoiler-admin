@@ -23,7 +23,7 @@ class MissingImages
 
     public static function blogs(): int
     {
-        return self::cached('blogs', fn () => Blog::whereNull('cover_path')->count());
+        return self::cached('blogs', fn () => Blog::whereNull('cover_path')->notRetired()->count());
     }
 
     /** Resmi olmayan mağaza ürünleri (sitede görünmezler) */

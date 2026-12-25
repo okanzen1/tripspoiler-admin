@@ -64,8 +64,11 @@ class BlogController extends Controller
                 'context' => $blog->cities->isEmpty() ? '' : 'City: ' . $blog->cities->pluck('name')->join(', '),
             ])->values();
 
+        $retired = Blog::retired();
+
         return view('admin.blogs.index', [
             'blogs' => $blogs,
+            'retired' => $retired,
             'coverJobs' => $coverJobs,
             'positions' => $positions,
             'views' => $views,
@@ -81,7 +84,9 @@ class BlogController extends Controller
             'noCoverCount' => Blog::whereNull('cover_path')->count(),
             'activeCount' => Blog::active()->count(),
             'totalCount' => Blog::count(),
-            'draftWithCoverCount' => Blog::where('active', false)->whereNotNull('cover_path')->count(),
+            // yönlendirilmiş (arşiv) taslaklar sayılmaz: bilerek kaldırıldılar
+            'draftWithCoverCount' => Blog::where('active', false)->whereNotNull('cover_path')->whereKeyNot(array_keys($retired))->count(),
+            'retiredCount' => count($retired),
         ]);
     }
 
@@ -185,8 +190,16 @@ class BlogController extends Controller
 
     public function update(BlogRequest $request, Blog $blog)
     {
-        DB::transaction(function () use ($request, $blog) {
+        $wasRetired = $blog->isRetired();
+        $kept = false;
+        DB::transaction(function () use ($request, $blog, $wasRetired, &$kept) {
             $this->fill($blog, $request);
+            // yönlendirilmiş yazı formdan sessizce yayına girmez (onaylı yol: unretire)
+            if ($wasRetired && $blog->active) {
+                $blog->active = false;
+                $blog->published_at = $blog->getOriginal('published_at');
+                $kept = true;
+            }
             $blog->save();
             $this->syncActivities($blog, $request);
             $this->syncGallery($blog, $request);
@@ -196,7 +209,8 @@ class BlogController extends Controller
             FaqSync::sync($blog->faqs(), $request->validated('faqs') ?? []);
         });
 
-        return redirect()->route('blogs.edit', $blog)->with('success', __('Değişiklikler kaydedildi.'));
+        return redirect()->route('blogs.edit', $blog)->with('success', __('Değişiklikler kaydedildi.')
+            . ($kept ? ' ' . __('Yazı yönlendirilmiş olduğu için taslakta kaldı; yayına almak için üstteki "Yayına al" düğmesini kullan.') : ''));
     }
 
     public function destroy(Blog $blog)
@@ -268,7 +282,7 @@ class BlogController extends Controller
     /** Taslaktaki bütün yazıları tek seferde yayına alır (kapaklı kapaksız; kapaksız olan sitede resim eklenince görünür) */
     public function publishAll()
     {
-        $drafts = Blog::where('active', false)->get();
+        $drafts = Blog::where('active', false)->notRetired()->get();
         $drafts->each(fn (Blog $blog) => $blog->update(['active' => true, 'published_at' => $blog->published_at ?? now()]));
 
         return back()->with('success', __(':n yazı yayına alındı.', ['n' => $drafts->count()]));
@@ -277,7 +291,7 @@ class BlogController extends Controller
     /** Taslakta olup kapak resmi olan yazıları yayına alır; kapaksızlar taslakta kalır */
     public function publishWithCover()
     {
-        $drafts = Blog::where('active', false)->whereNotNull('cover_path')->get();
+        $drafts = Blog::where('active', false)->whereNotNull('cover_path')->notRetired()->get();
         $drafts->each(fn (Blog $blog) => $blog->update(['active' => true, 'published_at' => $blog->published_at ?? now()]));
 
         return back()->with('success', __(':n yazı yayına alındı.', ['n' => $drafts->count()]));
@@ -285,12 +299,32 @@ class BlogController extends Controller
 
     public function toggle(Request $request, Blog $blog)
     {
+        // yönlendirilmiş yazı anahtarla açılmaz: onaylı "yayına al" yönlendirmeyi de kaldırır (unretire)
+        if (!$blog->active && $blog->isRetired()) {
+            $message = __('Bu yazı yönlendirilmiş; yayına almak için listedeki "Yayına al" düğmesini kullan (yönlendirme kaldırılır).');
+
+            return $request->expectsJson()
+                ? response()->json(['active' => false, 'message' => $message], 422)
+                : back()->with('error', $message);
+        }
+
         $blog->update(['active' => !$blog->active]);
         $message = __($blog->active ? '":name" yayına alındı.' : '":name" yayından kaldırıldı.', ['name' => $blog->title]);
 
         return $request->expectsJson()
             ? response()->json(['active' => $blog->active, 'message' => $message])
             : back()->with('success', $message);
+    }
+
+    /** Yönlendirilmiş (arşiv) yazıyı onayla yayına alır: adreslerinden giden yönlendirmeler silinir */
+    public function unretire(Blog $blog)
+    {
+        DB::transaction(function () use ($blog) {
+            \App\Models\Redirect::whereIn('from_path', $blog->redirectSources())->delete();
+            $blog->update(['active' => true, 'published_at' => $blog->published_at ?? now()]);
+        });
+
+        return back()->with('success', __('":name" yayına alındı, yönlendirmesi kaldırıldı.', ['name' => $blog->title]));
     }
 
     /** Listeden hızlı kapak: ChatGPT'den yapıştırılan resim düzenleme sayfasına girmeden kaydedilir */

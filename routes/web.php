@@ -189,6 +189,7 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::patch('/blog-resimlileri-yayina-al', [BlogController::class, 'publishWithCover'])->name('blogs.publish-with-cover');
     Route::patch('/aktivite-resmi-tamamlananlari-yayina-al', [\App\Http\Controllers\ActivityController::class, 'publishReady'])->name('activities.publish-ready');
     Route::patch('/blog/{blog}/durum', [BlogController::class, 'toggle'])->name('blogs.toggle');
+    Route::patch('/blog/{blog}/yonlendirmeyi-kaldir', [BlogController::class, 'unretire'])->name('blogs.unretire'); // arşiv yazıyı onayla yayına al
     Route::post('/blog/{blog}/kapak', [BlogController::class, 'cover'])->name('blogs.cover'); // listeden hızlı kapak (ChatGPT yapıştır)
 
     // Sıkça sorulan sorular

@@ -158,6 +158,7 @@ class TranslationTodo
     public static function incremental(array $current, int $since): array
     {
         $translator = app(ModelTranslator::class);
+        self::$retired = null;
         $from = now()->setTimestamp($since - 120); // saat farkı / aynı saniye payı
         $listed = collect($current)->groupBy('type');
         $touched = [];
@@ -272,10 +273,14 @@ class TranslationTodo
         return self::$index;
     }
 
+    /** Bu hesaplamada atlanan yönlendirilmiş (arşiv) blog yazıları: çevrilmeleri gerekmez (Blog::retired) */
+    private static ?array $retired = null;
+
     private static function build(): array
     {
         $translator = app(ModelTranslator::class);
         $items = [];
+        self::$retired = null;
 
         foreach (ModelTranslator::TYPES as $type => $class) {
             $states = TranslationState::where('translatable_type', (new $class)->getMorphClass())->get()->groupBy('translatable_id');
@@ -292,6 +297,11 @@ class TranslationTodo
     /** Tek kaydın listedeki satırı; çevirisi tamsa null */
     private static function itemFor(ModelTranslator $translator, string $type, $model, Collection $states): ?array
     {
+        // yönlendirilmiş (arşiv) blog yazısı ve SSS'leri çeviri listesine girmez
+        $blogId = $type === 'blog' ? $model->getKey() : ($type === 'faq' ? $model->blog_id : null);
+        if ($blogId && isset((self::$retired ??= \App\Models\Blog::retired())[$blogId])) {
+            return null;
+        }
         $status = $translator->status($model, $states->pluck('source_hash', 'locale'));
         $missing = array_keys(array_filter($status, fn ($state) => $state !== 'ok'));
         $pending = count($missing);

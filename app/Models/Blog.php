@@ -111,6 +111,61 @@ class Blog extends Model
     }
 
     /**
+     * "Yönlendirildi / Arşiv": bilerek yayından kaldırılıp adresi (İngilizce ya da herhangi bir dildeki) başka sayfaya
+     * 301 ile yönlendirilmiş taslaklar. "Resmi olanları yayına al", çeviri ve eksik listeleri bunları atlar; elle yayına
+     * almak onaylıdır ve yönlendirmeyi kaldırır (BlogController::unretire).
+     *
+     * @return array<int, string>  yazı numarası → yönlendirmenin hedefi
+     */
+    public static function retired(): array
+    {
+        $targets = [];
+        foreach (Redirect::where('from_path', 'like', '%/' . self::SITE_PATH . '/%')->get(['from_path', 'to_path']) as $redirect) {
+            if (preg_match('#^/[^/]+/' . self::SITE_PATH . '/([^/]+)$#', $redirect->from_path, $m)) {
+                $targets[$m[1]] ??= $redirect->to_path;
+            }
+        }
+        if (!$targets) {
+            return [];
+        }
+
+        $retired = [];
+        foreach (static::where('active', false)->get(['id', 'slug', 'slugs']) as $blog) {
+            foreach ([$blog->slug, ...array_values((array) $blog->slugs)] as $slug) {
+                if (filled($slug) && isset($targets[$slug])) {
+                    $retired[$blog->id] = $targets[$slug];
+                    break;
+                }
+            }
+        }
+
+        return $retired;
+    }
+
+    /** Yönlendirilmiş (arşiv) taslakları dışarıda bırakır */
+    public function scopeNotRetired(Builder $query): void
+    {
+        $query->whereKeyNot(array_keys(self::retired()));
+    }
+
+    public function isRetired(): bool
+    {
+        return !$this->active && isset(self::retired()[$this->id]);
+    }
+
+    /** Bu yazının adreslerinden (her dil) başka sayfaya giden yönlendirmelerin kaynak yolları */
+    public function redirectSources(): array
+    {
+        $slugs = array_filter([$this->slug, ...array_values((array) $this->slugs)]);
+
+        return Redirect::query()->where(function ($q) use ($slugs) {
+            foreach ($slugs as $slug) {
+                $q->orWhere('from_path', 'like', '%/' . self::SITE_PATH . '/' . $slug);
+            }
+        })->pluck('from_path')->filter(fn ($p) => preg_match('#^/[^/]+/' . self::SITE_PATH . '/([^/]+)$#', $p, $m) && in_array($m[1], $slugs, true))->values()->all();
+    }
+
+    /**
      * @param  'sm'|null  $size  liste için küçük kopya
      */
     public function coverUrl(?string $size = null): ?string

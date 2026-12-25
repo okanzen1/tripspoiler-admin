@@ -54,8 +54,9 @@
                 </button>
             </form>
         @endif
-        @if ($totalCount > $activeCount)
-            <form class="contents" method="POST" action="{{ route('blogs.publish-all') }}" data-confirm="{{ __('Taslaktaki :n yazının hepsi yayına alınsın mı? Kapaksız olanlar resim eklenene kadar sitede görünmez.', ['n' => $totalCount - $activeCount]) }}">
+        @php $openDrafts = $totalCount - $activeCount - $retiredCount; // yönlendirilmiş (arşiv) yazılar hariç @endphp
+        @if ($openDrafts > 0)
+            <form class="contents" method="POST" action="{{ route('blogs.publish-all') }}" data-confirm="{{ __('Taslaktaki :n yazının hepsi yayına alınsın mı? Kapaksız olanlar resim eklenene kadar sitede görünmez.', ['n' => $openDrafts]) }}">
                 @csrf @method('PATCH')
                 <button type="submit" class="group flex h-full min-h-[4.5rem] w-full items-center gap-3 rounded-2xl bg-white p-3 pr-5 text-left shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-emerald-200">
                     <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>
@@ -63,7 +64,7 @@
                         <span class="block text-sm font-semibold text-slate-900">{{ __('Tüm taslakları yayına aç') }}</span>
                         <span class="block text-xs text-slate-500">{{ __('Kapaksızlar resim eklenene kadar görünmez') }}</span>
                     </span>
-                    <span class="text-2xl font-bold tabular-nums text-emerald-600">{{ $totalCount - $activeCount }}</span>
+                    <span class="text-2xl font-bold tabular-nums text-emerald-600">{{ $openDrafts }}</span>
                 </button>
             </form>
         @endif
@@ -125,7 +126,11 @@
                                                 @if ($blog->kind === 'news')
                                                     <span class="rounded-md bg-sky-50 px-1.5 py-0.5 font-semibold text-sky-700 ring-1 ring-sky-200" title="{{ __('Sitede Travel News\'te görünür') }}">{{ __('Haber') }}</span>
                                                 @endif
-                                                <x-admin.todo-pill type="blog" :id="$blog->id" />
+                                                @if (isset($retired[$blog->id]))
+                                                    <span class="rounded-md bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-500 ring-1 ring-slate-200" title="{{ __('Bilerek yayından kaldırıldı ve adresi başka sayfaya yönlendirildi (arşiv). Toplu yayına alma ve çeviri bu yazıyı atlar.') }}">{{ __('Yönlendirildi') }} → {{ $retired[$blog->id] }}</span>
+                                                @else
+                                                    <x-admin.todo-pill type="blog" :id="$blog->id" />
+                                                @endif
                                                 @unless ($blog->cover_path)
                                                     <a data-image-gone href="{{ route('blogs.edit', $blog) }}" class="rounded-md bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100">{{ __('Resim eksik') }}</a>
                                                 @endunless
@@ -147,7 +152,15 @@
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-600">{{ $blog->published_at?->locale(app()->getLocale())->translatedFormat('j M Y') ?? '—' }}</td>
                                 <td class="px-6 py-3 text-right font-semibold tabular-nums text-slate-900">{{ number_format($views[$blog->id] ?? 0, 0, ',', '.') }}</td>
                                 <td class="px-6 py-3">
-                                    <x-admin.toggle :action="route('blogs.toggle', $blog)" :active="$blog->active" :label="__(':name yayında', ['name' => $blog->title])" />
+                                    @if (isset($retired[$blog->id]))
+                                        {{-- arşiv: anahtar yok; onaylı yayına alma yönlendirmeyi de kaldırır --}}
+                                        <form method="POST" action="{{ route('blogs.unretire', $blog) }}" data-confirm="{{ __('Bu yazı yönlendirilmiş; yayına alırsan yönlendirme kaldırılsın mı?') }}" data-confirm-button="{{ __('Evet, kaldır ve yayına al') }}">
+                                            @csrf @method('PATCH')
+                                            <button type="submit" class="whitespace-nowrap rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-slate-700">{{ __('Yayına al') }}</button>
+                                        </form>
+                                    @else
+                                        <x-admin.toggle :action="route('blogs.toggle', $blog)" :active="$blog->active" :label="__(':name yayında', ['name' => $blog->title])" />
+                                    @endif
                                     @if ($blog->active && !$blog->cover_path)
                                         <span data-image-gone class="mt-1 block whitespace-nowrap text-[11px] font-semibold text-amber-600" title="{{ __('Resim eklenince sitede kendiliğinden görünür') }}">{{ __('Resim yok · sitede görünmüyor') }}</span>
                                     @endif
