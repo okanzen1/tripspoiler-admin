@@ -54,12 +54,24 @@ class ContentTodo
         StaleCache::invalidate(self::CACHE);
     }
 
-    /** Zamanlayıcıdan: eskimişse yeniden hesapla */
+    /** Değişiklik olsa da en fazla bu kadar saniyede bir yeniden hesaplanır (toplu çeviri kayıtları sürekli kaydediyor) */
+    public const MIN_INTERVAL = 600;
+
+    /** Zamanlayıcıdan: eskimişse yeniden hesapla (2026-12-25: en fazla 10 dakikada bir; --force hemen) */
     public static function refresh(bool $force = false): bool
     {
         self::$items = null;
+        $built = (int) rescue(fn () => \Illuminate\Support\Facades\Cache::get(self::CACHE . ':built', 0), 0, false);
+        if (!$force && $built > now()->getTimestamp() - self::MIN_INTERVAL && \Illuminate\Support\Facades\Cache::has(self::CACHE)) {
+            return false;
+        }
+        $started = now()->getTimestamp();
+        $done = StaleCache::refresh(self::CACHE, fn () => self::safeBuild(), $force);
+        if ($done) {
+            \Illuminate\Support\Facades\Cache::forever(self::CACHE . ':built', $started);
+        }
 
-        return StaleCache::refresh(self::CACHE, fn () => self::safeBuild(), $force);
+        return $done;
     }
 
     private static function safeBuild(): array

@@ -15,11 +15,12 @@ use Illuminate\Support\Facades\Http;
  *     böylece ziyaretçi 1-2 sn'lik hazırlanmamış sayfaya değil 0,3 sn'lik hazır sayfaya denk gelir.
  *     Hazır olan sayfa için istek ucuzdur (~0,3 sn). Ziyaret sayımına girmez (sayım sayfadaki betikle yapılır).
  *  3) Arama dizinini her dil için hazırlatır (ilk arama ~1 sn sürmesin).
- * Zamanlayıcı: 10 dk'da bir (routes/console.php).
+ * Zamanlayıcı: 30 dk'da bir, YALNIZCA 1. adım (routes/console.php). 2026-12-25: sayfa hazırlama sitenin page-cache:warm'ına
+ * bırakıldı (ikisi aynı sayfaları iki kez hazırlıyor, işlemciyi dolduruyordu); 2. ve 3. adım yalnızca elle: --warm.
  */
 class SiteCacheRefresh extends Command
 {
-    protected $signature = 'site:cache-refresh {--top=120 : En çok ziyaret edilen kaç sayfa hazırlansın}';
+    protected $signature = 'site:cache-refresh {--warm : Sayfaları ve arama dizinini de hazırla (elle; zamanlayıcı yapmaz)} {--top=120 : --warm ile: en çok ziyaret edilen kaç sayfa hazırlansın}';
 
     protected $description = 'Bekleyen site değişikliklerini yansıtır ve çok ziyaret edilen sayfaları önceden hazırlar';
 
@@ -29,6 +30,11 @@ class SiteCacheRefresh extends Command
     public function handle(): int
     {
         $flushed = SiteCache::flushPending();
+        if (!$this->option('warm')) {
+            $this->info($flushed ? 'Bekleyen değişiklikler yansıtıldı (sayfaları sitenin page-cache:warm\'ı hazırlar).' : 'Bekleyen değişiklik yok.');
+
+            return self::SUCCESS;
+        }
 
         $base = rtrim((string) config('site.url'), '/');
         $paths = Language::active()->pluck('code')->map(fn ($code) => '/' . $code)

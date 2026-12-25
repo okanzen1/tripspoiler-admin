@@ -36,10 +36,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('admin', fn (User $user) => $user->isAdmin());
 
         // "Çevirisi unutulanlar" sayaçları: içerik, çeviri ya da dil değişince yeniden hesaplanır (App\Support\TranslationTodo)
-        foreach ([...array_values(\App\Services\Translation\ModelTranslator::TYPES), \App\Models\TranslationState::class, \App\Models\Language::class] as $class) {
+        foreach ([...array_values(\App\Services\Translation\ModelTranslator::TYPES), \App\Models\TranslationState::class] as $class) {
             $class::saved(fn () => \App\Support\TranslationTodo::forget());
             $class::deleted(fn () => \App\Support\TranslationTodo::forget());
         }
+        // Dil değişince bütün kayıtların durumu değişir: liste baştan hesaplanır (diğerleri artımlı, App\Support\TranslationTodo::refresh)
+        \App\Models\Language::saved(fn () => \App\Support\TranslationTodo::forgetAll());
+        \App\Models\Language::deleted(fn () => \App\Support\TranslationTodo::forgetAll());
 
         // Sitenin hazır sayfaları: sitede görünen içerik değişince tazelenir (App\Support\SiteCache)
         \App\Support\SiteCache::register();

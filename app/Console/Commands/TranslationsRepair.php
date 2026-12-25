@@ -8,7 +8,9 @@ use App\Support\TranslationQueue;
 use App\Support\TranslationThrottle;
 use App\Support\TranslationTodo;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use App\Models\TranslationState;
 
 /**
  * Çeviri sırasını onarır ve baştan kurar. Kaç kez çalıştırılırsa çalıştırılsın aynı sonucu verir (her kayıt sırada bir kez).
@@ -19,11 +21,24 @@ use Illuminate\Support\Facades\DB;
  *  3. Sitenin kuralına göre (SiteCompleteness = sitedeki Translated::isComplete) çevirisi eksik / yarım / İngilizce kalmış
  *     her kayıt bir kez sıraya alınır (SSS'ler kaydıyla birlikte).
  *
- * --sweep: zamanlayıcının 10 dakikalık hafif taraması (hazır listeden; "olmadı" satırlarını yalnızca İngilizce değiştiyse döndürür).
+ * --sweep: zamanlayıcının hafif taraması (hazır listeden; "olmadı" satırlarını yalnızca İngilizce değiştiyse döndürür).
+ *   2026-12-25: ARTIMLI — yalnızca son taramadan sonra değişen kayıtlar (updated_at / çeviri durumu translated_at).
+ *   Eskiden 10 dakikada bir bütün listeyi ve 2.000 "olmadı" satırını baştan tarıyordu (Hostinger: 123% CPU).
+ * Günde bir (gece 04:20 taraması) bütün kayıtlar baştan (artımlıda kaçan bir şey kalmasın); gece atlandıysa son tam
+ *   tarama 26 saati geçince ilk taramada. --sweep --full: hemen tam tarama.
+ * Elle (seçeneksiz) çalıştırma eskisi gibi: her şey baştan.
  */
 class TranslationsRepair extends Command
 {
-    protected $signature = 'translations:repair {--sweep : Hafif tarama (zamanlayıcı)}';
+    protected $signature = 'translations:repair {--sweep : Hafif, artımlı tarama (zamanlayıcı)} {--full : --sweep ile: bütün kayıtlar baştan (günde bir)}';
+
+    /** Son tarama / son tam tarama anı (artımlı tarama bundan sonra değişenlere bakar) */
+    public const LAST_SWEEP = 'translations:sweep:last';
+
+    public const LAST_FULL = 'translations:sweep:full';
+
+    /** Tam taramanın sessiz saati (gece 04:20) */
+    public const FULL_HOUR = 4;
 
     protected $description = 'Çeviri sırasını onarır: tekrarlı işleri siler, çevirisi eksik her kaydı bir kez sıraya alır';
 
@@ -35,6 +50,31 @@ class TranslationsRepair extends Command
             return self::FAILURE;
         }
         $sweep = (bool) $this->option('sweep');
+        $started = now()->getTimestamp();
+        $lastSweep = (int) Cache::get(self::LAST_SWEEP, 0);
+        $lastFull = (int) Cache::get(self::LAST_FULL, 0);
+        // Artımlı: zamanlayıcının taramasında. Tam tarama günde bir: sessiz saatte (04:xx) son tam tarama 12 saatten
+        // eskiyse ya da (gece atlandıysa) 26 saatten eskiyse
+        $hour = (int) now()->format('G');
+        $fullDue = !$lastFull || $lastFull < $started - 26 * 3600 || ($hour === self::FULL_HOUR && $lastFull < $started - 12 * 3600);
+        $incremental = $sweep && !$this->option('full') && $lastSweep && !$fullDue;
+
+        if ($incremental) {
+            $changed = self::changedSince($lastSweep);
+            $stale = DB::table('translation_queue')->whereNotNull('reserved_at')
+                ->where('reserved_at', '<', now()->subMinutes(TranslationQueue::STALE_RESERVATION))->update(['reserved_at' => null]);
+            // hazır liste (panel:refresh-counters artımlı yeniler); yalnızca değişen kayıtlar ve onların SSS'leri
+            $keys = TranslationTodo::all()
+                ->filter(fn ($item) => isset($changed[$item['type'] . ':' . $item['id']]) || (($item['parent'] ?? null) && isset($changed[$item['parent']])))
+                ->map(fn ($item) => $item['parent'] ?? $item['type'] . ':' . $item['id'])->unique()->values()->all();
+            $revived = TranslationQueue::reviveChanged(fn ($model) => $translator->hash($model), $changed);
+            $queued = $keys ? TranslationQueue::pushKeys($keys, TranslationQueue::BULK, revive: false) : 0;
+            Cache::forever(self::LAST_SWEEP, $started);
+            $status = TranslationQueue::status();
+            $this->line('Artımlı tarama: değişen ' . count($changed) . " kayıt, sıraya {$queued}, tekrar {$revived}, yarıda kalan {$stale}; sırada {$status['pending']}, olmadı {$status['failed']}");
+
+            return self::SUCCESS;
+        }
 
         [$converted, $deletedJobs] = $this->convertLegacyJobs();
         $locks = DB::table('cache_locks')->where('key', 'like', '%laravel_unique_job%TranslateModel%')->delete();
@@ -42,16 +82,19 @@ class TranslationsRepair extends Command
         $stale = DB::table('translation_queue')->whereNotNull('reserved_at')
             ->where('reserved_at', '<', now()->subMinutes(TranslationQueue::STALE_RESERVATION))->update(['reserved_at' => null]);
 
-        $sweep ? TranslationTodo::refresh() : TranslationTodo::refresh(force: true);
+        // tam tarama: liste de baştan hesaplanır (günde bir)
+        TranslationTodo::refresh(force: true);
         $items = TranslationTodo::all();
         // SSS kaydıyla birlikte çevrilir: kaydın anahtarı
         $keys = $items->map(fn ($item) => $item['parent'] ?? $item['type'] . ':' . $item['id'])->unique()->values()->all();
         $revived = TranslationQueue::reviveChanged(fn ($model) => $translator->hash($model));
         $queued = TranslationQueue::pushKeys($keys, TranslationQueue::BULK, revive: !$sweep);
+        Cache::forever(self::LAST_SWEEP, $started);
+        Cache::forever(self::LAST_FULL, $started);
 
         $status = TranslationQueue::status();
         if ($sweep) {
-            $this->line("Tarama: eksik {$items->count()} kayıt, sırada {$status['pending']}, olmadı {$status['failed']}"
+            $this->line("Tam tarama: eksik {$items->count()} kayıt, sırada {$status['pending']}, olmadı {$status['failed']}"
                 . ($deletedJobs ? ", eski iş silindi {$deletedJobs}" : ''));
 
             return self::SUCCESS;
@@ -72,6 +115,27 @@ class TranslationsRepair extends Command
             : 'Tahmini bitiş: henüz hız ölçülmedi (ilk saatten sonra panelde görünür; tahmini saatte ~60–80 kayıt)');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Son taramadan sonra değişen (kaydedilen ya da çevirisi kaydedilen) kayıtlar: ["blog:12" => true, …]
+     *
+     * @return array<string, true>
+     */
+    public static function changedSince(int $since): array
+    {
+        $from = now()->setTimestamp($since - 120); // aynı saniye / saat farkı payı
+        $changed = [];
+        foreach (ModelTranslator::TYPES as $type => $class) {
+            $model = new $class;
+            $ids = $model->usesTimestamps() ? $class::query()->where($model->getUpdatedAtColumn(), '>=', $from)->pluck($model->getKeyName())->all() : [];
+            $ids = array_merge($ids, TranslationState::where('translatable_type', $model->getMorphClass())->where('translated_at', '>=', $from)->distinct()->pluck('translatable_id')->all());
+            foreach ($ids as $id) {
+                $changed[$type . ':' . $id] = true;
+            }
+        }
+
+        return $changed;
     }
 
     /**

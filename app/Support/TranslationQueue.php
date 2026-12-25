@@ -260,10 +260,17 @@ class TranslationQueue
     }
 
     /** Otomatik tarama: "olmadı" satırı İngilizce değiştiyse yeniden denenir */
-    public static function reviveChanged(callable $hashOf): int
+    public static function reviveChanged(callable $hashOf, ?array $only = null): int
     {
         $revived = 0;
         foreach (DB::table('translation_queue')->where('status', 'failed')->limit(2000)->get() as $row) {
+            // hata ile biten (Google değil kayıt sorunu) satır da 1 gün sonra bir kez daha denenir
+            $old = $row->source_hash === null && Carbon::parse($row->updated_at)->lt(now()->subDay());
+            // artımlı tarama ($only: son taramadan sonra değişen kayıtlar "tür:numara" => true): değişmeyen kaydın
+            // İngilizcesi de değişmemiştir, parmak izi hesaplanmaz (eskiden her 10 dk'da 2.000 kayıt tek tek açılıyordu)
+            if (!$old && ($row->source_hash === null || ($only !== null && !isset($only[$row->type . ':' . $row->record_id])))) {
+                continue;
+            }
             $class = ModelTranslator::TYPES[$row->type] ?? null;
             $model = $class ? $class::find($row->record_id) : null;
             if (!$model) {
@@ -271,8 +278,6 @@ class TranslationQueue
 
                 continue;
             }
-            // hata ile biten (Google değil kayıt sorunu) satır da 1 gün sonra bir kez daha denenir
-            $old = $row->source_hash === null && Carbon::parse($row->updated_at)->lt(now()->subDay());
             if ($old || ($row->source_hash !== null && $row->source_hash !== $hashOf($model))) {
                 DB::table('translation_queue')->where('id', $row->id)->update(['status' => 'pending', 'attempts' => 0, 'last_error' => null, 'source_hash' => null, 'available_at' => now(), 'updated_at' => now()]);
                 $revived++;

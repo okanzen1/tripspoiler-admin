@@ -17,4 +17,10 @@ return [
         'attraction' => '/{locale}/attractions/{slug}',
         'shop' => '/{locale}/shop/{slug}',
     ],
+
+    // Sunucu yükü koruması (App\Support\ServerLoad): 1 dakikalık yük ortalaması bunu geçerse ağır arka plan işleri
+    // (çeviri, sayfa hazırlama, eşleştirme…) o tur atlanır. 0 = koruma kapalı. Hostinger hesabı ~1–2 çekirdek.
+    'load_limit' => (float) env('SERVER_LOAD_LIMIT', 6),
+    // Yük hiç düşmezse işler sonsuza dek beklemesin: bu kadar dakika üst üste atlanan iş bir kez yine de çalışır
+    'load_max_skip_minutes' => (int) env('SERVER_LOAD_MAX_SKIP', 30),
 ];

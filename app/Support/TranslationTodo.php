@@ -16,6 +16,15 @@ class TranslationTodo
 {
     private const CACHE = 'translation-todo';
 
+    /** Listenin son hesaplandığı an (artımlı yenileme bundan sonra değişenlere bakar) */
+    private const BUILT = 'translation-todo:built';
+
+    /** Dil eklendi / değişti: bir sonraki yenileme baştan (bütün kayıtların durumu değişir) */
+    private const FULL = 'translation-todo:full';
+
+    /** Baştan hesaplama en geç bu kadar saniyede bir (artımlıda kaçan bir şey kalmasın) */
+    public const FULL_EVERY = 86400;
+
     /** Menüdeki yerler → kayıt türleri */
     public const AREAS = [
         'activities' => ['activity'],
@@ -95,13 +104,95 @@ class TranslationTodo
         StaleCache::invalidate(self::CACHE);
     }
 
-    /** Zamanlayıcıdan: eskimişse yeniden hesapla */
+    /** Dil eklendi / silindi: bütün kayıtların durumu değişir, bir sonraki yenileme baştan hesaplar */
+    public static function forgetAll(): void
+    {
+        rescue(fn () => \Illuminate\Support\Facades\Cache::forever(self::FULL, true), null, false);
+        self::forget();
+    }
+
+    /**
+     * Zamanlayıcıdan: eskimişse yeniden hesapla. 2026-12-25: eskiden her değişiklikte 27 bin kaydın HEPSİ baştan
+     * taranıyordu; toplu çeviri her dakika kayıt kaydettiği için panel:refresh-counters dakikada bir tam tarama yapıyor,
+     * sunucunun işlemcisini tek başına %100'e çıkarıyordu (Hostinger: 138% CPU). Artık yalnızca son hesaplamadan sonra
+     * değişen kayıtlara bakılır (updated_at + çeviri durumu translated_at); baştan hesaplama günde bir, dil değişince
+     * ya da --force ile.
+     */
     public static function refresh(bool $force = false): bool
     {
         self::$items = self::$all = self::$queued = self::$index = null;
         self::$counts = [];
+        $cache = \Illuminate\Support\Facades\Cache::store();
+        $built = (int) rescue(fn () => $cache->get(self::BUILT, 0), 0, false);
+        $started = now()->getTimestamp();
 
-        return StaleCache::refresh(self::CACHE, fn () => self::safeBuild(), $force);
+        $full = $force || !$built || $built < $started - self::FULL_EVERY || $cache->has(self::FULL) || !$cache->has(self::CACHE);
+        if ($full) {
+            $cache->forget(self::FULL);
+            StaleCache::refresh(self::CACHE, fn () => self::safeBuild(), true);
+            $cache->forever(self::BUILT, $started);
+
+            return true;
+        }
+
+        $done = StaleCache::refresh(self::CACHE, function () use ($cache, $built) {
+            try {
+                return self::incremental((array) $cache->get(self::CACHE, []), $built);
+            } catch (Throwable $e) {
+                report($e);
+
+                return self::safeBuild();
+            }
+        });
+        if ($done) {
+            $cache->forever(self::BUILT, $started);
+        }
+
+        return $done;
+    }
+
+    /**
+     * Artımlı yenileme: listedeki eski değerler korunur, yalnızca $since'ten (biraz pay bırakarak) sonra değişen,
+     * çevirisi kaydedilen ya da silinen kayıtlar yeniden hesaplanır.
+     */
+    public static function incremental(array $current, int $since): array
+    {
+        $translator = app(ModelTranslator::class);
+        $from = now()->setTimestamp($since - 120); // saat farkı / aynı saniye payı
+        $listed = collect($current)->groupBy('type');
+        $touched = [];
+        $fresh = [];
+
+        foreach (ModelTranslator::TYPES as $type => $class) {
+            $model = new $class;
+            $ids = $model->usesTimestamps() ? $class::query()->where($model->getUpdatedAtColumn(), '>=', $from)->pluck($model->getKeyName())->all() : [];
+            $ids = array_merge($ids, TranslationState::where('translatable_type', $model->getMorphClass())->where('translated_at', '>=', $from)->distinct()->pluck('translatable_id')->all());
+            // listede olup silinen kayıtlar
+            $inList = $listed->get($type, collect())->pluck('id')->unique()->values();
+            foreach ($inList->chunk(1000) as $chunk) {
+                $exists = $class::query()->whereIn($model->getKeyName(), $chunk->all())->pluck($model->getKeyName())->flip();
+                foreach ($chunk as $id) {
+                    if (!isset($exists[$id])) {
+                        $touched[$type . ':' . $id] = true;
+                    }
+                }
+            }
+            foreach (array_chunk(array_values(array_unique($ids)), 500) as $chunk) {
+                $states = TranslationState::where('translatable_type', $model->getMorphClass())->whereIn('translatable_id', $chunk)->get()->groupBy('translatable_id');
+                foreach ($class::query()->whereIn($model->getKeyName(), $chunk)->get() as $record) {
+                    $touched[$type . ':' . $record->getKey()] = true;
+                    if ($item = self::itemFor($translator, $type, $record, $states->get($record->getKey(), collect()))) {
+                        $fresh[] = $item;
+                    }
+                }
+                foreach ($chunk as $id) {
+                    $touched[$type . ':' . $id] = true; // bulunamadı = silindi
+                }
+            }
+        }
+
+        return collect($current)->reject(fn ($item) => isset($touched[$item['type'] . ':' . $item['id']]))
+            ->concat($fresh)->values()->all();
     }
 
     private static function safeBuild(): array
@@ -189,30 +280,39 @@ class TranslationTodo
         foreach (ModelTranslator::TYPES as $type => $class) {
             $states = TranslationState::where('translatable_type', (new $class)->getMorphClass())->get()->groupBy('translatable_id');
             foreach ($class::all() as $model) {
-                $status = $translator->status($model, $states->get($model->getKey(), collect())->pluck('source_hash', 'locale'));
-                $missing = array_keys(array_filter($status, fn ($state) => $state !== 'ok'));
-                $pending = count($missing);
-                if (!$pending) {
-                    continue;
+                if ($item = self::itemFor($translator, $type, $model, $states->get($model->getKey(), collect()))) {
+                    $items[] = $item;
                 }
-                try {
-                    $owner = ModelTranslator::owner($type, $model);
-                } catch (Throwable) {
-                    continue; // düzenleme sayfası bulunamayan eski kayıt
-                }
-                // SSS bir aktiviteye / blog yazısına aitse o kaydın listesinde de görünsün
-                $parent = $type === 'faq' ? match (true) {
-                    (bool) $model->activity_id => 'activity:' . $model->activity_id,
-                    (bool) $model->shop_product_id => 'shop-product:' . $model->shop_product_id,
-                    (bool) $model->blog_id => 'blog:' . $model->blog_id,
-                    // gezilecek yerin SSS'leri yerle birlikte çevrilir (ModelTranslator::children)
-                    (bool) $model->attraction_id => 'attraction:' . $model->attraction_id,
-                    default => null,
-                } : null;
-                $items[] = ['type' => $type, 'id' => $model->getKey(), 'url' => $owner['url'], 'title' => (string) $owner['title'], 'locales' => $pending, 'missing' => $missing, 'parent' => $parent];
             }
         }
 
         return $items;
+    }
+
+    /** Tek kaydın listedeki satırı; çevirisi tamsa null */
+    private static function itemFor(ModelTranslator $translator, string $type, $model, Collection $states): ?array
+    {
+        $status = $translator->status($model, $states->pluck('source_hash', 'locale'));
+        $missing = array_keys(array_filter($status, fn ($state) => $state !== 'ok'));
+        $pending = count($missing);
+        if (!$pending) {
+            return null;
+        }
+        try {
+            $owner = ModelTranslator::owner($type, $model);
+        } catch (Throwable) {
+            return null; // düzenleme sayfası bulunamayan eski kayıt
+        }
+        // SSS bir aktiviteye / blog yazısına aitse o kaydın listesinde de görünsün
+        $parent = $type === 'faq' ? match (true) {
+            (bool) $model->activity_id => 'activity:' . $model->activity_id,
+            (bool) $model->shop_product_id => 'shop-product:' . $model->shop_product_id,
+            (bool) $model->blog_id => 'blog:' . $model->blog_id,
+            // gezilecek yerin SSS'leri yerle birlikte çevrilir (ModelTranslator::children)
+            (bool) $model->attraction_id => 'attraction:' . $model->attraction_id,
+            default => null,
+        } : null;
+
+        return ['type' => $type, 'id' => $model->getKey(), 'url' => $owner['url'], 'title' => (string) $owner['title'], 'locales' => $pending, 'missing' => $missing, 'parent' => $parent];
     }
 }
