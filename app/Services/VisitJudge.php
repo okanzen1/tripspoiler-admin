@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Setting;
 use App\Models\Visit;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -53,6 +54,9 @@ class VisitJudge
 
     private const DATACENTER_WORDS = '/hosting|hoster|data ?cent(er|re)|\bservers?\b|\bvps\b|\bcolo(cation|crossing)?\b|\bcloud\b|dedicated/i';
 
+    /** Kural değişince artır: bütün kayıtlara yeniden bakılır */
+    public const RULES = 2;
+
     /** Kayıtlar bu süre boyunca yeniden değerlendirilir: süre, hareket ve tıklama sonradan gelir */
     private const RECHECK_HOURS = 24;
 
@@ -72,6 +76,10 @@ class VisitJudge
             return 0;
         }
         $now = CarbonImmutable::now();
+        if ((int) Setting::get('visit_judge_rules') !== self::RULES) {
+            DB::table('visits')->whereNotNull('judged_at')->update(['judged_at' => null]);
+            Setting::put('visit_judge_rules', (string) self::RULES);
+        }
         $whos = DB::table('visits')->where('visitor_id', 'not like', 'demo_%')
             ->where(fn ($q) => $q->whereNull('judged_at')->orWhere('created_at', '>=', $now->subHours(self::RECHECK_HOURS)))
             ->selectRaw('COALESCE(ip_hash, visitor_id) as who, MAX(id) as last_id')
@@ -108,13 +116,15 @@ class VisitJudge
         }
     }
 
-    /** Kesin insan izi: sayfada bir yere tıkladı, 20 sn+ (Linux'ta 60 sn+; oradaki tarama robotları 27-40 sn bekleyebiliyor) kalıp hareket etti, hareket edip 2 farklı sayfa gezdi ya da partnere gitti */
+    /** Kesin insan izi: sayfada bir yere tıkladı, 20 sn+ (Linux'ta 60 sn+; oradaki tarama robotları 27-40 sn bekleyebiliyor) kalıp hareket etti, 6 sn'den uzun okuyup 2 farklı sayfa gezdi ya da partnere gitti */
     private static function proven(Collection $visits, bool $partnerClick, Collection $clicked, ?CarbonImmutable $measuredSince): bool
     {
         $moved = $visits->contains(fn ($v) => (bool) $v->interacted);
+        // her sayfada tam 5-6 sn durup sıradakine geçen robotun gezdiği sayfalar kanıt değildir
+        $read = $visits->contains(fn ($v) => $v->interacted && $v->duration > 6);
 
         return $visits->contains(fn ($v) => isset($clicked[$v->id]) || ($v->interacted && $v->duration >= ($v->device === 'desktop' && $v->os === 'Linux' ? 60 : 20)))
-            || ($moved && $visits->pluck('path')->unique()->count() >= 2)
+            || ($read && $visits->pluck('path')->unique()->count() >= 2)
             || ($partnerClick && ($moved || $visits->contains(fn ($v) => !self::measured($v, $measuredSince))));
     }
 
@@ -123,14 +133,15 @@ class VisitJudge
         if (self::isMeta($visit)) {
             return 'meta';
         }
+        // Çin'den kaynaksız gelen robotlar fareyi oynatıp 2-4 sayfa da açıyor: hiçbir iz onları insan yapmaz (gerçek kişi cn.bing.com'dan gelir)
+        if ($visit->country === 'CN' && !$sourced) {
+            return 'china';
+        }
         if ($proven) {
             return null;
         }
         if (self::isDatacenter($visit->asn, $visit->network)) {
             return 'datacenter';
-        }
-        if ($visit->country === 'CN' && !$sourced) {
-            return 'china';
         }
 
         $desktop = $visit->device === 'desktop';

@@ -74,6 +74,25 @@ class VisitJudgeTest extends TestCase
         $this->assertNull($this->reasonOf($clicker));
     }
 
+    public function test_bots_opening_several_pages_for_five_seconds_each(): void
+    {
+        foreach (['CN' => 'china', 'US' => 'script'] as $country => $reason) {
+            $first = $this->visit($country, ['country' => $country, 'duration' => 5, 'path' => '/zh/blog/a']);
+            $this->visit($country, ['country' => $country, 'duration' => 6, 'path' => '/zh/blog/b']);
+            $this->assertSame($reason, $this->reasonOf($first));
+        }
+        // Çin'den kaynaksız gelen uzun kalsa da robot; arama motorundan gelen gerçek kişi
+        $this->assertSame('china', $this->reasonOf($this->visit('long', ['country' => 'CN', 'duration' => 40])));
+        $this->assertNull($this->reasonOf($this->visit('bing', ['country' => 'CN', 'duration' => 19, 'referrer_host' => 'cn.bing.com'])));
+    }
+
+    public function test_rule_change_looks_at_old_records_again(): void
+    {
+        $visit = $this->visit('a', ['created_at' => '2026-12-20 12:00:00', 'judged_at' => '2026-12-20 12:05:00', 'duration' => 5]);
+        \App\Models\Setting::put('visit_judge_rules', '1');
+        $this->assertSame('script', $this->reasonOf($visit));
+    }
+
     public function test_verdict_changes_when_late_information_arrives(): void
     {
         $visit = $this->visit('a', ['created_at' => '2026-12-25 19:59:00', 'duration' => null, 'interacted' => null]);
