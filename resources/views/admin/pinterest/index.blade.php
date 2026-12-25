@@ -19,7 +19,7 @@
 
 @section('header')
     <x-admin.page-header :title="__('Pinterest')" :breadcrumb="['Yönetim' => route('management.index')]"
-        :description="__('Yayındaki blog yazıları ve aktiviteler sırayla Pinterest\'e pin olarak gider (İngilizce başlık, resim ve sitedeki bağlantı). Her biri yalnızca bir kez gider; sırayı beklemeden elle de gönderebilirsin.')">
+        :description="__('Yayındaki bloglar, yer sayfaları ve aktiviteler sırayla Pinterest\'e pin olarak gider (İngilizce başlık, resim ve sitedeki bağlantı). Önce yeniler; sonra her kayıt en fazla :max kez, her seferinde başka resim ve başka başlıkla, en az :gap gün arayla.', ['max' => $perItem, 'gap' => $minGap])">
         <x-slot:icon><circle cx="12" cy="12" r="9" /><path d="M10.5 8.5c3-1.5 6 0 5.5 3s-3 4-4.5 3M11.5 10l-2.5 11" /></x-slot:icon>
     </x-admin.page-header>
 @endsection
@@ -51,7 +51,7 @@
 
                 @if (!$day)
                     <p class="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-white/70">{{ __('Toplam gönderilen') }}</p>
-                    <p class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{{ $sentBlogs + $sentAttractions + $sentActivities }}
+                    <p class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{{ $sentPins }}
                         <span class="text-lg font-semibold text-white/80">· {{ __('bugün :sent / :daily', ['sent' => $sentToday, 'daily' => $daily]) }}</span></p>
                 @else
                     @php
@@ -107,8 +107,8 @@
                     $finish = now()->addDays((int) ceil(max(0, $queueAll - $todayLeft) / max(1, $daily)));
                 }
                 $cards = !$day ? [
-                    [__('Sırada'), $queueAll, $activitiesEnabled || $attractionsEnabled ? $split($queueCount, $attractionsEnabled ? $attractionQueueCount : 0, $activitiesEnabled ? $activityQueueCount : 0) : __('yayında, kapaklı')],
-                    [__('Gönderilen'), $sentBlogs + $sentAttractions + $sentActivities, $split($sentBlogs, $sentAttractions, $sentActivities)],
+                    [__('Sırada (yeni)'), $queueAll, ($activitiesEnabled || $attractionsEnabled ? $split($queueCount, $attractionsEnabled ? $attractionQueueCount : 0, $activitiesEnabled ? $activityQueueCount : 0) : __('yayında, kapaklı')) . ($perItem > 1 ? ' · ' . __(':count tekrar pin hazır', ['count' => $repinDue]) : '')],
+                    [__('Gönderilen pin'), $sentPins, $split($sentPinsBy['blog'] ?? 0, $sentPinsBy['attraction'] ?? 0, $sentPinsBy['activity'] ?? 0) . ' · ' . __(':count kayıt', ['count' => $sentBlogs + $sentAttractions + $sentActivities])],
                     [__('Gönderilemeyen'), $failing->count(), __('aşağıda listede')],
                     [__('Kapak resmi yok'), $noCover, __('resim eklenince sıraya girer')],
                 ] : ($day->isFuture() ? [
@@ -140,7 +140,7 @@
                     $row['item'] instanceof \App\Models\Activity => ['title' => $row['item']->getTranslation('name', 'en', false), 'thumb' => $row['item']->cover?->url('sm'), 'kind' => __('Aktivite')],
                     $row['item'] instanceof \App\Models\Attraction => ['title' => $row['item']->getTranslation('name', 'en', false), 'thumb' => $row['item']->imageUrl('sm'), 'kind' => __('Yer')],
                     default => ['title' => $row['item']->getTranslation('title', 'en', false), 'thumb' => $row['item']->coverUrl('sm'), 'kind' => __('Blog')],
-                }));
+                })->map(fn ($r, $i) => ($dayPlan[$i]['round'] ?? 1) > 1 ? ['kind' => $r['kind'] . ' · ' . __(':n. pin (yeni resim ve başlık)', ['n' => $dayPlan[$i]['round']])] + $r : $r));
         @endphp
         <x-admin.card class="mt-6 overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
@@ -179,6 +179,22 @@
                 @endforelse
             </ul>
         </x-admin.card>
+    @endif
+
+    @if ($pausedUntil)
+        <div class="mt-6 flex flex-wrap items-start justify-between gap-4 rounded-2xl bg-amber-50 p-5 ring-1 ring-amber-200">
+            <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold text-amber-900">{{ __('Pinterest uyardı: sıra :date saatine kadar bekliyor', ['date' => $pausedUntil->format('d.m H:i')]) }}</p>
+                <p class="mt-1 text-sm text-amber-800">{{ __('Pinterest çok hızlı ya da spam gibi bulduğunu söyledi; hesabı korumak için otomatik gönderim kendiliğinden durdu ve süre bitince devam edecek. Tekrar olursa bekleme uzar.') }}</p>
+                @if ($pauseReason)
+                    <p class="mt-1 line-clamp-2 text-xs text-amber-700">{{ $pauseReason }}</p>
+                @endif
+            </div>
+            <form method="POST" action="{{ route('pinterest.resume') }}" data-confirm="{{ __('Beklemeden devam edilsin mi? Pinterest uyarısı sürüyorsa hesap kısıtlanabilir.') }}">
+                @csrf
+                <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-amber-800 ring-1 ring-amber-200 transition hover:bg-amber-100">{{ __('Şimdi devam et') }}</button>
+            </form>
+        </div>
     @endif
 
     @if ($trialBlocked)
@@ -324,14 +340,62 @@
             </x-admin.card>
         @endif
 
+        {{-- TEKRAR PİN SIRASI --}}
+        @if ($perItem > 1)
+            <x-admin.card class="overflow-hidden">
+                <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
+                    <div>
+                        <h2 class="text-sm font-semibold text-slate-900">{{ __('Tekrar pin sırası') }}</h2>
+                        <p class="text-xs text-slate-500">{{ __('Yeniler bitince gider: her seferinde başka resim ve başka başlık, aynı kayıt en az :gap gün arayla (tek resimli kayıt en fazla 2 pin, :single gün arayla).', ['gap' => $minGap, 'single' => $singleGap]) }}</p>
+                    </div>
+                    <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-600">{{ $repins->count() }}</span>
+                </div>
+                <ul class="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
+                    @forelse ($repins as $row)
+                        @php
+                            $item = $row['item'];
+                            [$title, $img, $edit, $sendRoute] = match ($row['type']) {
+                                'activity' => [$item->getTranslation('name', 'en', false), $item->cover?->url('sm'), route('activities.edit', $item), route('pinterest.send-activity', $item)],
+                                'attraction' => [$item->getTranslation('name', 'en', false), $item->imageUrl('sm'), route('attractions.edit', $item), route('pinterest.send-attraction', $item)],
+                                default => [$item->getTranslation('title', 'en', false), $item->coverUrl('sm'), route('blogs.edit', $item), route('pinterest.send', $item)],
+                            };
+                            $due = !$row['next']->isFuture();
+                        @endphp
+                        <li class="flex items-center gap-3 px-6 py-3">
+                            @if ($img)
+                                <img data-zoom src="{{ $img }}" alt="" loading="lazy" class="h-11 w-14 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                            @endif
+                            <div class="min-w-0 flex-1">
+                                <a href="{{ $edit }}" class="line-clamp-1 text-sm font-medium text-slate-800 hover:text-brand-900 hover:underline">{{ $title }}</a>
+                                <p class="text-[11px] text-slate-400">{{ $row['kind'] }} · {{ __(':count pin gitti (son :date)', ['count' => $row['count'], 'date' => $row['last']->format('d.m.Y')]) }} · {{ __(':left pin daha', ['left' => $row['left']]) }}</p>
+                            </div>
+                            @if ($due)
+                                <span class="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">{{ __(':n. pin hazır', ['n' => $row['count'] + 1]) }}</span>
+                                @if ($connected)
+                                    <form method="POST" action="{{ $sendRoute }}">
+                                        @csrf
+                                        <button type="submit" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#e60023] ring-1 ring-[#e60023]/25 transition hover:bg-red-50">{{ __('Şimdi gönder') }}</button>
+                                    </form>
+                                @endif
+                            @else
+                                <span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-600">{{ __(':n. pin en erken :date', ['n' => $row['count'] + 1, 'date' => $row['next']->format('d.m.Y')]) }}</span>
+                            @endif
+                        </li>
+                    @empty
+                        <li class="px-6 py-8 text-center text-sm text-slate-500">{{ __('Henüz tekrar pinlenecek kayıt yok.') }}</li>
+                    @endforelse
+                </ul>
+            </x-admin.card>
+        @endif
+
         {{-- GÖNDERİLENLER --}}
         <x-admin.card class="overflow-hidden">
             <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
                 <div>
                     <h2 class="text-sm font-semibold text-slate-900">{{ __('Gönderilenler') }}</h2>
-                    <p class="text-xs text-slate-500">{{ __('Bir kez giden blog, yer ya da aktivite tekrar gitmez.') }}</p>
+                    <p class="text-xs text-slate-500">{{ __('Her pin; tekrar pinler yeni resim ve yeni başlıkla gider.') }}</p>
                 </div>
-                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-700">{{ $sentBlogs + $sentAttractions + $sentActivities }}</span>
+                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-700">{{ $sentPins }}</span>
             </div>
             <ul class="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
                 @forelse ($sent as $pin)
@@ -341,7 +405,7 @@
                         @endif
                         <div class="min-w-0 flex-1">
                             <p class="line-clamp-1 text-sm font-medium text-slate-800">{{ $pin->title() ?? '—' }}</p>
-                            <p class="text-[11px] text-slate-400">{{ $pin->kind() }} · {{ $pin->created_at->format('d.m.Y H:i') }} · {{ $pin->manual ? __('elle') : __('otomatik') }}</p>
+                            <p class="text-[11px] text-slate-400">{{ $pin->kind() }} · {{ $pin->created_at->format('d.m.Y H:i') }} · {{ $pin->manual ? __('elle') : __('otomatik') }}@if ($pin->angle) · {{ __('açı: :a', ['a' => \App\Services\PinterestCreative::label($pin->angle)]) }}@endif</p>
                         </div>
                         <a href="{{ $pin->url() }}" target="_blank" rel="noopener" class="shrink-0 text-xs font-semibold text-emerald-700 hover:underline">{{ __('Pini aç') }} ↗</a>
                     </li>
@@ -438,8 +502,22 @@
                         </select>
                     </label>
                     <p class="-mt-1 text-[11px] text-slate-500">{{ __('Otomatikte "Rome Travel Guide" gibi şehir panoları kullanılır; yoksa Pinterest\'te açılır. Şehri olmayan yazılar ":name" panosuna gider. Bir pano seçersen hepsi o panoya gider.', ['name' => $autoBoard]) }}</p>
-                    <x-admin.input name="daily" type="number" :label="__('Günde kaç gönderim')" :value="$daily" min="1" max="50" required
-                        :hint="__('Bloglar, yerler ve aktiviteler toplamı (yarısı bloglara); 09:00–21:00 arasına yayılarak gönderilir.')" />
+                    <x-admin.input name="daily" type="number" :label="__('Günde kaç gönderim')" :value="$daily" min="1" :max="$dailyMax" required
+                        :hint="__('Bloglar, yerler ve aktiviteler toplamı; 09:00–21:00 arasına yayılır. Önerilen :default, en fazla :max (fazlası Pinterest\'te spam gibi görünür).', ['default' => $dailyDefault, 'max' => $dailyMax])" />
+                    <label class="block">
+                        <span class="text-sm font-medium text-slate-700">{{ __('Bir kayıt en fazla kaç kez pinlensin') }}</span>
+                        <select name="per_item" class="{{ $field }}">
+                            @for ($i = 1; $i <= $perItemMax; $i++)
+                                <option value="{{ $i }}" @selected($perItem === $i)>{{ $i === 1 ? __('1 (sadece bir kez)') : $i }}</option>
+                            @endfor
+                        </select>
+                    </label>
+                    <p class="-mt-1 text-[11px] text-slate-500">{{ __('Önce hiç gitmemişler gider. Sonraki pinler her seferinde başka resim ve kaydın kendi metninden başka başlıkla, aynı kayıt en az :gap gün arayla. Tek resimli kayıt en fazla 2 pin.', ['gap' => $minGap]) }}</p>
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+                        <input type="hidden" name="country_boards" value="0">
+                        <input type="checkbox" name="country_boards" value="1" @checked($countryBoards) class="size-4 accent-[#e60023]">
+                        {{ __('Tekrar pinlerin bir kısmı ülke panosuna gitsin ("Italy Travel Guide")') }}
+                    </label>
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
                         <input type="hidden" name="attractions" value="0">
                         <input type="checkbox" name="attractions" value="1" @checked($attractionsEnabled) class="size-4 accent-[#e60023]">

@@ -47,13 +47,18 @@
             @php
                 $lastPin = $blog->pinterestPins()->sent()->first();
                 $failedPin = $lastPin ? null : $blog->pinterestPins()->failed()->first();
+                // birden çok pin: kaç kez gitti, sıradaki pin en erken ne zaman (ya da neden gitmez)
+                $pinCount = $lastPin ? $blog->pinterestPins()->sent()->count() : 0;
+                $pinBlocker = $lastPin ? \App\Services\Pinterest::blocker($blog) : null;
             @endphp
             <div data-live="pinterest-blog-{{ $blog->id }}" class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3.5 text-sm ring-1 ring-slate-200">
                 <p class="flex items-center gap-2.5 text-slate-700">
                     <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-[#e60023] text-sm font-black text-white">P</span>
                     @if ($lastPin)
                         <span>{{ __('Pinterest\'e gönderildi: :date', ['date' => $lastPin->created_at->format('d.m.Y H:i')]) }}
-                            · <a href="{{ $lastPin->url() }}" target="_blank" rel="noopener" class="font-semibold text-brand-900 hover:underline">{{ __('Pini aç') }} ↗</a></span>
+                            @if ($pinCount > 1) ({{ __(':count pin', ['count' => $pinCount]) }}) @endif
+                            · <a href="{{ $lastPin->url() }}" target="_blank" rel="noopener" class="font-semibold text-brand-900 hover:underline">{{ __('Pini aç') }} ↗</a>
+                            <span class="block text-xs text-slate-500">{{ $pinBlocker ?? __('Sıradaki pin hazır: yeni resim ve yeni başlıkla gidecek.') }}</span></span>
                     @elseif ($failedPin)
                         <span class="text-red-600">{{ __('Pinterest\'e gönderilemedi (:date): :error', ['date' => $failedPin->created_at->format('d.m H:i'), 'error' => $failedPin->error]) }}</span>
                     @elseif (!$blog->cover_path)
@@ -62,7 +67,7 @@
                         <span class="text-slate-500">{{ __('Henüz Pinterest\'e gönderilmedi.') }}</span>
                     @endif
                 </p>
-                @if ($blog->cover_path && !$lastPin)
+                @if ($blog->cover_path && (!$lastPin || $pinBlocker === null))
                     <form method="POST" action="{{ route('pinterest.send', $blog) }}">
                         @csrf
                         <button type="submit" class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-[#e60023] ring-1 ring-[#e60023]/30 transition hover:bg-red-50">

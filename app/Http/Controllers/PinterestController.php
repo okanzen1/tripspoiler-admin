@@ -50,6 +50,23 @@ class PinterestController extends Controller
         $failing = Blog::whereDoesntHave('pinterestPins', fn ($q) => $q->whereNotNull('pin_id'))->whereHas('pinterestPins')
             ->withCount('pinterestPins')->with(['pinterestPins' => fn ($q) => $q->limit(1)])->latest('updated_at')->limit(20)->get();
 
+        // tekrar pin sırası (2., 3.… pin): her kayıt kaç kez gitti, sıradaki pini en erken ne zaman; en yakını önce
+        $repins = collect();
+        if (Pinterest::perItem() > 1) {
+            foreach (['blog' => __('Blog'), 'attraction' => __('Yer'), 'activity' => __('Aktivite')] as $type => $kind) {
+                if (($type === 'activity' && !Pinterest::activitiesEnabled()) || ($type === 'attraction' && !Pinterest::attractionsEnabled())) {
+                    continue;
+                }
+                foreach (Pinterest::repinQuery($type, false)->limit(150)->get() as $item) {
+                    if (($left = Pinterest::remaining($item)) > 0) {
+                        $repins->push(['item' => $item, 'type' => $type, 'kind' => $kind, 'count' => (int) $item->pinterest_sent_count,
+                            'left' => $left, 'next' => Pinterest::nextAllowedAt($item), 'last' => \Illuminate\Support\Carbon::parse($item->pinterest_last_at)]);
+                    }
+                }
+            }
+            $repins = $repins->sortBy(fn ($r) => [$r['next']->timestamp, $r['count']])->take(150)->values();
+        }
+
         return view('admin.pinterest.index', [
             'hasApp' => Pinterest::hasApp(),
             'appId' => Pinterest::appId(),
@@ -87,6 +104,19 @@ class PinterestController extends Controller
             'maxTries' => Pinterest::MAX_TRIES,
             'trialBlocked' => Pinterest::trialBlocked(),
             'retryHours' => Pinterest::RETRY_HOURS,
+            'perItem' => Pinterest::perItem(),
+            'perItemMax' => Pinterest::PER_ITEM_MAX,
+            'dailyMax' => Pinterest::DAILY_MAX,
+            'dailyDefault' => Pinterest::DAILY_DEFAULT,
+            'minGap' => Pinterest::MIN_GAP_DAYS,
+            'singleGap' => Pinterest::SINGLE_IMAGE_GAP_DAYS,
+            'countryBoards' => Pinterest::countryBoards(),
+            'repins' => $repins,
+            'repinDue' => $repins->filter(fn ($r) => !$r['next']->isFuture())->count(),
+            'sentPins' => PinterestPin::sent()->count(),
+            'sentPinsBy' => PinterestPin::sent()->selectRaw("CASE WHEN activity_id IS NOT NULL THEN 'activity' WHEN attraction_id IS NOT NULL THEN 'attraction' ELSE 'blog' END AS k, COUNT(*) AS n")->groupBy('k')->pluck('n', 'k'),
+            'pausedUntil' => Pinterest::pausedUntil(),
+            'pauseReason' => Pinterest::pauseReason(),
         ]);
     }
 
@@ -146,7 +176,9 @@ class PinterestController extends Controller
     {
         $data = $request->validate([
             'board_id' => ['nullable', 'string', 'max:64', 'regex:/^\d+$/'],
-            'daily' => ['required', 'integer', 'between:1,50'],
+            'daily' => ['required', 'integer', 'between:1,' . Pinterest::DAILY_MAX],
+            'per_item' => ['nullable', 'integer', 'between:1,' . Pinterest::PER_ITEM_MAX],
+            'country_boards' => ['boolean'],
             'enabled' => ['boolean'],
             'activities' => ['boolean'],
             'attractions' => ['boolean'],
@@ -155,6 +187,13 @@ class PinterestController extends Controller
         // formda yoksa (eski form) yer ayarı değişmez
         if ($request->has('attractions')) {
             Setting::put('pinterest_attractions', $request->boolean('attractions') ? '1' : '0');
+        }
+        // formda yoksa (eski form) kayıt başı pin sayısı ve ülke panosu ayarı değişmez
+        if (filled($data['per_item'] ?? null)) {
+            Setting::put('pinterest_per_item', (string) $data['per_item']);
+        }
+        if ($request->has('country_boards')) {
+            Setting::put('pinterest_country_boards', $request->boolean('country_boards') ? '1' : '0');
         }
         // boş: otomatik pano (TripSpoiler Travel Guides) ilk gönderimde açılır / bulunur
         Setting::put('pinterest_board_id', $data['board_id'] ?? null);
@@ -187,57 +226,39 @@ class PinterestController extends Controller
         return back()->with('success', __(':count kayıt tekrar sıraya alındı.', ['count' => $count]));
     }
 
-    /** Blog düzenleme sayfasından elle gönder: sadece hiç gönderilmemiş ve kapak resmi olan blog */
+    /** Blog düzenleme sayfasından / panelden elle gönder: sıradaki pini (aynı kurallar: resim, 14 gün aralık, kayıt başı sınır) */
     public function send(Blog $blog)
     {
-        if (!Pinterest::connected()) {
-            return back()->with('error', __('Önce Yönetim › Pinterest\'ten bağlan.'));
-        }
-        if ($blog->pinterestPins()->whereNotNull('pin_id')->exists()) {
-            return back()->with('error', __('Bu blog zaten Pinterest\'e gönderildi; aynı blog tekrar gönderilmez.'));
-        }
-        if (!$blog->cover_path) {
-            return back()->with('error', __('Pinterest\'e gitmesi için kapak resmi gerekli.'));
-        }
-        $pin = $this->pinterest->send($blog, manual: true);
-        if (!$pin->exists && Pinterest::isTrialError((string) $pin->error)) {
-            return back()->with('error', __('Pinterest uygulaman hâlâ "Trial" erişimde; gerçek pin açılamıyor. Pinterest\'te "Erişimi yükseltin" ile Standard erişim iste. Otomatik gönderim onay gelene kadar durduruldu.'));
-        }
-        if ($pin->pin_id) {
-            Setting::put('pinterest_trial_blocked', null);
-        }
-
-        return back()->with($pin->pin_id ? 'success' : 'error', $pin->pin_id
-            ? __('Blog Pinterest\'e gönderildi.')
-            : __('Gönderilemedi: :error', ['error' => $pin->error]));
+        return $this->sendNow($blog, __('Blog Pinterest\'e gönderildi.'));
     }
 
-    /** Aktiviteyi sırayı beklemeden gönder: sadece hiç gönderilmemiş ve resmi olan */
+    /** Aktiviteyi sırayı beklemeden gönder (aynı kurallar) */
     public function sendActivity(\App\Models\Activity $activity)
     {
-        if (!Pinterest::connected()) {
-            return back()->with('error', __('Önce Yönetim › Pinterest\'ten bağlan.'));
-        }
-        $pin = $this->pinterest->sendActivity($activity, manual: true);
-        if (!$pin->exists && Pinterest::isTrialError((string) $pin->error)) {
-            return back()->with('error', __('Pinterest uygulaman hâlâ "Trial" erişimde; gerçek pin açılamıyor. Pinterest\'te "Erişimi yükseltin" ile Standard erişim iste. Otomatik gönderim onay gelene kadar durduruldu.'));
-        }
-        if ($pin->pin_id) {
-            Setting::put('pinterest_trial_blocked', null);
-        }
-
-        return back()->with($pin->pin_id ? 'success' : 'error', $pin->pin_id
-            ? __('Aktivite Pinterest\'e gönderildi.')
-            : __('Gönderilemedi: :error', ['error' => $pin->error]));
+        return $this->sendNow($activity, __('Aktivite Pinterest\'e gönderildi.'));
     }
 
-    /** Yer sayfasını sırayı beklemeden gönder: sadece hiç gönderilmemiş ve resmi olan */
+    /** Yer sayfasını sırayı beklemeden gönder (aynı kurallar) */
     public function sendAttraction(\App\Models\Attraction $attraction)
+    {
+        return $this->sendNow($attraction, __('Yer Pinterest\'e gönderildi.'));
+    }
+
+    /** Pinterest uyarısıyla duran sırayı hemen devam ettirir */
+    public function resume()
+    {
+        Pinterest::resume();
+
+        return back()->with('success', __('Pinterest sırası yeniden başladı.'));
+    }
+
+    private function sendNow(Blog|\App\Models\Activity|\App\Models\Attraction $item, string $success)
     {
         if (!Pinterest::connected()) {
             return back()->with('error', __('Önce Yönetim › Pinterest\'ten bağlan.'));
         }
-        $pin = $this->pinterest->sendAttraction($attraction, manual: true);
+        // kurala uymuyorsa (resim yok, çok erken, hak dolu) Pinterest'e gitmez, kayıt da tutulmaz
+        $pin = $this->pinterest->sendItem($item, manual: true);
         if (!$pin->exists && Pinterest::isTrialError((string) $pin->error)) {
             return back()->with('error', __('Pinterest uygulaman hâlâ "Trial" erişimde; gerçek pin açılamıyor. Pinterest\'te "Erişimi yükseltin" ile Standard erişim iste. Otomatik gönderim onay gelene kadar durduruldu.'));
         }
@@ -246,7 +267,7 @@ class PinterestController extends Controller
         }
 
         return back()->with($pin->pin_id ? 'success' : 'error', $pin->pin_id
-            ? __('Yer Pinterest\'e gönderildi.')
+            ? $success . ($pin->round > 1 ? ' ' . __('(:n. pin: yeni resim ve yeni başlıkla)', ['n' => $pin->round]) : '')
             : __('Gönderilemedi: :error', ['error' => $pin->error]));
     }
 }

@@ -219,6 +219,10 @@ class DailyReportController extends Controller
                 'none' => __('O gün planlı paylaşım yoktu.'),
                 default => null,
             };
+            // Pinterest uyarısıyla (hız sınırı / spam) sıra bekliyorsa sebebi o
+            if ($c['key'] === 'pinterest' && $isToday && ($until = Pinterest::pausedUntil()) && in_array($c['status'], ['missing', 'partial', 'warn', 'error'], true)) {
+                $c['reason'] = __('Pinterest uyardı; sıra :date saatine kadar bekliyor: :e', ['date' => $until->format('H:i'), 'e' => Str::limit((string) Pinterest::pauseReason(), 160)]);
+            }
 
             return $c;
         });

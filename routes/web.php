@@ -306,6 +306,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::get('/pinterest/callback', [\App\Http\Controllers\PinterestController::class, 'callback'])->name('pinterest.callback');
     Route::delete('/pinterest/baglanti', [\App\Http\Controllers\PinterestController::class, 'disconnect'])->name('pinterest.disconnect');
     Route::put('/pinterest/ayarlar', [\App\Http\Controllers\PinterestController::class, 'saveSettings'])->name('pinterest.settings');
+    Route::post('/pinterest/devam', [\App\Http\Controllers\PinterestController::class, 'resume'])->name('pinterest.resume');
     Route::post('/pinterest/tekrar-dene', [\App\Http\Controllers\PinterestController::class, 'retryFailed'])->name('pinterest.retry');
     Route::post('/pinterest/blog/{blog}', [\App\Http\Controllers\PinterestController::class, 'send'])->middleware('throttle:20,1')->name('pinterest.send');
     Route::post('/pinterest/aktivite/{activity}', [\App\Http\Controllers\PinterestController::class, 'sendActivity'])->middleware('throttle:20,1')->name('pinterest.send-activity');
