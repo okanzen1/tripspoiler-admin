@@ -35,8 +35,8 @@
         {{-- Betik durumu (tarayıcıdaki Tampermonkey betiği): image-center.js doldurur --}}
         <div data-ic-script></div>
 
-        {{-- İki sıra yan yana (canlı, tarayıcıdaki sıradan): image-center.js doldurur --}}
-        <div class="grid gap-4 lg:grid-cols-2" data-ic-lanes></div>
+        {{-- Sıralar, geniş ekranda iki bağımsız sütun (canlı, tarayıcıdaki sıradan): image-center.js doldurur --}}
+        <div class="grid gap-4 lg:flex lg:items-start" data-ic-lanes></div>
 
         {{-- Gün seçimi: tarih kutusu + önceki / sonraki gün + son 14 gün şeridi (hangi gün ne kadar üretti) --}}
         @php

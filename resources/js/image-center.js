@@ -46,9 +46,18 @@ if (root) {
     const BADGE = { chatgpt: 'bg-emerald-100 text-emerald-800', gemini: 'bg-blue-100 text-blue-800', flow: 'bg-violet-100 text-violet-800', aimode: 'bg-cyan-100 text-cyan-800' };
     const SHOW = 60;
     const lanesBox = root.querySelector('[data-ic-lanes]');
-    const panels = Object.fromEntries(ENGINES.map((engine) => {
+    // Geniş ekranda iki bağımsız sütun (solda ChatGPT + Flow, sağda Gemini + AI Mode): bir kart kısalınca altındaki yukarı kayar.
+    // Dar ekranda sütunlar yok sayılır (contents), kartlar order ile ENGINES sırasında alt alta durur.
+    const columns = [0, 1].map(() => {
+        const column = document.createElement('div');
+        column.className = 'contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4';
+        lanesBox.append(column);
+        return column;
+    });
+    const panels = Object.fromEntries(ENGINES.map((engine, i) => {
         const panel = document.createElement('div');
-        lanesBox.append(panel);
+        panel.style.order = i;
+        columns[i % 2].append(panel);
         panel.addEventListener('click', (event) => {
             const button = event.target.closest('[data-do]');
             if (!button) return;
