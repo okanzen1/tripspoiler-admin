@@ -125,6 +125,9 @@ class Holidays
         DB::table('public_holidays')->where('year', '<', $years[0])->delete();
         DB::table('holiday_long_weekends')->where('year', '<', $years[0])->delete();
 
+        // Resmi kaynakla doğrulanmış tarihler (ör. Diyanet: Ramazan Bayramı 2027) servisin tahmininin üstüne yazılır
+        \App\Support\HolidayCorrections::apply();
+
         // Ülkeler hazır: sitenin listesi çeviriyi beklemeden yenilensin (İngilizce sayfalar hemen açılır)
         self::clearSiteCache();
 
