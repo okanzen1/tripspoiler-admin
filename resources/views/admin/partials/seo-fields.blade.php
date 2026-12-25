@@ -23,7 +23,7 @@
     </div>
     <div>
         <span class="text-sm font-medium text-slate-700">{{ __('Google önizlemesi') }}</span>
-        <div class="mt-1.5 rounded-2xl bg-white p-5 ring-1 ring-slate-200" data-seo-preview data-seo-fallback="{{ $fallbackTitle ?? __('Sayfa başlığı') }}">
+        <div class="mt-1.5 rounded-2xl bg-white p-5 ring-1 ring-slate-200" data-seo-preview data-seo-fallback="{{ $fallbackTitle ?? __('Sayfa başlığı') }}" data-seo-fallback-description="{{ $descriptionPlaceholder ?? '' }}">
             <p class="text-xs text-slate-500">tripspoiler.com{{ $crumbs ? ' › ' . $crumbs : '' }}@isset($base) › <span data-seo-slug></span>@endisset</p>
             <p class="mt-1 line-clamp-1 text-lg text-[#1a0dab]" data-seo-title></p>
             <p class="mt-1 line-clamp-2 text-sm text-slate-600" data-seo-description></p>

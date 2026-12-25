@@ -27,6 +27,7 @@ class ClearMissingMedia extends Command
         'users' => ['avatar_path'],
         'city_guide_sections' => ['image_path'],
         'partner_links' => ['image_path'],
+        'hotel_choices' => ['image'],
     ];
 
     /** Resim tutan ayarlar */

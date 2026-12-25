@@ -27,9 +27,28 @@ class Page extends Model
         return !in_array($this->key, ['activity', 'post'], true);
     }
 
+    /**
+     * Sitede 12 dilde hazır SEO yazısı olan sayfalar: panelde boş kalırsa bunlar görünür (tripspoiler: lang/{dil}/hotels.php,
+     * meta_title / city_meta_title …). Buradakiler İngilizcesi, yalnızca göstermek için; sitedeki değişirse burası da değişir.
+     */
+    public const READY_SEO = [
+        'hotels' => [
+            'title' => 'Hotels by City: Where to Stay and Which Area to Pick',
+            'description' => 'Choose your city to see well-rated hotels and apartments with guest scores, find out which area suits you, and plan tours and sights for the same trip.',
+            'city_title' => 'Hotels in :city: Where to Stay and Best Areas',
+            'city_description' => "Where to stay in :city: well-rated hotels and apartments with guest scores, the areas worth choosing and things to do. Book on our partner's website.",
+        ],
+    ];
+
+    /** @return array{title: string, description: string, city_title: string, city_description: string}|null */
+    public function readySeo(): ?array
+    {
+        return self::READY_SEO[$this->key] ?? null;
+    }
+
     public function isSeoComplete(): bool
     {
-        return !$this->hasOwnSeo() || (filled($this->meta_title) && filled($this->meta_description));
+        return !$this->hasOwnSeo() || $this->readySeo() || (filled($this->meta_title) && filled($this->meta_description));
     }
 
     /**

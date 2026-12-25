@@ -136,7 +136,7 @@ document.querySelectorAll('[data-seo-preview]').forEach((preview) => {
 
     const update = () => {
         preview.querySelector('[data-seo-title]').textContent = title.value || name?.value || preview.dataset.seoFallback;
-        preview.querySelector('[data-seo-description]').textContent = description.value || t('Açıklama…');
+        preview.querySelector('[data-seo-description]').textContent = description.value || preview.dataset.seoFallbackDescription || t('Açıklama…');
         if (slugTarget) slugTarget.textContent = slug?.value || slug?.placeholder || '…';
     };
     [name, slug, title, description].filter(Boolean).forEach((el) => el.addEventListener('input', update));

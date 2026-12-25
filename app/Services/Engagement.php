@@ -357,7 +357,7 @@ class Engagement
         if (!$parts) {
             return [__('Sayfa'), __('Ana sayfa'), $lang];
         }
-        $types = ['blog' => 'Blog', 'activities' => 'Aktivite', 'cities' => 'Şehir', 'city' => 'Şehir', 'countries' => 'Ülke', 'guides' => 'Rehber', 'guide' => 'Rehber', 'shop' => 'Mağaza'];
+        $types = ['blog' => 'Blog', 'activities' => 'Aktivite', 'hotels' => 'Otel', 'cities' => 'Şehir', 'city' => 'Şehir', 'countries' => 'Ülke', 'guides' => 'Rehber', 'guide' => 'Rehber', 'shop' => 'Mağaza'];
         $type = $types[strtolower($parts[0])] ?? null;
         $slug = end($parts);
         $name = ucfirst(str_replace(['-', '_'], ' ', urldecode($slug)));

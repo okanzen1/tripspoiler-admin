@@ -21,6 +21,12 @@ class PageHeroTextController extends Controller
             'title' => ['Başlık', 'Şehrin geleceği yere :city yaz, orada kırmızıyla görünür (ör. "Things to do in :city"). Yazmazsan şehir başlığın altına gelir.', 'Things to do in :city', 60],
             'description' => ['Açıklama', 'Başlığın altındaki kısa yazı.', 'Hand-picked tickets, tours and city cards…', 260],
         ],
+        // örnekler sitedeki varsayılan metinle aynı (tripspoiler: lang/en/hotels.php)
+        'hotels' => [
+            'eyebrow' => ['Üst etiket', 'Başlığın üstündeki küçük kırmızı yazı.', 'Hotels', 40],
+            'title' => ['Başlık', 'Şehrin geleceği yere :city yaz, orada kırmızıyla görünür (ör. "Hotels in :city"). Yazmazsan şehir başlığın altına gelir.', 'Hotels in :city', 60],
+            'description' => ['Açıklama', 'Başlığın altındaki kısa yazı. Oda satmıyoruz: rezervasyon ortağımızın sitesinde yapılır.', 'Well-rated hotels and apartments in :city, with guest scores from our booking partner. Pick one you like and book it on their website.', 260],
+        ],
         'cities' => [
             'eyebrow' => ['Üst etiket', 'Şehir adının üstündeki küçük kırmızı yazı.', 'City guide', 40],
             'title' => ['Varsayılan başlık', 'Şehrin rehberinde genel giriş başlığı yoksa bu görünür. :city şehrin adı olur.', ':city travel guide', 120],
@@ -89,7 +95,7 @@ class PageHeroTextController extends Controller
 
     /** Fotoğraflı hero'su olan sayfalar (kadraj + karartma) */
     // Blog, İletişim ve Gizlilik'te fotoğraflı banner yok: kadraj/karartma ayarı orada bir şeyi değiştirmez, gösterilmez
-    public const VISUAL = ['activities', 'cities', 'about', 'reviews', 'weather', 'time', 'plan', 'shop'];
+    public const VISUAL = ['activities', 'hotels', 'cities', 'about', 'reviews', 'weather', 'time', 'plan', 'shop'];
 
     public const OVERLAYS = ['soft', 'medium', 'strong'];
 
@@ -97,18 +103,22 @@ class PageHeroTextController extends Controller
     {
         abort_unless(isset(self::FIELDS[$page->key]), 404);
 
-        // Resimler (Aktiviteler, Şehirler): genel + şehre özel; liste satırlarında
+        // Resimler (Aktiviteler, Oteller, Şehirler): genel + şehre özel; liste satırlarında
         $spec = PageHeroController::SPECS[$page->key] ?? null;
         $banners = $spec ? \App\Models\PageBanner::where('page_key', $page->key)->get() : collect();
         $rowCities = self::rowCities($page->key);
+        // Oteller: kendi resmi / görünüm ayarı yokken sitede Aktiviteler'inki kullanılır; burada da o görünsün
+        $fallbackKey = PageHeroController::FALLBACK[$page->key] ?? null;
+        $fallback = $fallbackKey && !$banners->firstWhere('city_id', null)?->image ? \App\Models\PageBanner::where('page_key', $fallbackKey)->get() : collect();
+        $lookKey = $fallbackKey && Setting::get("banner_{$page->key}_focus") === null && Setting::get("banner_{$page->key}_overlay") === null ? $fallbackKey : $page->key;
 
         return view('admin.pages.hero-text', [
             'page' => $page,
             'fields' => self::FIELDS[$page->key],
             'model' => SectionText::for("hero_{$page->key}"),
             'visual' => in_array($page->key, self::VISUAL, true),
-            'focus' => (int) (Setting::get("banner_{$page->key}_focus") ?? 50),
-            'overlay' => in_array(Setting::get("banner_{$page->key}_overlay"), self::OVERLAYS, true) ? Setting::get("banner_{$page->key}_overlay") : 'medium',
+            'focus' => (int) (Setting::get("banner_{$lookKey}_focus") ?? 50),
+            'overlay' => in_array(Setting::get("banner_{$lookKey}_overlay"), self::OVERLAYS, true) ? Setting::get("banner_{$lookKey}_overlay") : 'medium',
             // Blog: şehir başına kemerler (Setting "blog_hero_{şehir}" = "orta,sol,sağ" yazı id'leri; boş = sıralamaya göre)
             'archCities' => $page->key === 'blog'
                 ? \App\Models\City::with(['country', 'blogs' => fn ($q) => $q->orderByRaw('sort_order = 0 desc')->orderBy('sort_order')->orderByDesc('published_at')])->whereHas('blogs')->orderBy('name')->get()
@@ -123,12 +133,13 @@ class PageHeroTextController extends Controller
             'spec' => $spec,
             'general' => $banners->firstWhere('city_id', null),
             'cityBanners' => $banners->whereNotNull('city_id')->keyBy('city_id'),
+            'fallbackBanners' => $fallback->whereNotNull('city_id')->keyBy('city_id'),
             'rowCities' => $rowCities,
             'maxMb' => SiteSettingsController::MAX_KB / 1024,
             // Yorumlar: banner'daki üç yorum kartı (Setting "reviews_hero_cards": boş = otomatik, "0" = gösterme, "1,5,3" = seçilenler)
             'reviewCards' => $page->key === 'reviews' ? \App\Models\Review::approved()->latest()->get() : collect(),
             'reviewCardsValue' => (string) Setting::get('reviews_hero_cards'),
-            'preview' => \App\Services\ImageUploader::url(\App\Models\PageBanner::where('page_key', $page->key)->whereNull('city_id')->value('image') ?: Setting::get('hero_image'), 'md'),
+            'preview' => \App\Services\ImageUploader::url(\App\Models\PageBanner::where('page_key', $page->key)->whereNull('city_id')->value('image') ?: $fallback->firstWhere('city_id', null)?->image ?: Setting::get('hero_image'), 'md'),
         ]);
     }
 
@@ -200,12 +211,13 @@ class PageHeroTextController extends Controller
         return back()->with('success', __(':page hero ayarları kaydedildi. Boş bıraktığın yazıda varsayılan metin görünür.', ['page' => $page->name]));
     }
 
-    /** Hero sayfasında şehre özel resim satırları olan şehirler (Aktiviteler, Şehirler) */
+    /** Hero sayfasında şehre özel resim satırları olan şehirler (Aktiviteler, Oteller, Şehirler) */
     public static function rowCities(string $pageKey, bool $idsOnly = false): \Illuminate\Support\Collection
     {
         if ($idsOnly) {
             return match ($pageKey) {
                 'activities' => \App\Models\City::has('activities')->pluck('id'),
+                'hotels' => \App\Models\City::visible()->pluck('id'),
                 'cities' => \App\Models\City::where(fn ($q) => $q->where('active', true)->orHas('activities'))->pluck('id'),
                 default => collect(),
             };
@@ -213,6 +225,8 @@ class PageHeroTextController extends Controller
 
         return match ($pageKey) {
             'activities' => \App\Models\City::with('country')->withCount('activities')->has('activities')->orderByDesc('activities_count')->orderBy('name')->get(),
+            // oteller bütün yayındaki şehirlerde var
+            'hotels' => \App\Models\City::visible()->with('country')->withCount('activities')->orderByDesc('activities_count')->orderBy('name')->get(),
             'cities' => \App\Models\City::with(['country', 'guide', 'guideSections.topic'])->withCount('activities')->where(fn ($q) => $q->where('active', true)->orHas('activities'))->orderByDesc('activities_count')->orderBy('name')->get(),
             default => collect(),
         };

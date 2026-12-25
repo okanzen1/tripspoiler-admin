@@ -4,6 +4,7 @@
 
 @php
     $seoDone = filled($page->meta_title) && filled($page->meta_description);
+    $readySeo = $page->readySeo(); // boşken sitede görünen hazır yazı
     $seoPending = count(array_filter(app(\App\Services\Translation\ModelTranslator::class)->status($page), fn ($s) => $s !== 'ok'));
     $hero = $page->key === 'home' ? \App\Support\HeroSettings::all() : null;
     $handle = '<span data-drag-handle draggable="true" title="' . e(__('Sürükleyerek sırala')) . '" class="absolute left-3 top-3 z-10 grid h-9 w-7 cursor-grab place-items-center rounded-lg bg-white/90 text-slate-400 shadow-sm ring-1 ring-slate-200 backdrop-blur transition hover:text-slate-700 active:cursor-grabbing"><svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>';
@@ -50,8 +51,8 @@
                 <div class="flex aspect-[16/8] flex-col justify-center bg-slate-100 px-8 pl-12">
                     <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
                         <p class="text-[10px] text-slate-500">tripspoiler.com{{ $page->path }}</p>
-                        <p class="mt-0.5 truncate text-sm font-medium text-blue-700">{{ $page->meta_title ?: $page->name . ' | TripSpoiler' }}</p>
-                        <p class="mt-0.5 line-clamp-2 text-[11px] text-slate-500">{{ $page->meta_description ?: __('Açıklama…') }}</p>
+                        <p class="mt-0.5 truncate text-sm font-medium text-blue-700">{{ $page->meta_title ?: ($readySeo['title'] ?? $page->name . ' | TripSpoiler') }}</p>
+                        <p class="mt-0.5 line-clamp-2 text-[11px] text-slate-500">{{ $page->meta_description ?: ($readySeo['description'] ?? __('Açıklama…')) }}</p>
                     </div>
                 </div>
                 <div class="flex flex-1 flex-col p-6">
@@ -60,8 +61,8 @@
                         <span class="text-sm font-semibold text-brand-900 transition group-hover:translate-x-1">{{ __('Düzenle') }} →</span>
                     </div>
                     <p class="mt-1.5 flex-1 text-sm leading-relaxed text-slate-600">{{ __('Google sonuçlarında bu sayfanın başlığı ve altındaki açıklama; 12 dile çevrilir.') }}</p>
-                    <p class="mt-3 text-xs font-medium {{ $seoDone ? ($seoPending ? 'text-amber-700' : 'text-emerald-700') : 'text-amber-700' }}">
-                        {{ !$seoDone ? __('Eksik: başlık ya da açıklama girilmemiş') : ($seoPending ? __(':count dil çeviri bekliyor', ['count' => $seoPending]) : __('✓ Tamam, tüm diller güncel')) }}
+                    <p class="mt-3 text-xs font-medium {{ $seoDone ? ($seoPending ? 'text-amber-700' : 'text-emerald-700') : ($readySeo ? 'text-slate-500' : 'text-amber-700') }}">
+                        {{ !$seoDone ? ($readySeo ? __('Hazır yazılar kullanılıyor (12 dil)') : __('Eksik: başlık ya da açıklama girilmemiş')) : ($seoPending ? __(':count dil çeviri bekliyor', ['count' => $seoPending]) : __('✓ Tamam, tüm diller güncel')) }}
                     </p>
                 </div>
             </x-admin.card>
@@ -104,7 +105,7 @@
             @php
                 $homeLabels = [
                     'steps' => 'Nasıl çalışır', 'blog' => 'Blog bölümü', 'features' => 'Özellik kartları', 'announcements' => 'Duyuru şeridi',
-                    'intro' => 'TripSpoiler nedir', 'social' => 'Sosyal medya', 'reviews' => 'Yorumlar', 'city_entry' => 'Şehir girişi', 'partners' => 'Destekçiler', 'rates' => 'Döviz kurları',
+                    'intro' => 'TripSpoiler nedir', 'social' => 'Sosyal medya', 'reviews' => 'Yorumlar', 'city_entry' => 'Şehir girişi', 'partners' => 'Destekçiler', 'rates' => 'Döviz kurları', 'home_popular' => 'Popüler aktiviteler', 'home_hotels' => 'Şehir şehir oteller', 'home_faq' => 'Sıkça sorulan sorular',
                 ];
                 $homeOn = array_values(array_filter(\App\Support\SiteSections::KEYS, fn ($key) => \App\Support\SiteSections::enabled($key)));
             @endphp
@@ -205,7 +206,8 @@
                     {!! $handle !!}
                     @php
                         $heroImage = isset(\App\Http\Controllers\PageHeroController::SPECS[$page->key])
-                            ? (\App\Models\PageBanner::where('page_key', $page->key)->whereNull('city_id')->value('image') ?: \App\Models\Setting::get('hero_image'))
+                            ? (\App\Models\PageBanner::where('page_key', $page->key)->whereNull('city_id')->value('image')
+                                ?: \App\Models\PageBanner::where('page_key', \App\Http\Controllers\PageHeroController::FALLBACK[$page->key] ?? '')->whereNull('city_id')->value('image') ?: \App\Models\Setting::get('hero_image'))
                             : null;
                     @endphp
                     <div class="relative flex aspect-[16/8] flex-col justify-center gap-2 overflow-hidden bg-[#0F1420] px-8 pl-12">

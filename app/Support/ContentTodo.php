@@ -152,7 +152,7 @@ class ContentTodo
         }
 
         foreach (Page::orderBy('sort_order')->get() as $m) {
-            if ($m->hasOwnSeo()) {
+            if ($m->hasOwnSeo() && !$m->readySeo()) { // hazır yazısı olan sayfa (Oteller) boşken de eksik değil
                 $add('page', $m, route('pages.seo', $m), $m->name . ' · SEO', [
                     __('SEO başlığı') => self::filled($m, 'meta_title'),
                     __('SEO açıklaması') => self::filled($m, 'meta_description'),

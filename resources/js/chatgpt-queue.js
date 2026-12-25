@@ -482,7 +482,7 @@ if (document.querySelector('meta[name="ts-images"]')) {
     if (peek().running.length || peek().waiting.length) pump();
 }
 
-/** İşin türü (blog, section, attraction, activity, partner_link): durum adresinden (/chatgpt-resim/{tür}/{id}/durum) */
+/** İşin türü (blog, section, attraction, activity, partner_link, hotel): durum adresinden (/chatgpt-resim/{tür}/{id}/durum) */
 export const typeOf = (key) => /\/chatgpt-resim\/([a-z_]+)\//.exec(key || '')?.[1] ?? null;
 
 /** Bir sırada bu türden kaç iş var (üretilen + bekleyen) */

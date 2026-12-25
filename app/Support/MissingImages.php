@@ -69,6 +69,11 @@ class MissingImages
                 continue;
             }
             $withImage = \App\Models\PageBanner::where('page_key', $key)->whereNotNull('city_id')->whereNotNull('image')->pluck('city_id')->all();
+            // Oteller: genel resmi yokken Aktiviteler'in şehir resimleri görünür, onlar eksik sayılmaz
+            $fallback = \App\Http\Controllers\PageHeroController::FALLBACK[$key] ?? null;
+            if ($fallback && !\App\Models\PageBanner::where('page_key', $key)->whereNull('city_id')->whereNotNull('image')->exists()) {
+                $withImage = [...$withImage, ...\App\Models\PageBanner::where('page_key', $fallback)->whereNotNull('city_id')->whereNotNull('image')->pluck('city_id')->all()];
+            }
             if ($n = $rows->diff($withImage)->count()) {
                 $cache[$key] = $n;
             }

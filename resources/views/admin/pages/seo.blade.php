@@ -19,12 +19,22 @@
 
             <div class="p-6 sm:p-8">
                 <x-admin.step-heading :title="__('SEO')" :description="__('Google sonuçlarında bu sayfanın başlığı ve altındaki açıklama (İngilizce).')" />
+                @if ($ready = $page->readySeo())
+                    <div class="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600 ring-1 ring-slate-200">
+                        <p>{{ __('Boş bırakırsan sitedeki hazır yazılar kullanılır; 12 dilde hazır. Kutularda gri görünen, genel sayfanınkidir.') }}</p>
+                        <p class="mt-2">{{ __('Şehir sayfalarının hazır yazısı:') }} <b class="font-semibold text-slate-800">{{ $ready['city_title'] }}</b></p>
+                        <p class="mt-0.5">{{ $ready['city_description'] }}</p>
+                        <p class="mt-2">{!! __('Kendi yazında :city kullanırsan şehir sayfalarında da o görünür; kullanmazsan yalnızca genel sayfada görünür.', ['city' => '<code class="font-mono text-slate-800">:city</code>']) !!}</p>
+                    </div>
+                @endif
                 <div class="mt-5">
                     @include('admin.partials.seo-fields', [
                         'metaTitle' => $page->meta_title,
                         'metaDescription' => $page->meta_description,
                         'path' => $page->path,
-                        'fallbackTitle' => $page->name . ' | TripSpoiler',
+                        'fallbackTitle' => $ready['title'] ?? $page->name . ' | TripSpoiler',
+                        'titlePlaceholder' => $ready['title'] ?? null,
+                        'descriptionPlaceholder' => $ready['description'] ?? null,
                     ])
                 </div>
             </div>

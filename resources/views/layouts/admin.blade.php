@@ -133,6 +133,9 @@
                 :link="\App\Support\LinkTodo::activitiesWithoutBlog()" :link-title="__('ürünün blogu yok')">
                 <path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4Z" /><path d="M14 7v2M14 12v1M14 16v1" />
             </x-admin.nav-link>
+            <x-admin.nav-link route="hotels.index" :match="['hotels.*']" :label="__('Oteller')">
+                <path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6" /><circle cx="7" cy="11.5" r="2" />
+            </x-admin.nav-link>
             <x-admin.nav-link route="shop-products.index" :todo="\App\Support\TranslationTodo::area('shop')" :seo="\App\Support\ContentTodo::area('shop')" :match="['shop-products.*', 'shop-categories.*']" :label="__('Ürünler')" :badge="\App\Support\MissingImages::shopProducts()" :badge-title="__('resmi eksik ürün')">
                 <path d="M6 7h12l1 13H5z" /><path d="M9 7a3 3 0 0 1 6 0" />
             </x-admin.nav-link>
@@ -185,7 +188,7 @@
             </x-admin.nav-link>
 
             @can('admin')
-                <x-admin.nav-link route="management.index" :todo="\App\Support\TranslationTodo::area('management')" :seo="\App\Support\ContentTodo::area('management')" :match="['management.*', 'users.*', 'roles.*', 'locations.*', 'countries.*', 'cities.*', 'partners.*', 'shop-sellers.*', 'pages.*', 'translations.index', 'redirects.*', 'media-trash.*', 'site-settings.*', 'features.*', 'steps.*', 'blog-section.*', 'section-texts.*', 'social-media.*']" :label="__('Yönetim')" :badge="array_sum(\Illuminate\Support\Arr::except(\App\Support\MissingImages::cityBanners(), ['activities']))" :badge-title="__('şehrin sayfa resmi eksik')">
+                <x-admin.nav-link route="management.index" :todo="\App\Support\TranslationTodo::area('management')" :seo="\App\Support\ContentTodo::area('management')" :match="['management.*', 'users.*', 'roles.*', 'locations.*', 'countries.*', 'cities.*', 'partners.*', 'hotel-firms.*', 'shop-sellers.*', 'pages.*', 'translations.index', 'redirects.*', 'media-trash.*', 'site-settings.*', 'features.*', 'steps.*', 'blog-section.*', 'section-texts.*', 'social-media.*']" :label="__('Yönetim')" :badge="array_sum(\Illuminate\Support\Arr::except(\App\Support\MissingImages::cityBanners(), ['activities', 'hotels']))" :badge-title="__('şehrin sayfa resmi eksik')">
                     <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.32 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
                 </x-admin.nav-link>

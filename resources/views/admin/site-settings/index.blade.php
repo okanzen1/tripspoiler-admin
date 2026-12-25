@@ -54,6 +54,11 @@
             '',
             $popularCount ? __('✓ :count popüler aktivite', ['count' => $popularCount]) : __('Popüler işaretli aktivite yok, bölüm gizli'), $popularCount > 0,
             'bg-red-500', '<path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.5a2.5 2.5 0 0 0 0 5V16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1.5a2.5 2.5 0 0 0 0-5z" />'];
+        $hotelsOn = \App\Models\Setting::get('travel_hotel_active') === '1' && \App\Support\HotelFirms::all()->where('active', true)->isNotEmpty();
+        $rows['home_hotels'] = ['hotels', route('hotels.index'), 'Şehir şehir oteller', 'Anasayfada popüler aktivitelerin altındaki şehir kartları; her kart o şehrin oteller sayfasını açar.',
+            '',
+            $hotelsOn ? __('✓ Oteller sitede açık') : __('Oteller kapalı, bölüm gizli'), $hotelsOn,
+            'bg-indigo-500', '<path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="2"/>'];
         $rows['home_faq'] = ['faq', route('faqs.texts'), 'Sıkça sorulan sorular', 'Başlık, “Aklında başka bir soru mu var?” kutusu ve anasayfa soruları.',
             $homeFaqs->pluck('question')->implode(' · '),
             $homeFaqs->count() ? __('✓ :count soru yayında', ['count' => $homeFaqs->count()]) : __('Anasayfa sorusu yok, bölüm gizli'), $homeFaqs->count() > 0,
@@ -91,7 +96,7 @@
 
     <x-admin.card class="overflow-hidden">
         <ul class="divide-y divide-slate-100" data-sortable-grid data-sortable-list data-order-key="site_settings_order"
-            data-order-url="{{ route('cards.order') }}" data-initial-order="{{ \App\Models\Setting::get('site_settings_order') }}">
+            data-order-url="{{ route('cards.order') }}" data-initial-order="{{ \App\Support\SiteSections::cardOrder() }}">
             @foreach ($rows as $section => [$cardKey, $url, $name, $hint, $preview, $status, $good, $color, $icon])
                 @php $on = \App\Support\SiteSections::enabled($section); @endphp
                 <li class="group relative flex items-center gap-3 bg-surface px-3 py-3.5 transition hover:bg-white sm:gap-4 sm:px-4" data-card="{{ $cardKey }}">
@@ -136,6 +141,13 @@
                                     <span class="absolute inset-0 flex items-center gap-1.5 overflow-hidden px-2">
                                         @foreach (range(1, 3) as $n)
                                             <span class="h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-slate-200/70"><span class="block h-7 bg-slate-300"></span><span class="mx-1 mt-1.5 block h-1 rounded bg-slate-300"></span><span class="mx-1 mt-1 block h-1 w-6 rounded bg-red-400"></span></span>
+                                        @endforeach
+                                    </span>
+                                    @break
+                                @case('home_hotels')
+                                    <span class="absolute inset-0 flex items-center gap-1.5 overflow-hidden px-2">
+                                        @foreach (range(1, 3) as $n)
+                                            <span class="h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-slate-200/70"><span class="block h-7 bg-slate-300"></span><span class="mx-1 mt-1.5 block h-1 rounded bg-slate-300"></span><span class="mx-1 mt-1 block h-1 w-6 rounded bg-indigo-400"></span></span>
                                         @endforeach
                                     </span>
                                     @break

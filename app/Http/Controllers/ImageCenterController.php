@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\Attraction;
 use App\Models\Blog;
 use App\Models\CityGuideSection;
+use App\Models\HotelChoice;
 use App\Models\PartnerLink;
 use App\Services\ImageUploader;
 use Illuminate\Http\Request;
@@ -87,13 +88,14 @@ class ImageCenterController extends Controller
                 'attraction' => Attraction::whereIn('id', $ids)->get(),
                 'activity' => Activity::with(['images' => fn ($q) => $q->reorder()->latest('id')])->whereIn('id', $ids)->get(),
                 'partner_link' => PartnerLink::with('city')->whereIn('id', $ids)->get(),
+                'hotel' => HotelChoice::with('city')->whereIn('id', $ids)->get(),
                 default => collect(),
             };
             foreach ($models as $model) {
                 // küçük kopya (1280 px) hem küçük resim hem büyütme için yeter
                 $thumb = match (true) {
                     $model instanceof Activity => $model->images->first()?->url('sm'),
-                    $model instanceof PartnerLink => $model->imageUrl('sm'),
+                    $model instanceof PartnerLink, $model instanceof HotelChoice => $model->imageUrl('sm'),
                     $model instanceof Blog => ImageUploader::url($model->cover_path, 'sm'),
                     default => ImageUploader::url($model->image_path, 'sm'),
                 };
@@ -103,6 +105,7 @@ class ImageCenterController extends Controller
                     $model instanceof Activity => route('activities.edit', $model),
                     $model instanceof CityGuideSection => route('city-guides.show', $model->city_id),
                     $model instanceof PartnerLink => route('partner-links.index'),
+                    $model instanceof HotelChoice => route('hotels.show', $model->city_id),
                     default => null,
                 }, null, false);
                 // Sitede göründüğü sayfa (İngilizce): rehber alanı ve partner linki şehir sayfasında görünür
@@ -113,6 +116,7 @@ class ImageCenterController extends Controller
                     $model instanceof Attraction => $path('attraction', $model->slug),
                     $model instanceof CityGuideSection => $path('city', $model->city?->slug),
                     $model instanceof PartnerLink => $model->city ? $path('city', $model->city->slug) : config('site.url') . '/en/activities',
+                    $model instanceof HotelChoice => $model->city ? \App\Support\HotelFirms::siteUrl($model->city) : null,
                     default => null,
                 }, null, false);
                 $out[$type . ':' . $model->getKey()] = ['thumb' => $thumb, 'edit' => $edit, 'site' => $site];

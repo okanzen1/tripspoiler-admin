@@ -140,6 +140,7 @@ const TILE = 'flex flex-col items-center justify-center gap-2 rounded-2xl bg-whi
 
 // Resim üretimi sadece site sahibinin hesabında (layout'ta <meta name="ts-images">): editörde düğmeler hiç çıkmaz
 const owner = !!document.querySelector('meta[name="ts-images"]');
+const lazy = owner && !!document.querySelector('[data-hotel-photo]'); // resim düğmeleri sonradan gelen satırlar (hotel-photo.js)
 const inputs = !owner ? [] : [...document.querySelectorAll('input[type="file"][accept*="image"]:not([multiple]):not([data-no-compress])')]
     .filter((input) => {
         const box = input.closest('[data-image-upload]');
@@ -204,6 +205,9 @@ async function readClipboard(silent = false) {
 }
 
 const quickRows = [];
+
+/** Sayfa açıldıktan sonra gelen hızlı alan (hotel-photo.js) */
+export const bindQuickRow = (input) => { if (owner) quickRow(input); };
 
 // Liste satırındaki hızlı alan: küçük düğmeler; yapıştırılan resim hemen sunucuya kaydedilir
 function quickRow(input) {
@@ -389,6 +393,7 @@ function quickRow(input) {
     // Kaydedilen resmi satırda göster (elle yapıştırma ya da ChatGPT betiğinin kendiliğinden gönderdiği)
     function showSaved(data) {
             row.querySelectorAll('[data-image-gone]').forEach((element) => element.remove());
+            row.querySelectorAll('[data-image-remove]').forEach((element) => { element.hidden = false; });
             const thumb = row.querySelector('[data-image-thumb]');
             if (data.url) data.url += (data.url.includes('?') ? '&' : '?') + 'v=' + Date.now(); // aynı adla değiştiyse eskisi görünmesin
             if (thumb instanceof HTMLImageElement && data.url) {
@@ -707,7 +712,7 @@ inputs.forEach((input) => {
 const inEditor = (element) => element?.closest?.('[contenteditable="true"], [data-rich-editor]');
 const typing = (element) => inEditor(element) || element?.matches?.('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select');
 
-if (inputs.length) {
+if (inputs.length || lazy) {
     let handled = false;
 
     document.addEventListener('paste', (event) => {

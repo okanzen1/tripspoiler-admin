@@ -8,6 +8,7 @@ import './slug';
 import './inline-slug';
 import './image-upload';
 import './ai-image';
+import './hotel-photo';
 import './image-center';
 import './image-zoom';
 import './mailbox';

@@ -45,6 +45,8 @@ class SectionColor
         'cities' => 'cyan',
         'pages' => 'fuchsia',
         'partners' => 'lime',
+        'hotels' => 'indigo',
+        'hotel-firms' => 'indigo',
         'users' => 'indigo',
         'roles' => 'pink',
         'translations' => 'purple',

@@ -125,6 +125,7 @@
                 <p class="text-sm font-medium text-slate-500">{{ __('Partner tıklaması') }}</p>
                 <p class="mt-2 text-3xl font-semibold tabular-nums text-slate-900">{{ number_format($clicks, 0, ',', '.') }}</p>
                 <p class="mt-1 text-xs text-slate-500">{{ __('satın alma sayfasına gidiş') }}</p>
+                @if ($clicks) <p class="mt-0.5 text-xs text-slate-500">{{ \App\Models\AffiliateClick::typeSummary($clickTypes) }}</p> @endif
             </x-admin.card>
             {{-- Çeviri: o gün çevrilen kayıt / dil, şu an sırada olan ve tahmini bitiş (App\Support\TranslationQueue) --}}
             @if ($translation)

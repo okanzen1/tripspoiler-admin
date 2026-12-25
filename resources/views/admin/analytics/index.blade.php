@@ -15,8 +15,8 @@
         'ctr' => ['label' => 'Tıklama oranı', 'hint' => 'Tıklayan ziyaretçi oranı', 'format' => fn ($n) => '%' . number_format($n, 1, ',', '.'),
             'tone' => 'from-emerald-50 aria-selected:border-emerald-500 aria-selected:ring-emerald-500', 'tile' => 'bg-emerald-500', 'icon' => '<path d="M19 5 5 19" /><circle cx="6.5" cy="6.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" />'],
     ];
-    $typeNames = ['home' => 'Anasayfa', 'city' => 'Şehir', 'activity' => 'Aktivite', 'blog' => 'Blog', 'other' => 'Diğer'];
-    $typeTones = ['home' => 'bg-sky-100 text-sky-700', 'city' => 'bg-cyan-100 text-cyan-700', 'activity' => 'bg-emerald-100 text-emerald-700', 'blog' => 'bg-violet-100 text-violet-700', 'other' => 'bg-slate-100 text-slate-600'];
+    $typeNames = ['home' => 'Anasayfa', 'city' => 'Şehir', 'activity' => 'Aktivite', 'hotel' => 'Oteller', 'blog' => 'Blog', 'other' => 'Diğer'];
+    $typeTones = ['home' => 'bg-sky-100 text-sky-700', 'city' => 'bg-cyan-100 text-cyan-700', 'activity' => 'bg-emerald-100 text-emerald-700', 'hotel' => 'bg-indigo-100 text-indigo-700', 'blog' => 'bg-violet-100 text-violet-700', 'other' => 'bg-slate-100 text-slate-600'];
 @endphp
 
 @section('header')
@@ -225,6 +225,9 @@
                             <span class="text-xs text-slate-400">{{ __('önceki') }}: {{ $metric['format']($kpis[$key]['previous']) }}</span>
                         @endif
                     </div>
+                    @if ($key === 'clicks' && $kpis['clicks']['value'])
+                        <p class="mt-2 text-xs text-slate-500">{{ \App\Models\AffiliateClick::typeSummary($clickTypes) }}</p>
+                    @endif
                 </button>
             @endforeach
         </div>

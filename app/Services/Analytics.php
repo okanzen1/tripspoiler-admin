@@ -145,6 +145,16 @@ class Analytics
     }
 
     /**
+     * Tıklamalar türe göre: aktivite, otel, (araç kiralama), diğer.
+     *
+     * @return array<string, int>
+     */
+    public function clickTypes(): array
+    {
+        return AffiliateClick::countByType($this->clicks($this->start, $this->end));
+    }
+
+    /**
      * Trafik kaynakları: her oturumun giriş sayfasındaki utm_source, yoksa referrer.
      * Sonraki sayfalarda kaynak boş olduğu için sadece giriş sayfaları sayılır.
      */

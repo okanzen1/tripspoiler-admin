@@ -131,6 +131,16 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::patch('/aktiviteler-siralama', [ActivityController::class, 'reorder'])->name('activities.reorder');
     Route::patch('/aktiviteler/{activity}/durum', [ActivityController::class, 'toggle'])->name('activities.toggle');
     Route::patch('/aktiviteler/{activity}/populer', [ActivityController::class, 'togglePopular'])->name('activities.popular');
+    // Oteller: şehir şehir bağlantılar ve tıklamalar (admin + editör); firmalar ve açma/kapama Yönetim'de, sadece admin
+    Route::get('/oteller', [\App\Http\Controllers\HotelController::class, 'index'])->name('hotels.index');
+    Route::controller(\App\Http\Controllers\HotelController::class)->prefix('/oteller/{city}')->whereNumber('city')->name('hotels.')->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::patch('/gizle', 'hide')->name('hide');
+        Route::patch('/one-al', 'feature')->name('feature');
+        Route::post('/fotograf', 'photo')->name('photo');
+        Route::delete('/fotograf', 'removePhoto')->name('photo.destroy');
+    });
+
     // Ürünler (sitede /shop) ve kategorileri: aktiviteler gibi admin + editör. Mağazalar Yönetim'de, sadece admin
     Route::resource('magaza/urunler', \App\Http\Controllers\ShopProductController::class)
         ->except('show')->names('shop-products')->parameters(['urunler' => 'product']);
@@ -421,6 +431,12 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::patch('/partnerler-siralama', [PartnerController::class, 'reorder'])->name('partners.reorder');
     Route::patch('/partnerler/{partner}/durum', [PartnerController::class, 'toggle'])->name('partners.toggle');
     Route::patch('/partnerler/{partner}/sitede', [PartnerController::class, 'toggleShowcase'])->name('partners.showcase');
+
+    // Oteller: sitede aç/kapat + otel firmaları (App\Support\HotelFirms)
+    Route::patch('/oteller/durum', [\App\Http\Controllers\HotelController::class, 'toggle'])->name('hotels.toggle');
+    Route::resource('otel-firmalari', \App\Http\Controllers\HotelFirmController::class)
+        ->except('show')->names('hotel-firms')->parameters(['otel-firmalari' => 'firm']);
+    Route::patch('/otel-firmalari/{firm}/durum', [\App\Http\Controllers\HotelFirmController::class, 'toggle'])->name('hotel-firms.toggle');
 
     // Mağazalar: ürünlerin sahibi olan mağazalar (aktivitedeki partner gibi)
     Route::resource('magazalar', \App\Http\Controllers\ShopSellerController::class)

@@ -70,6 +70,7 @@ class ActivityLogger
         'review' => ['Yorum', 'reviews.edit'],
         'section_text' => ['Bölüm yazısı', null],
         'setting' => ['Ayarlar', null],
+        'hotel_choice' => ['Otel seçimi', null],
         'step' => ['Adım', 'steps.edit'],
         'user' => ['Kullanıcı', 'users.edit'],
     ];
@@ -115,9 +116,14 @@ class ActivityLogger
             $changes = $event === 'deleted'
                 ? [$key => [self::short($model->getOriginal('value')), null]]
                 : [$key => [$event === 'created' ? null : self::short($model->getOriginal('value')), self::short($model->getAttribute('value'))]];
+            $created = $event === 'created';
+            $deleted = $event === 'deleted';
             $event = 'updated';
+            if ($key === HotelFirms::SETTING) {
+                $changes = HotelFirms::changes($created ? null : $model->getOriginal('value'), $deleted ? null : $model->getAttribute('value')); // firmanın anahtarı kayda hiç girmez
+            }
             // Boş ayarın boş olarak oluşturulması gibi gerçekte değişmeyenler yazılmaz
-            if ($changes[$key][0] === $changes[$key][1]) {
+            if (!$changes || (isset($changes[$key]) && $changes[$key][0] === $changes[$key][1])) {
                 return;
             }
         }

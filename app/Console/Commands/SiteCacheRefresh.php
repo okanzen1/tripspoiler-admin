@@ -25,7 +25,7 @@ class SiteCacheRefresh extends Command
     protected $description = 'Bekleyen site değişikliklerini yansıtır ve çok ziyaret edilen sayfaları önceden hazırlar';
 
     /** Sitede hazır tutulan sayfa türleri (ön yüz PageCache::ROUTES ile aynı aileler) */
-    private const PAGE_TYPES = ['home', 'city', 'activity', 'blog', 'attraction'];
+    private const PAGE_TYPES = ['home', 'city', 'activity', 'hotel', 'blog', 'attraction'];
 
     public function handle(): int
     {

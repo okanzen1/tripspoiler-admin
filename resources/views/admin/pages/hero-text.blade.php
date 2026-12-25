@@ -116,7 +116,7 @@
             <x-admin.card class="scroll-mt-20 p-6 sm:p-8" id="resim">
                 <div class="flex items-start gap-3">
                     {!! $badge(2) !!}
-                    <x-admin.step-heading :title="__('Genel resim')" :description="__('Kendi resmi olmayan her şehirde bu görünür; boşsa anasayfa hero resmi. Masaüstü önerilen :dw × :dh, telefon :mw × :mh piksel. Otomatik küçültülür ve WebP olur.', ['dw' => $spec['desktop'][0][0], 'dh' => $spec['desktop'][0][1], 'mw' => $spec['mobile'][0][0], 'mh' => $spec['mobile'][0][1]])" />
+                    <x-admin.step-heading :title="__('Genel resim')" :description="($page->key === 'hotels' ? __('Boşsa Aktiviteler sayfasının resmi görünür.') . ' ' : '') . __('Kendi resmi olmayan her şehirde bu görünür; boşsa anasayfa hero resmi. Masaüstü önerilen :dw × :dh, telefon :mw × :mh piksel. Otomatik küçültülür ve WebP olur.', ['dw' => $spec['desktop'][0][0], 'dh' => $spec['desktop'][0][1], 'mw' => $spec['mobile'][0][0], 'mh' => $spec['mobile'][0][1]])" />
                 </div>
                 <div data-live="hero-general-slot">
                 @include('admin.pages._banner-slot', [
@@ -237,9 +237,10 @@
                         $citiesDescription = match ($page->key) {
                             'blog' => __('Blog sayfasının üstündeki üç kemerde (ortadaki büyük “Featured”) hangi yazılar dursun. Her şehir ayrı seçilir. Boş bırakırsan blog listesindeki sıra kullanılır. Kapağı olmayan yazı seçilemez.'),
                             'cities' => __('Her şehre kendi resmini koy; koymazsan genel resim görünür. Fotoğrafın üstündeki iki kartı da buradan seçersin.'),
+                            'hotels' => __('Her şehre kendi resmini koyabilirsin. Koymazsan Aktiviteler sayfasındaki resim görünür; yukarıya genel resim yüklersen o görünür.'),
                             default => __('Ziyaretçi bir şehir seçince bu alanda o şehrin resmi görünür; şehrin resmi yoksa genel resim görünür.'),
                         } . $sizeNote;
-                        $missingCityImages = $hasImages ? $rows->filter(fn ($c) => !$cityBanners->get($c->id)?->image)->count() : 0;
+                        $missingCityImages = $hasImages ? $rows->filter(fn ($c) => !$cityBanners->get($c->id)?->image && !$fallbackBanners->get($c->id)?->image)->count() : 0;
                     @endphp
                     <x-admin.step-heading :title="$page->key === 'blog' ? __('Öne çıkan yazılar (üstteki 3 kemer)') : __('Şehirler')" :description="$citiesDescription" />
                 </div>
@@ -255,7 +256,8 @@
                             $banner = $cityBanners->get($rowCity->id);
                             $desk = $url($banner?->image, 'sm');
                             $mob = $url($banner?->image_mobile);
-                            $cityFocus = $banner?->focus ?? $focus; // şehre özel kadraj yoksa sayfa kadrajı
+                            $borrowed = $desk ? null : $url($fallbackBanners->get($rowCity->id)?->image, 'sm'); // Oteller: Aktiviteler'in şehir resmi
+                            $cityFocus = $banner?->focus ?? $fallbackBanners->get($rowCity->id)?->focus ?? $focus; // şehre özel kadraj yoksa sayfa kadrajı
                             $cardValues = array_pad(explode(',', (string) $rowCity->guide?->hero_cards), 2, '');
                             $guideOptions = $page->key === 'cities' ? $rowCity->guideSections->filter->isWritten() : collect();
                             $arch = $page->key === 'blog' ? $archCities->first(fn ($r) => $r['city']->is($rowCity)) : null;
@@ -270,7 +272,7 @@
                                 {{-- küçük önizleme --}}
                                 @if ($hasImages)
                                     <span class="relative aspect-[16/9] w-24 shrink-0 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200">
-                                        <img src="{{ $desk ?: $generalDesktop }}" alt="" data-preview data-zoom title="{{ __('Büyüt') }}" @class(['absolute inset-0 size-full cursor-zoom-in object-cover', 'opacity-50 grayscale' => !$desk]) style="object-position: {{ $cityFocus }}% center">
+                                        <img src="{{ $desk ?: ($borrowed ?: $generalDesktop) }}" alt="" data-preview data-zoom title="{{ __('Büyüt') }}" @class(['absolute inset-0 size-full cursor-zoom-in object-cover', 'opacity-50 grayscale' => !$desk && !$borrowed]) style="object-position: {{ $cityFocus }}% center">
                                     </span>
                                 @endif
 
@@ -283,7 +285,7 @@
                                     <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                                         <span>{{ $rowCity->country?->name }} · {{ $arch ? __(':n yazı', ['n' => $arch['city']->blogs->count()]) : __(':n aktivite', ['n' => $rowCity->activities_count]) }}</span>
                                         @if ($hasImages)
-                                            <span @class(['rounded-md px-1.5 py-0.5 font-medium', 'bg-emerald-50 text-emerald-700' => $desk, 'bg-rose-50 text-rose-700' => !$desk])>{{ $desk ? __('Özel resim') : __('Resim eksik') }}</span>
+                                            <span @class(['rounded-md px-1.5 py-0.5 font-medium', 'bg-emerald-50 text-emerald-700' => $desk, 'bg-sky-50 text-sky-700' => $borrowed, 'bg-rose-50 text-rose-700' => !$desk && !$borrowed])>{{ $desk ? __('Özel resim') : ($borrowed ? __('Aktiviteler\'in resmi') : __('Resim eksik')) }}</span>
                                             @if ($mob) <span class="rounded-md bg-sky-50 px-1.5 py-0.5 font-medium text-sky-700">{{ __('Telefon resmi') }}</span> @endif
                                         @endif
                                         @if ($page->key === 'cities')
@@ -329,7 +331,7 @@
                                                     {{ __('Masaüstü') }}
                                                 </p>
                                                 <div class="relative {{ $spec['ratio'] }} w-full overflow-hidden rounded-xl bg-slate-900">
-                                                    <img src="{{ $desk ?: $generalDesktop }}" alt="" data-preview @class(['absolute inset-0 size-full object-cover', 'opacity-60' => !$desk]) style="object-position: {{ $cityFocus }}% center">
+                                                    <img src="{{ $desk ?: ($borrowed ?: $generalDesktop) }}" alt="" data-preview @class(['absolute inset-0 size-full object-cover', 'opacity-60' => !$desk]) style="object-position: {{ $cityFocus }}% center">
                                                     @if (!$desk)
                                                         <span data-note class="absolute bottom-2 right-2 rounded-md bg-slate-950/70 px-2 py-1 text-[11px] font-medium text-white/85">{{ __('Şu an genel resim kullanılıyor') }}</span>
                                                     @endif
@@ -357,7 +359,7 @@
                                             <section data-banner-box class="flex items-start gap-5">
                                                 <div class="w-32 shrink-0 rounded-[1.4rem] border-4 border-slate-900 bg-slate-900 p-0.5">
                                                     <div class="relative {{ $spec['mobile_ratio'] }} overflow-hidden rounded-[1rem] bg-slate-800">
-                                                        <img src="{{ $mob ?: ($desk ?: $generalDesktop) }}" alt="" data-preview @class(['absolute inset-0 size-full object-cover', 'opacity-60' => !$mob]) style="object-position: {{ $cityFocus }}% center">
+                                                        <img src="{{ $mob ?: ($desk ?: ($borrowed ?: $generalDesktop)) }}" alt="" data-preview @class(['absolute inset-0 size-full object-cover', 'opacity-60' => !$mob]) style="object-position: {{ $cityFocus }}% center">
                                                     </div>
                                                 </div>
                                                 <div class="min-w-0 flex-1">

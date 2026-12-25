@@ -84,7 +84,7 @@ class AnalyticsDemo extends Command
                     if (mt_rand() / mt_getrandmax() < $clickRate) {
                         $partner = $this->weighted(self::PARTNERS);
                         $clicks[] = [
-                            'visitor_id' => $visitorId, 'session_id' => $sessionId, 'partner' => $partner, 'path' => $path,
+                            'visitor_id' => $visitorId, 'session_id' => $sessionId, 'partner' => $partner, 'type' => 'activity', 'path' => $path,
                             'page_type' => $type, 'target_url' => "https://www.{$partner}.com/",
                             'country' => $country, 'device' => $device, 'locale' => 'en', 'created_at' => $time->addSeconds(30),
                         ];

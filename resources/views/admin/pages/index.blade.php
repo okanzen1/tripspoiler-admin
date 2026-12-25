@@ -30,6 +30,7 @@
         $colors = [
             'home' => 'bg-rose-100 text-rose-600',
             'activities' => 'bg-red-100 text-red-600',
+            'hotels' => 'bg-indigo-100 text-indigo-600',
             'activity' => 'bg-orange-100 text-orange-600',
             'cities' => 'bg-sky-100 text-sky-600',
             'blog' => 'bg-violet-100 text-violet-600',
@@ -48,6 +49,7 @@
         $icons = [
             'home' => '<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>',
             'activities' => '<path d="M4 8a2 2 0 0 0 0 4v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4a2 2 0 0 1 0-4V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1z" transform="translate(0 1.5)"/>',
+            'hotels' => '<path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="2"/>',
             'activity' => '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18"/>',
             'cities' => '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
             'blog' => '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
@@ -97,7 +99,9 @@
                         </span>
                     </a>
                     <div class="flex flex-wrap gap-1.5 md:col-span-3">
-                        @if ($page->hasOwnSeo())
+                        @if ($page->readySeo() && (blank($page->meta_title) || blank($page->meta_description)))
+                            <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500"><span class="size-1.5 rounded-full bg-slate-400"></span>{{ __('SEO varsayılan') }}</span>
+                        @elseif ($page->hasOwnSeo())
                             <span @class(['inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold', 'bg-emerald-50 text-emerald-700' => $page->isSeoComplete(), 'bg-amber-50 text-amber-700' => !$page->isSeoComplete()])>
                                 <span @class(['size-1.5 rounded-full', 'bg-emerald-500' => $page->isSeoComplete(), 'bg-amber-500' => !$page->isSeoComplete()])></span>{{ $page->isSeoComplete() ? __('SEO tamam') : __('SEO eksik') }}
                             </span>

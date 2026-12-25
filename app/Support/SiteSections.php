@@ -10,10 +10,25 @@ use App\Models\Setting;
  */
 class SiteSections
 {
-    public const KEYS = ['steps', 'blog', 'features', 'announcements', 'intro', 'social', 'reviews', 'city_entry', 'partners', 'home_popular', 'home_faq', 'rates', 'weather', 'time', 'xmas'];
+    public const KEYS = ['steps', 'blog', 'features', 'announcements', 'intro', 'social', 'reviews', 'city_entry', 'partners', 'home_popular', 'home_hotels', 'home_faq', 'rates', 'weather', 'time', 'xmas'];
 
     /** Sadece anasayfayı etkileyenler (diğer sayfalardaki SSS / popüler aktiviteler yerinde kalır) */
-    public const HOME_ONLY = ['home_popular', 'home_faq'];
+    public const HOME_ONLY = ['home_popular', 'home_hotels', 'home_faq'];
+
+    /**
+     * Bölüm kartlarının kaydedilmiş sırası. Sıra kaydedildikten sonra gelen "Şehir şehir oteller" listede yoksa
+     * popüler aktivitelerin hemen arkasında durur (site: HomeSections aynı yere koyar).
+     */
+    public static function cardOrder(): string
+    {
+        $order = array_values(array_filter(explode(',', (string) Setting::get('site_settings_order'))));
+        $popular = array_search('popular', $order, true);
+        if ($popular !== false && !in_array('hotels', $order, true)) {
+            array_splice($order, $popular + 1, 0, ['hotels']);
+        }
+
+        return implode(',', $order);
+    }
 
     /** @return list<string> */
     public static function disabled(): array

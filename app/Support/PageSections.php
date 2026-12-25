@@ -28,6 +28,7 @@ class PageSections
     /** Sayfanın ana içeriği de sıralamaya girer (her zaman açık, kapatılamaz): sayfa => [ad, açıklama] */
     public const MAIN = [
         'activities' => ['Aktivite listesi', 'Sayfanın asıl içeriği: filtreler, arama ve aktivite kartları. Kapatılamaz, yeri değiştirilebilir.'],
+        'hotels' => ['Otel listesi', 'Sayfanın asıl içeriği: seçili şehrin otel kartları ve arama. Kapatılamaz, yeri değiştirilebilir.'],
         'reviews' => ['Yorum listesi', 'Puan özeti, yıldız süzgeci ve yorumlar. Kapatılamaz, yeri değiştirilebilir.'],
         'post' => ['Yazı içeriği', 'Yazının kendisi ve içindeki aktiviteler. Kapatılamaz, yeri değiştirilebilir.'],
         'shop' => ['Ürün listesi', 'Sayfanın asıl içeriği: "satış yapmıyoruz" kutusu, kategori düğmeleri ve ürün kartları. Kapatılamaz, yeri değiştirilebilir.'],
@@ -43,6 +44,7 @@ class PageSections
     /** Ayar yapılmamışsa açık olan içerik bölümleri (sitedeki varsayılanla aynı) */
     public const DEFAULTS = [
         'activities' => ['weather', 'reviews', 'social'],
+        'hotels' => ['popular', 'blog', 'faq', 'reviews'],
         'activity' => ['weather', 'reviews', 'faq'],
         'post' => ['weather', 'reviews', 'faq'],
         'blog' => ['popular', 'weather', 'reviews', 'social'],
@@ -85,6 +87,9 @@ class PageSections
      */
     /** Şehirle ilgisi olmayan sayfalar: şehre bağlı bölümler (popüler, blog, şehirler çağrısı) yok, SSS sadece sayfanın */
     public const NO_CITY = ['contact', 'about', 'privacy', 'reviews', 'rates', 'campaigns', 'weather', 'time', 'plan', 'shop'];
+
+    /** Şehre göre değişen sayfalar: SSS bunlarda hem genel hem şehir şehir yazılır (SSS formu ve listesi) */
+    public const CITY_PAGES = ['activities', 'hotels', 'cities', 'blog'];
 
     public const CITY_ONLY = ['popular', 'blog', 'city_entry', 'weather', 'time'];
 

@@ -83,8 +83,8 @@ A: Yes, a one-hour tour.</pre>
         <section data-step hidden class="space-y-6" data-faq-target>
             <x-admin.step-heading :title="__('Nerede görünecek')" :description="__('Önce sayfa türünü seç, sonra gerekiyorsa şehri, aktiviteyi ya da yazıyı.')" />
             @php
-                // Sayfalar 3 gruba ayrılır: şehre göre değişenler (Aktiviteler, Şehirler, Blog), detay sayfaları, diğer sayfalar
-                $cityPageKeys = ['activities', 'cities', 'blog'];
+                // Sayfalar 3 gruba ayrılır: şehre göre değişenler (Aktiviteler, Oteller, Şehirler, Blog), detay sayfaları, diğer sayfalar
+                $cityPageKeys = \App\Support\PageSections::CITY_PAGES;
                 $cityPages = $pages->whereIn('key', $cityPageKeys)->sortBy(fn ($p) => array_search($p->key, $cityPageKeys))->values();
                 $otherPages = $pages->whereNotIn('key', [...$cityPageKeys, 'activity', 'post'])->values();
                 // kayıtlı yer → seçimler
@@ -100,7 +100,7 @@ A: Yes, a one-hour tour.</pre>
                 };
                 $kinds = [
                     'general' => ['Anasayfa', 'Anasayfanın en altındaki soru bölümü.', '<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>'],
-                    'city' => ['Aktiviteler · Şehirler · Blog', 'Ziyaretçinin seçtiği şehre göre değişen sayfalar.', '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'],
+                    'city' => ['Aktiviteler · Oteller · Şehirler · Blog', 'Ziyaretçinin seçtiği şehre göre değişen sayfalar.', '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'],
                     'activity' => ['Bir aktivitenin sayfası', 'Sadece seçtiğin aktivitenin detay sayfasında.', '<path d="M4 9.5a2 2 0 0 0 0 4v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4a2 2 0 0 1 0-4v-4a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1z"/>'],
                     'blog' => ['Bir blog yazısının sayfası', 'Sadece seçtiğin yazının en altında.', '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'],
                     'other' => ['Diğer sayfalar', 'Fırsatlar, Hava durumu, Yerel saat, Hakkımızda…', '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>'],
@@ -135,7 +135,7 @@ A: Yes, a one-hour tour.</pre>
                         @foreach ($cityPages as $page)
                             <label class="{{ $chip }}"><input type="radio" name="city_page" value="{{ $page->key }}" class="sr-only" @checked(($init['page'] ?? null) === $page->key)>{{ $page->name }}</label>
                         @endforeach
-                        <label class="{{ $chip }}"><input type="radio" name="city_page" value="all" class="sr-only" @checked(($init['page'] ?? null) === 'all')>{{ __('Üçünde de') }}</label>
+                        <label class="{{ $chip }}"><input type="radio" name="city_page" value="all" class="sr-only" @checked(($init['page'] ?? null) === 'all')>{{ __('Hepsinde') }}</label>
                     </div>
                 </div>
                 <div>
@@ -207,7 +207,7 @@ A: Yes, a one-hour tour.</pre>
                     const hint = box.querySelector('[data-city-hint]');
                     const val = (name) => box.querySelector(`input[name=${name}]:checked`)?.value ?? '';
                     const text = (el) => el?.closest('label')?.textContent.trim() ?? '';
-                    const t = @js(['home' => __('Anasayfa'), 'all' => __('Aktiviteler, Şehirler ve Blog'), 'allCities' => __('bütün şehirlerde'), 'only' => __('sadece :city seçiliyken'), 'need' => __('Üç sayfa birden seçtiysen bir şehir seç.'), 'pick' => __('Seçim yapılmadı')]);
+                    const t = @js(['home' => __('Anasayfa'), 'all' => __('Aktiviteler, Oteller, Şehirler ve Blog'), 'allCities' => __('bütün şehirlerde'), 'only' => __('sadece :city seçiliyken'), 'need' => __('Hepsini seçtiysen bir şehir seç.'), 'pick' => __('Seçim yapılmadı')]);
                     const sync = () => {
                         const kind = val('target_kind') || 'general';
                         box.querySelectorAll('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== kind));

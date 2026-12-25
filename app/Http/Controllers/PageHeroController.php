@@ -10,7 +10,7 @@ use App\Services\ImageUploader;
 use Illuminate\Http\Request;
 
 /**
- * Sayfa banner resimleri (Aktiviteler, Şehirler): genel resim + isteğe bağlı her şehre ayrı resim;
+ * Sayfa banner resimleri (Aktiviteler, Oteller, Şehirler): genel resim + isteğe bağlı her şehre ayrı resim;
  * her biri için ayrıca telefon resmi. Sıra: şehrin resmi → sayfanın genel resmi → anasayfa hero'su.
  */
 class PageHeroController extends Controller
@@ -59,6 +59,14 @@ class PageHeroController extends Controller
             'mobile_ratio' => 'aspect-[4/5]',
             'layout' => 'Fotoğraf sayfanın üstünü tamamen kaplar; sol tarafa yazılar gelir ve resim biraz koyulaştırılır. Şehri tanıtan, ortası ve sağı dolu bir manzara en iyi sonucu verir.',
         ],
+        'hotels' => [
+            'desktop' => [[2400, 1000], [1600, 600]],
+            'mobile' => [[1080, 1350], [720, 900]],
+            'ratio' => 'aspect-[12/5]',
+            'preview_width' => 'max-w-2xl',
+            'mobile_ratio' => 'aspect-[4/5]',
+            'layout' => 'Fotoğraf Oteller sayfasının üstünü tamamen kaplar; sol tarafa yazılar gelir ve resim biraz koyulaştırılır. Şehri tanıtan, ortası ve sağı dolu bir manzara en iyi sonucu verir.',
+        ],
         'reviews' => [
             'desktop' => [[2400, 1000], [1600, 600]],
             'mobile' => [[1080, 1350], [720, 900]],
@@ -84,6 +92,9 @@ class PageHeroController extends Controller
             'layout' => 'Fotoğraf sağda, köşeleri yuvarlak büyük bir kart olarak görünür; üstüne rehberden küçük kartlar biner. Şehri tek karede anlatan, net bir manzara seç.',
         ],
     ];
+
+    /** Kendi resmi yüklenmemişken sitede resimleri kullanılan sayfa (tripspoiler: HotelController, PageBanner::urls) */
+    public const FALLBACK = ['hotels' => 'activities'];
 
     public function __construct(private ImageUploader $uploader) {}
 

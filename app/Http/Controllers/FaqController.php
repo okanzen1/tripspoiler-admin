@@ -6,6 +6,7 @@ use App\Http\Requests\FaqRequest;
 use App\Models\Activity;
 use App\Models\Blog;
 use App\Models\Faq;
+use App\Support\PageSections;
 use Illuminate\Http\Request;
 
 /**
@@ -16,9 +17,9 @@ class FaqController extends Controller
     public function index(Request $request)
     {
         $search = trim((string) $request->get('search'));
-        // Sekmeler: Anasayfa · Şehir sayfaları (Aktiviteler/Şehirler/Blog) · Aktivite detayı · Blog yazısı · Diğer sayfalar
+        // Sekmeler: Anasayfa · Şehir sayfaları (Aktiviteler/Oteller/Şehirler/Blog) · Aktivite detayı · Blog yazısı · Diğer sayfalar
         $scope = in_array($request->get('scope'), ['general', 'city', 'activity', 'shop', 'blog', 'other'], true) ? $request->get('scope') : null;
-        $cityPages = ['activities', 'cities', 'blog'];
+        $cityPages = PageSections::CITY_PAGES;
         $cityId = $request->integer('city') ?: null;
         $cityScope = fn ($q) => $q->whereNull('activity_id')->whereNull('shop_product_id')->whereNull('blog_id')->where(fn ($w) => $w->whereIn('page_key', $cityPages)->orWhere(fn ($c) => $c->whereNull('page_key')->whereNotNull('city_id')));
         $otherScope = fn ($q) => $q->whereNotNull('page_key')->whereNotIn('page_key', $cityPages);
