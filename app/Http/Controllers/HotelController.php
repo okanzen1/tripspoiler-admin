@@ -32,8 +32,8 @@ class HotelController extends Controller
         $clicks = AffiliateClick::human()->where('type', 'hotel')->where('created_at', '>=', now()->subDays(30))
             ->selectRaw('city_id, COUNT(*) as total')->groupBy('city_id')->pluck('total', 'city_id');
         $missing = MissingImages::hotelCardsByCity();
-        // çok tıklanan şehir üstte, sonra nüfusa göre
-        $all = City::visible()->with('country')->orderByDesc('population')->get()->sortByDesc(fn ($city) => $clicks[$city->id] ?? 0)->values();
+        // alfabetik; aksanlı ad da yerinde (Málaga, Zürich)
+        $all = City::visible()->with('country')->get()->sortBy(fn ($city) => Str::lower(Str::ascii($city->name)))->values();
 
         // Arama harf ve aksan ayırmaz (şanghay, Sanghay); şehrin ve ülkenin İngilizce ve Türkçe adında arar
         $plain = fn (?string $text) => Str::lower(Str::ascii(trim((string) $text)));
@@ -41,7 +41,7 @@ class HotelController extends Controller
         $status = in_array($request->query('status'), ['missing', 'done'], true) ? $request->query('status') : '';
         $country = $request->integer('country') ?: null;
         // şehir seçenekleri seçili ülkeninkiler; ülke değişince başka ülkenin şehri seçili kalmaz
-        $cityOptions = $all->when($country, fn ($rows) => $rows->where('country_id', $country))->sortBy(fn ($row) => Str::ascii($row->name));
+        $cityOptions = $all->when($country, fn ($rows) => $rows->where('country_id', $country));
         $city = $cityOptions->firstWhere('id', $request->integer('city'))?->id;
         $found = $all
             ->when($city, fn ($rows) => $rows->where('id', $city))

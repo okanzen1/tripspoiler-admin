@@ -240,6 +240,7 @@ class HotelTest extends TestCase
         }
         $names = fn (array $query) => collect($this->get(route('hotels.index', $query))->assertOk()->viewData('cities')->items())->pluck('name')->values()->all();
         $this->assertCount(10, $names([]));
+        $this->assertSame(['London', 'Rome', 'Town 1'], array_slice($names([]), 0, 3)); // alfabetik
         $this->assertCount(2, $names(['page' => 3]));
         $this->assertSame(['London'], $names(['search' => 'LONDRA']));
         $this->assertSame(['London'], $names(['search' => 'lond']));
