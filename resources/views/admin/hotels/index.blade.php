@@ -15,6 +15,7 @@
     @php $missingTotal = array_sum($missing); @endphp
     <div data-live="hotel-missing"><x-admin.badge-note :count="$missingTotal" :text="__('Menüdeki kırmızı sayı: :n otel kartının resmi yok. Her şehirde dört kartın da resmi olmalı.', ['n' => number_format($missingTotal, 0, ',', '.')])" /></div>
     <div class="space-y-6">
+        @if ($generalCards) @include('admin.hotels._general') @endif
         <x-admin.card class="overflow-hidden">
             @if ($firms->isEmpty())
                 <div class="px-6 py-16 text-center">

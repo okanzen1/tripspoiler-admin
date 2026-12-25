@@ -5,7 +5,7 @@
     <label data-tip="{{ __('Bilgisayardan resim seç') }}" class="{{ $tool }} bg-blue-50 text-blue-700 ring-blue-100 hover:bg-blue-100">
         <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>
         <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" aria-label="{{ __('Bilgisayardan resim seç') }}" data-ai-quick @if ($choice->image) data-ai-has-image @endif data-ai-size="1600x900"
-            data-ai-title="{{ $choice->aiTitle() }}" data-ai-context="{{ \App\Models\HotelChoice::AI_CONTEXT }}"
+            data-ai-title="{{ $choice->aiTitle() }}" data-ai-context="{{ $choice->aiContext() }}"
             data-upload-url="{{ route('quick-cover.store', ['hotel', $choice->id]) }}"
             data-auto-url="{{ \App\Support\QuickCover::autoUrl('hotel', $choice->id) }}" data-status-url="{{ route('chatgpt-image.status', ['hotel', $choice->id]) }}">
     </label>

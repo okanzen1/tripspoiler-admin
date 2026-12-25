@@ -13,6 +13,7 @@ use App\Support\Stays;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /** Oteller (sol menü, Aktiviteler'in altında): sitede aç/kapat, şehir şehir firma bağlantıları ve tıklamalar */
 class HotelController extends Controller
@@ -60,6 +61,9 @@ class HotelController extends Controller
             'clicks' => $clicks,
             'cards' => HotelFirms::hasCards() ? count(HotelFirms::CARDS) : 0,
             'missing' => $missing,
+            // genel kart resimleri (resim üretimi site sahibinde)
+            'generalCards' => HotelFirms::hasCards() && ImageCenterController::allowed() ? HotelFirms::CARDS : [],
+            'general' => HotelChoice::general(),
             'cities' => (new LengthAwarePaginator($rows, $found->count(), 10, $page, ['path' => $request->url()]))->withQueryString(),
             'search' => $search,
             'status' => $status,
@@ -96,6 +100,7 @@ class HotelController extends Controller
             // öne alınanlar seçildikleri sırayla üstte, gerisi Stay22'nin sırasıyla (sitedeki gibi)
             'stays' => $stays === null ? null : collect($stays)->sortBy(fn ($stay) => $order[$stay['id'] ?? ''] ?? PHP_INT_MAX)->values(),
             'choices' => $choices,
+            'general' => HotelChoice::general(),
             'gone' => $stays === null ? collect() : $choices->filter(fn (HotelChoice $choice) => $choice->hidden && !in_array($choice->hotel_id, $listed, true))->values(),
             'canMakeImages' => ImageCenterController::allowed(),
         ])->withHeaders(['Cache-Control' => 'no-store, private']);
@@ -122,7 +127,7 @@ class HotelController extends Controller
     }
 
     /** "Fotoğrafı değiştir": resim düğmeleri (resources/js/hotel-photo.js satıra koyar). Resim üretimi site sahibinde */
-    public function photo(Request $request, City $city)
+    public function photo(Request $request, ?City $city = null)
     {
         abort_unless(ImageCenterController::allowed(), 403);
         $choice = $this->choice($request, $city);
@@ -132,7 +137,7 @@ class HotelController extends Controller
     }
 
     /** Kendi resmimizi kaldır: otelin Stay22'deki fotoğrafı görünür */
-    public function removePhoto(Request $request, City $city, ImageUploader $uploader)
+    public function removePhoto(Request $request, ImageUploader $uploader, ?City $city = null)
     {
         abort_unless(ImageCenterController::allowed(), 403);
         $choice = $this->choice($request, $city);
@@ -143,11 +148,14 @@ class HotelController extends Controller
         return response()->json(['message' => $choice->isCard() ? __('Resim kaldırıldı.') : __('Resim kaldırıldı, otelin kendi fotoğrafı görünür.'), 'html' => view('admin.hotels._photo', ['choice' => $choice])->render()]);
     }
 
-    private function choice(Request $request, City $city): HotelChoice
+    /** Şehir yoksa genel kart resmi: yalnızca dört kart (kart-booking…) */
+    private function choice(Request $request, ?City $city): HotelChoice
     {
-        $data = $request->validate(['otel' => ['required', 'string', 'max:191']]);
+        $cards = array_map(fn ($code) => HotelChoice::CARD_PREFIX . $code, array_keys(HotelFirms::CARDS));
+        $data = $request->validate(['otel' => ['required', 'string', 'max:191', ...($city?->exists ? [] : [Rule::in($cards)])]]);
+        $city = $city?->exists ? $city : null;
 
-        return HotelChoice::firstOrNew(['city_id' => $city->id, 'hotel_id' => $data['otel']])->setRelation('city', $city);
+        return HotelChoice::firstOrNew(['city_id' => $city?->id, 'hotel_id' => $data['otel']])->setRelation('city', $city);
     }
 
     private function answer(Request $request, bool $active, string $message)

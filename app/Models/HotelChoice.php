@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Bir otel için bizim seçimimiz: gizli mi, öne alındı mı, kendi resmimiz. hotel_id ortağın (Stay22) otel numarasıdır;
  * otelin adı, resmi, puanı, bağlantısı şartları gereği hiçbir yere yazılmaz, her açılışta canlı sorulur (App\Support\Stays).
  * hotel_id "kart-booking" gibiyse otel değil, şehrin Booking.com / Expedia… kartıdır (HotelFirms::CARDS): yalnızca resmi kullanılır.
+ * Şehri boş kart satırı = genel resim: şehrin kendi resmi yoksa o kartta görünür.
  */
 class HotelChoice extends Model
 {
@@ -36,6 +37,12 @@ class HotelChoice extends Model
         static::deleted($forget);
     }
 
+    /** @return \Illuminate\Support\Collection<string, self> genel kart resimleri: kart-booking… => kayıt */
+    public static function general(): \Illuminate\Support\Collection
+    {
+        return self::whereNull('city_id')->where('hotel_id', 'like', self::CARD_PREFIX . '%')->get()->keyBy('hotel_id');
+    }
+
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);
@@ -50,6 +57,22 @@ class HotelChoice extends Model
     public const AI_CONTEXT = 'Photo on a hotel list card of a travel website. It shows the city itself as a guest on a trip would see it, never a hotel. '
         . 'Realistic, warm and inviting wide travel photo with the real character of this city: its own streets, architecture, colours and daily life. '
         . 'Do NOT show a hotel, its building, facade, entrance, sign, reception, room, bed or pool, and do not make any building look like a hotel: an invented hotel would mislead visitors';
+
+    /** Genel resimler: belli bir şehir ya da gerçek bir otel gibi görünmez */
+    private const GENERAL_CONTEXT = 'Photo on a hotel list card of a travel website, used for many different cities. Realistic, warm and inviting wide photo of a hotel scene. '
+        . 'No text, sign, logo or brand, no recognisable city, landmark or real hotel';
+
+    private const GENERAL_SCENES = [
+        'booking' => 'a bright hotel room with a neatly made bed and soft daylight from a large window',
+        'expedia' => 'a calm hotel pool with sun loungers at golden hour',
+        'hotelscom' => 'a stylish, welcoming hotel lobby with armchairs and warm lamps',
+        'agoda' => 'a breakfast table on a sunny hotel balcony',
+    ];
+
+    public function aiContext(): string
+    {
+        return $this->city ? self::AI_CONTEXT : self::GENERAL_CONTEXT;
+    }
 
     private const SCENES = [
         'the view over the rooftops from a high, plain balcony',
@@ -70,6 +93,9 @@ class HotelChoice extends Model
      */
     public function aiTitle(): string
     {
+        if (!$this->city) {
+            return 'Hotel: ' . (self::GENERAL_SCENES[substr($this->hotel_id, strlen(self::CARD_PREFIX))] ?? self::GENERAL_SCENES['booking']);
+        }
         $seed = crc32($this->hotel_id);
         if ($this->isCard()) {
             // aynı şehrin dört kartı yan yana durur: sahneleri hep farklı, sıra şehirden şehre kayar

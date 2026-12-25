@@ -287,6 +287,36 @@ class HotelTest extends TestCase
         app()->terminate(); // istek dışındaki kayıtlar da yazılsın (sonraki teste taşmasın)
     }
 
+    public function test_general_images_fill_cards_without_their_own(): void
+    {
+        Storage::fake('media');
+        $owner = User::factory()->admin()->create(['id' => 1]);
+        $city = $this->city();
+        $this->partner(['hotel_url' => HotelFirms::STAY22_URL]);
+        $key = ['otel' => 'kart-booking'];
+        $this->actingAs(User::factory()->create())->get(route('hotels.index'))->assertOk()->assertDontSee('Genel otel resimleri');
+        $this->postJson(route('hotels.general-photo', $key))->assertForbidden();
+        $this->actingAs($owner)->get(route('hotels.index'))->assertOk()->assertSee('Genel otel resimleri');
+        $this->postJson(route('hotels.general-photo', ['otel' => 'a1']))->assertStatus(422);
+        $html = $this->postJson(route('hotels.general-photo', $key))->assertOk()->json('html');
+        $this->postJson(route('hotels.general-photo', $key))->assertOk();
+        $this->assertSame(1, HotelChoice::count());
+        $choice = HotelChoice::firstOrFail();
+        $this->assertNull($choice->city_id);
+        $this->assertStringContainsString('Hotel: a bright hotel room', $html);
+        $this->assertStringNotContainsString('never a hotel', $html);
+        $this->postJson(\App\Support\QuickCover::autoUrl('hotel', $choice->id), ['image' => UploadedFile::fake()->image('x.jpg', 1600, 900), 'title' => $choice->aiTitle()])->assertOk();
+        $file = basename($choice->refresh()->image, '.webp') . '-sm.webp';
+        $this->get(route('image-center.index'))->assertOk();
+        $this->get(route('hotels.index'))->assertSee($file, false)->assertSee('4 resim eksik'); // şehrin sayısı değişmez
+        $this->get(route('hotels.show', $city))->assertSee($file, false)->assertSee('Resim eksik');
+        $this->artisan('media:prune')->assertSuccessful();
+        Storage::disk('media')->assertExists($choice->image);
+        $this->deleteJson(route('hotels.general-photo.destroy', $key))->assertOk();
+        $this->assertNull($choice->refresh()->image);
+        app()->terminate();
+    }
+
     public function test_prompt_shows_the_city_never_the_hotel(): void
     {
         $city = $this->city();
