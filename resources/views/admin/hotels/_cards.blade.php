@@ -19,9 +19,9 @@
         </td>
         <td class="px-6 py-3">
             <div class="flex items-center justify-end gap-1.5">
-                @if ($canMakeImages)
+                @if ($canMakeImages && $choices->has($id))
                     <span data-hotel-photo-holder data-card="{{ $shared ? 'general' : '' }}" data-url="{{ $city ? route('hotels.photo', ['city' => $city, 'otel' => $id]) : route('hotels.general-photo', ['otel' => $id]) }}">
-                        <button type="button" data-hotel-photo class="whitespace-nowrap rounded-lg bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 ring-1 ring-blue-100 transition hover:bg-blue-100 disabled:opacity-60">{{ $own ? __('Resmi değiştir') : __('Resim ekle') }}</button>
+                        @include('admin.hotels._photo', ['choice' => $choices->get($id)->setRelation('city', $city)])
                     </span>
                 @endif
             </div>

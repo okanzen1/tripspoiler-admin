@@ -207,7 +207,7 @@ class HotelTest extends TestCase
         $this->actingAs(User::factory()->create())->postJson(route('hotels.photo', ['city' => $city, 'otel' => 'a1']))->assertForbidden();
         $this->actingAs($owner)->get(route('hotels.show', $city))->assertSee('Fotoğrafı değiştir');
         $html = $this->postJson(route('hotels.photo', ['city' => $city, 'otel' => 'a1']))->assertOk()->json('html');
-        $choice = HotelChoice::firstOrFail();
+        $choice = HotelChoice::whereNotIn('hotel_id', array_map(fn ($code) => 'kart-' . $code, array_keys(HotelFirms::CARDS)))->firstOrFail();
         $this->assertStringContainsString(route('quick-cover.store', ['hotel', $choice->id]), $html);
         $this->assertStringNotContainsString('Birinci Otel', $html);
 
@@ -269,7 +269,7 @@ class HotelTest extends TestCase
         $this->get(route('hotels.index'))->assertSee(route('hotels.show', $city)); // satır şehrin sayfasını açar
         $key = ['city' => $city, 'otel' => 'kart-booking'];
         $this->postJson(route('hotels.photo', $key))->assertOk();
-        $choice = HotelChoice::firstOrFail();
+        $choice = HotelChoice::where('hotel_id', 'kart-booking')->firstOrFail();
         Setting::put('page_cache_version', 'eski');
         $this->postJson(route('quick-cover.store', ['hotel', $choice->id]), ['image' => UploadedFile::fake()->image('x.jpg', 1600, 900)])->assertOk();
         $this->assertNotSame('eski', Setting::get('page_cache_version')); // kart hazır sayfanın içinde: site hemen yenilenir
@@ -298,12 +298,13 @@ class HotelTest extends TestCase
         $this->get(route('hotels.general'))->assertNotFound();
         $this->postJson(route('hotels.general-photo', $key))->assertForbidden();
         $this->actingAs($owner)->get(route('hotels.index'))->assertOk()->assertSee('Genel otel resimleri')->assertSee(route('hotels.general'));
-        $this->get(route('hotels.general'))->assertOk()->assertSee('Vrbo')->assertSee('Resim ekle')->assertSee(route('hotels.general-photo', $key));
+        $this->get(route('hotels.general'))->assertOk()->assertSee('Vrbo')->assertSee('data-ai-quick', false)->assertSee(route('quick-cover.store', ['hotel', HotelChoice::where('hotel_id', 'kart-vrbo')->value('id')]))->assertSee(route('hotels.general-photo', $key));
         $this->postJson(route('hotels.general-photo', ['otel' => 'a1']))->assertStatus(422);
         $html = $this->postJson(route('hotels.general-photo', $key))->assertOk()->json('html');
         $this->postJson(route('hotels.general-photo', $key))->assertOk();
-        $this->assertSame(1, HotelChoice::count());
-        $choice = HotelChoice::firstOrFail();
+        $this->get(route('hotels.general'))->assertOk();
+        $this->assertSame(6, HotelChoice::count()); // her kart bir kez açılır
+        $choice = HotelChoice::where('hotel_id', 'kart-booking')->firstOrFail();
         $this->assertNull($choice->city_id);
         $this->assertStringContainsString('Hotel: a bright hotel room', $html);
         $this->assertStringNotContainsString('never a hotel', $html);
@@ -347,7 +348,7 @@ class HotelTest extends TestCase
         $this->patchJson(route('hotels.hide', $key));
         $this->patchJson(route('hotels.feature', $key));
         $this->postJson(route('hotels.photo', $key));
-        $choice = HotelChoice::firstOrFail();
+        $choice = HotelChoice::whereNotIn('hotel_id', array_map(fn ($code) => 'kart-' . $code, array_keys(HotelFirms::CARDS)))->firstOrFail();
         $this->postJson(\App\Support\QuickCover::autoUrl('hotel', $choice->id), ['image' => UploadedFile::fake()->image('y.jpg', 1600, 900), 'title' => $choice->aiTitle()])->assertOk();
         $this->get(route('hotels.show', $city))->assertOk();
         app()->terminate(); // işlem kaydı istek bitince yazılır

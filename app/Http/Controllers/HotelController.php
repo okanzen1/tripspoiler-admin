@@ -79,6 +79,8 @@ class HotelController extends Controller
     {
         abort_unless(ImageCenterController::allowed() && HotelFirms::hasCards(), 404);
 
+        HotelChoice::openCards(null);
+
         return view('admin.hotels.general', ['city' => null, 'cards' => HotelFirms::CARDS, 'choices' => HotelChoice::general(), 'general' => collect(), 'canMakeImages' => true]);
     }
 
@@ -91,6 +93,9 @@ class HotelController extends Controller
         // Menü sayılarını tazeleyen arka plan isteği (live-refresh.js) Stay22'ye sormaz; ekrandaki liste yerinde kalır
         $background = $request->hasHeader('X-Live-Refresh');
         $ready = Stays::ready();
+        if (!$background && HotelFirms::hasCards() && ImageCenterController::allowed()) {
+            HotelChoice::openCards($city);
+        }
         $choices = HotelChoice::where('city_id', $city->id)->orderBy('id')->get()->keyBy('hotel_id');
         $chosen = $choices->filter(fn (HotelChoice $choice) => $choice->featured || $choice->hidden)->pluck('hotel_id')->values();
         $stays = $ready && !$background ? Stays::forCity($city, $chosen->all()) : null;

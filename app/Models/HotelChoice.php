@@ -43,6 +43,17 @@ class HotelChoice extends Model
         return self::whereNull('city_id')->where('hotel_id', 'like', self::CARD_PREFIX . '%')->get()->keyBy('hotel_id');
     }
 
+    /**
+     * Kartların kayıtları hazır olsun: resim düğmeleri (üret, yapıştır) kaydın numarasını ister. Olaysız eklenir, sitenin
+     * hazır sayfaları boşuna eskimez.
+     */
+    public static function openCards(?City $city): void
+    {
+        $ids = array_map(fn ($code) => self::CARD_PREFIX . $code, array_keys(\App\Support\HotelFirms::CARDS));
+        $have = self::where('city_id', $city?->id)->whereIn('hotel_id', $ids)->pluck('hotel_id')->all();
+        self::insertOrIgnore(array_map(fn ($id) => ['city_id' => $city?->id, 'hotel_id' => $id, 'created_at' => now(), 'updated_at' => now()], array_values(array_diff($ids, $have))));
+    }
+
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);
