@@ -57,6 +57,8 @@ class DailyReportController extends Controller
             'ai' => \App\Services\AiVisibility::day($day),
             // Gömülü araçlar: o gün ilk kez görülen siteler ve görüntüleme (App\Services\EmbedUsageStats)
             'embeds' => \App\Services\EmbedUsageStats::day($day),
+            // Robotlar: Googlebot isteği ve en çok okuyan yapay zekâ botu; trafiğe eklenmez (App\Services\BotTrafficStats)
+            'bots' => \App\Services\BotTrafficStats::day($day),
             'failedLogins' => ActivityLog::where('action', 'login_failed')->whereBetween('created_at', $range)->count(),
             'translation' => $this->translation($range),
         ]);

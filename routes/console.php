@@ -115,6 +115,13 @@ Schedule::call(fn () => \Illuminate\Support\Facades\Schema::hasTable('ai_crawler
 Schedule::call(fn () => \App\Services\EmbedUsageStats::ready()
     && \Illuminate\Support\Facades\DB::table('embed_usage_daily')->where('date', '<', now()->subDays(\App\Services\EmbedUsageStats::KEEP_DAYS)->toDateString())->delete())
     ->dailyAt('04:42')->name('embed-usage-prune');
+// Robot ziyaretleri (site yazar, bots:aggregate): günlük satırlar 180 gün, saatlik grafik 30 gün saklanır (App\Services\BotTrafficStats)
+Schedule::call(function () {
+    if (\Illuminate\Support\Facades\Schema::hasTable('bot_hits')) {
+        \Illuminate\Support\Facades\DB::table('bot_hits')->where('date', '<', now(\App\Services\Analytics::TIMEZONE)->subDays(\App\Services\BotTrafficStats::KEEP_DAYS)->toDateString())->delete();
+        \Illuminate\Support\Facades\DB::table('bot_hits_hourly')->where('hour', '<', now(\App\Services\Analytics::TIMEZONE)->subDays(\App\Services\BotTrafficStats::HOURLY_KEEP_DAYS)->startOfDay()->format('Y-m-d H:i:s'))->delete();
+    }
+})->dailyAt('04:44')->name('bot-hits-prune');
 Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('cron_runs')->where('date', '<', now()->subYear()->toDateString())->delete())->dailyAt('04:50')->name('cron-runs-prune');
 
 // Günlük rapor: komut görevlerinin çıktısı saklanır, son satırı raporda "ne yaptı" olarak görünür (her çalışmada üzerine yazılır)

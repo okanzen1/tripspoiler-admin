@@ -66,6 +66,8 @@ Route::middleware(['auth', 'role:admin,editor'])->group(function () {
     Route::get('/analitik/yapay-zeka', [\App\Http\Controllers\AiVisibilityController::class, 'index'])->name('ai-visibility.index');
     // Gömülü araçlar: araçlarımızı (tatil listesi, yerel saat, mesafe…) sayfasına koyan siteler ve kaynak bağlantısı kontrolü
     Route::get('/analitik/gomulu-araclar', [\App\Http\Controllers\EmbedUsageController::class, 'index'])->name('embed-usage.index');
+    // Robotlar: Googlebot, GPTBot, facebookexternalhit… hangi sayfaları okuyor; trafiğe eklenmez (App\Services\BotTrafficStats)
+    Route::get('/analitik/robotlar', [\App\Http\Controllers\BotTrafficController::class, 'index'])->name('bot-traffic.index');
     Route::post('/analitik/gomulu-araclar/kontrol', [\App\Http\Controllers\EmbedUsageController::class, 'check'])->name('embed-usage.check');
     // İçerik performansı: blog / aktivite / yer / şehir sayfaları tek tek
     Route::get('/analitik/icerik', [\App\Http\Controllers\ContentStatsController::class, 'index'])->name('content-stats.index');

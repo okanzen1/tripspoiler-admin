@@ -88,6 +88,18 @@
             </a>
         @endif
 
+        {{-- Robotlar: Googlebot ve en çok okuyan yapay zekâ botu (App\Services\BotTrafficStats); trafiğe eklenmez --}}
+        @if ($bots['total'] > 0)
+            <a href="{{ route('bot-traffic.index') }}" class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-gradient-to-r from-sky-50 to-indigo-50 px-5 py-3 text-sm text-sky-900 ring-1 ring-sky-200 transition hover:ring-sky-300">
+                <span class="font-semibold">{{ __('Robotlar') }}:</span>
+                <span>{{ __('Googlebot :n istek', ['n' => number_format($bots['google'], 0, ',', '.')]) }}@if ($bots['google_verified'] + $bots['google_fake'] > 0) ({{ __(':v doğrulandı', ['v' => number_format($bots['google_verified'], 0, ',', '.')]) }}@if ($bots['google_fake']), <span class="font-semibold text-rose-700">{{ __(':f sahte', ['f' => number_format($bots['google_fake'], 0, ',', '.')]) }}</span>@endif)@endif</span>
+                @if ($bots['top_ai'])
+                    <span>· {{ __('en çok okuyan yapay zekâ: :bot (:n)', ['bot' => $bots['top_ai'], 'n' => number_format($bots['top_ai_hits'], 0, ',', '.')]) }}</span>
+                @endif
+                <span class="text-sky-700">· {{ __('toplam :n robot isteği, trafiğe eklenmez', ['n' => number_format($bots['total'], 0, ',', '.')]) }} →</span>
+            </a>
+        @endif
+
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <x-admin.card class="p-5">
                 <p class="text-sm font-medium text-slate-500">{{ __('Görevler (cron)') }}</p>

@@ -102,6 +102,10 @@
                     <x-admin.nav-link route="embed-usage.index" :match="['embed-usage.*']" :label="__('Gömülü araçlar')">
                         <rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="m9.5 10-2.5 2.5 2.5 2.5M14.5 10l2.5 2.5-2.5 2.5" />
                     </x-admin.nav-link>
+                    {{-- Robotlar: Googlebot, GPTBot… okuduğu sayfalar, trafiğe eklenmez (App\Services\BotTrafficStats) --}}
+                    <x-admin.nav-link route="bot-traffic.index" :match="['bot-traffic.*']" :label="__('Robotlar')">
+                        <rect x="5" y="8" width="14" height="11" rx="3" /><path d="M12 4v4M9 13h.01M15 13h.01M10 16h4" />
+                    </x-admin.nav-link>
                     @can('admin')
                         {{-- Google Search Console: Google'daki görünürlük ve fırsatlar (App\Services\SearchConsole) --}}
                         <x-admin.nav-link route="search-console.index" :match="['search-console.*']" :label="__('Search Console')"
