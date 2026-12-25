@@ -115,19 +115,6 @@
                     @endcan
                 </div>
             </div>
-            <script>
-                // Analitik grubu: hep kapalı başlar, sadece tıklayınca açılır / kapanır
-                (() => {
-                    const group = document.currentScript.previousElementSibling;
-                    const button = group.querySelector('[data-nav-group-toggle]');
-                    const set = (open) => { group.toggleAttribute('data-open', open); button.setAttribute('aria-expanded', String(open)); };
-                    try { localStorage.removeItem('nav-group:analytics'); } catch (e) {}
-                    button.addEventListener('click', () => {
-                        const open = !group.hasAttribute('data-open');
-                        set(open);
-                    });
-                })();
-            </script>
 
             <x-admin.nav-link route="activities.index" :todo="\App\Support\TranslationTodo::area('activities')" :seo="\App\Support\ContentTodo::area('activities')" :match="['activities.*']" :label="__('Aktiviteler')" :badge="\App\Support\MissingImages::activities() + \App\Support\MissingImages::partnerLinks()" :badge-title="__('resmi eksik aktivite / partner kartı')"
                 :link="\App\Support\LinkTodo::activitiesWithoutBlog()" :link-title="__('ürünün blogu yok')">
@@ -156,14 +143,6 @@
                 <circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01" />
             </x-admin.nav-link>
 
-            <x-admin.nav-link route="campaigns.index" :todo="\App\Support\TranslationTodo::area('campaigns')" :match="['campaigns.*']" :label="__('Kampanyalar')" :badge="\App\Models\Campaign::visible()->count()" badge-tone="count" :badge-title="__('yayında')">
-                <path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M2.5 7.5h19v4.5h-19zM12 21V7.5M12 7.5H8a2.5 2.5 0 1 1 0-5c2.5 0 4 5 4 5zM12 7.5h4a2.5 2.5 0 1 0 0-5c-2.5 0-4 5-4 5z" />
-            </x-admin.nav-link>
-
-            <x-admin.nav-link route="announcements.index" :todo="\App\Support\TranslationTodo::area('announcements')" :match="['announcements.*']" :label="__('Duyurular')">
-                <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
-            </x-admin.nav-link>
-
             <x-admin.nav-link route="reviews.index" :match="['reviews.*']" :label="__('Yorumlar')" :badge="\App\Models\Review::pending()->count()">
                 <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" />
             </x-admin.nav-link>
@@ -174,14 +153,42 @@
             </x-admin.nav-link>
             @endcan
 
-            <x-admin.nav-link route="help-requests.index" :match="['help-requests.*']" :label="__('Yardım talepleri')" :badge="\Illuminate\Support\Facades\Schema::hasTable('help_requests') ? \App\Models\HelpRequest::unanswered()->count() : 0" :badge-title="__('yeni talep')">
-                <path d="M9 11a3 3 0 1 0 6 0 3 3 0 0 0-6 0Z" /><path d="M17.8 17.8A8.5 8.5 0 1 1 20.5 12c0 1.5-.4 3-1.1 4.2L21 21l-4.8-1.6" /><path d="M12 8v.01" />
-            </x-admin.nav-link>
-
-            {{-- Ürün talepleri: yanında yeni talep sayısı; mağaza 48 saattir cevap vermediyse kırmızı (ayrıca bildirim) --}}
-            <x-admin.nav-link route="shop-requests.index" :match="['shop-requests.*']" :label="__('Ürün talepleri')" :badge="\Illuminate\Support\Facades\Schema::hasTable('shop_requests') ? \App\Models\ShopRequest::unanswered()->count() : 0" :badge-title="__('yeni talep')">
-                <path d="M6 7h12l1 13H5z" /><path d="M9 7a3 3 0 0 1 6 0" /><path d="m9.5 14 2 2 3.5-3.5" />
-            </x-admin.nav-link>
+            {{-- TALEPLER grubu: Yardım + Ürün talepleri, Kampanyalar, Duyurular. Analitik grubu gibi kapalı başlar; kapalıyken yeni talep ve eksik çeviri sayısı başlıkta görünür --}}
+            @php($helpNew = \Illuminate\Support\Facades\Schema::hasTable('help_requests') ? \App\Models\HelpRequest::unanswered()->count() : 0)
+            @php($shopNew = \Illuminate\Support\Facades\Schema::hasTable('shop_requests') ? \App\Models\ShopRequest::unanswered()->count() : 0)
+            @php($campaignTodo = \App\Support\TranslationTodo::area('campaigns'))
+            @php($announcementTodo = \App\Support\TranslationTodo::area('announcements'))
+            <div data-nav-group="requests" class="group/nav">
+                <button type="button" data-nav-group-toggle aria-expanded="false"
+                    class="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 font-medium text-white/80 transition hover:bg-white/10 hover:text-white lg:collapsed:hidden">
+                    <span class="grid size-8 shrink-0 place-items-center rounded-lg {{ \App\Support\SectionColor::classes('pink', 'nav') }}">
+                        <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9z" /><path d="M9 5.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-3M9 12h6M9 16h4" /></svg>
+                    </span>
+                    <span class="flex-1 truncate text-left">{{ __('Talepler') }}</span>
+                    @if ($campaignTodo + $announcementTodo)
+                        <span class="rounded-full bg-purple-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-white group-data-[open]/nav:hidden" title="{{ __(':count kaydın çevirisi eksik', ['count' => $campaignTodo + $announcementTodo]) }}">{{ $campaignTodo + $announcementTodo }}</span>
+                    @endif
+                    @if ($helpNew + $shopNew)
+                        <span class="rounded-full bg-rose-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-white group-data-[open]/nav:hidden" title="{{ $helpNew + $shopNew }} {{ __('yeni talep') }}">{{ $helpNew + $shopNew }}</span>
+                    @endif
+                    <svg class="size-4 text-white/50 transition-transform group-data-[open]/nav:rotate-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                </button>
+                <div class="mt-1 hidden space-y-1 border-l border-white/10 pl-2 ml-6 group-data-[open]/nav:block lg:collapsed:ml-0 lg:collapsed:block lg:collapsed:space-y-1.5 lg:collapsed:border-0 lg:collapsed:pl-0">
+                    <x-admin.nav-link route="help-requests.index" :match="['help-requests.*']" :label="__('Yardım talepleri')" :badge="$helpNew" :badge-title="__('yeni talep')">
+                        <path d="M9 11a3 3 0 1 0 6 0 3 3 0 0 0-6 0Z" /><path d="M17.8 17.8A8.5 8.5 0 1 1 20.5 12c0 1.5-.4 3-1.1 4.2L21 21l-4.8-1.6" /><path d="M12 8v.01" />
+                    </x-admin.nav-link>
+                    {{-- Ürün talepleri: yanında yeni talep sayısı; mağaza 48 saattir cevap vermediyse kırmızı (ayrıca bildirim) --}}
+                    <x-admin.nav-link route="shop-requests.index" :match="['shop-requests.*']" :label="__('Ürün talepleri')" :badge="$shopNew" :badge-title="__('yeni talep')">
+                        <path d="M6 7h12l1 13H5z" /><path d="M9 7a3 3 0 0 1 6 0" /><path d="m9.5 14 2 2 3.5-3.5" />
+                    </x-admin.nav-link>
+                    <x-admin.nav-link route="campaigns.index" :todo="$campaignTodo" :match="['campaigns.*']" :label="__('Kampanyalar')" :badge="\App\Models\Campaign::visible()->count()" badge-tone="count" :badge-title="__('yayında')">
+                        <path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M2.5 7.5h19v4.5h-19zM12 21V7.5M12 7.5H8a2.5 2.5 0 1 1 0-5c2.5 0 4 5 4 5zM12 7.5h4a2.5 2.5 0 1 0 0-5c-2.5 0-4 5-4 5z" />
+                    </x-admin.nav-link>
+                    <x-admin.nav-link route="announcements.index" :todo="$announcementTodo" :match="['announcements.*']" :label="__('Duyurular')">
+                        <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+                    </x-admin.nav-link>
+                </div>
+            </div>
 
             <x-admin.nav-link route="subscribers.index" :match="['subscribers.*']" :label="__('Blog aboneleri')">
                 <path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4Z" /><path d="M8 9h8M8 13h5" />
@@ -193,6 +200,14 @@
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.32 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
                 </x-admin.nav-link>
             @endcan
+            <script>
+                // Açılır gruplar (Analitik, Talepler): hep kapalı başlar, sadece tıklayınca açılır / kapanır
+                document.currentScript.parentElement.querySelectorAll('[data-nav-group]').forEach((group) => {
+                    const button = group.querySelector('[data-nav-group-toggle]');
+                    button.addEventListener('click', () => button.setAttribute('aria-expanded', String(group.toggleAttribute('data-open'))));
+                });
+                try { localStorage.removeItem('nav-group:analytics'); } catch (e) {}
+            </script>
         </nav>
 
     </aside>

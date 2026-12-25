@@ -883,6 +883,7 @@
     "İstersen en fazla :max aktivite ekle; önce bunlar gösterilir, ardından listede olmayan şehirlerin en popüler ürünü otomatik eklenir. Boş bırakırsan tamamen otomatik.": "Optionally add up to :max activities; they are shown first, then the most popular product of every other city is added automatically. Leave empty for fully automatic.",
     "Önerilen: yatay, en az 1600 × 900 piksel (16:9). Yerin kendisi ortada olsun; kenarlar telefonda kırpılabilir. JPG, PNG ya da WebP, en fazla 15 MB.": "Recommended: landscape, at least 1600 × 900 pixels (16:9). Keep the place itself in the centre; the edges may be cropped on phones. JPG, PNG or WebP, up to 15 MB.",
     "Yatay resim · en az 1600 × 900 px · en fazla 15 MB": "Landscape image · at least 1600 × 900 px · up to 15 MB",
+    "Talepler": "Requests",
     "Yardım talepleri": "Help requests",
     "yeni talep": "new request",
     "Cevaplandı": "Answered",
