@@ -173,12 +173,6 @@
                 <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" />
             </x-admin.nav-link>
 
-            @can('admin')
-            <x-admin.nav-link route="mailbox.index" :match="['mailbox.*']" :label="__('E-posta')" :badge="\App\Services\Mailbox\InboxUnreadCount::get()">
-                <path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z" />
-            </x-admin.nav-link>
-            @endcan
-
             {{-- TALEPLER grubu: Yardım + Ürün talepleri. Analitik grubu gibi kapalı başlar; kapalıyken yeni talep sayısı başlıkta görünür --}}
             @php($helpNew = \Illuminate\Support\Facades\Schema::hasTable('help_requests') ? \App\Models\HelpRequest::unanswered()->count() : 0)
             @php($shopNew = \Illuminate\Support\Facades\Schema::hasTable('shop_requests') ? \App\Models\ShopRequest::unanswered()->count() : 0)
@@ -210,9 +204,12 @@
             </x-admin.nav-link>
         </div>
 
-            {{-- Yönetim: menü kaysa da altta sabit --}}
+            {{-- E-posta ve Yönetim: menü kaysa da altta sabit --}}
             @can('admin')
-                <div class="shrink-0 border-t border-white/10 px-4 py-3 lg:collapsed:px-3">
+                <div class="shrink-0 space-y-1 border-t border-white/10 px-4 py-3 lg:collapsed:space-y-1.5 lg:collapsed:px-3">
+                <x-admin.nav-link route="mailbox.index" :match="['mailbox.*']" :label="__('E-posta')" :badge="\App\Services\Mailbox\InboxUnreadCount::get()">
+                    <path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z" />
+                </x-admin.nav-link>
                 <x-admin.nav-link route="management.index" :todo="\App\Support\TranslationTodo::area('management')" :seo="\App\Support\ContentTodo::area('management')" :match="['management.*', 'users.*', 'roles.*', 'locations.*', 'countries.*', 'cities.*', 'partners.*', 'shop-sellers.*', 'pages.*', 'translations.index', 'redirects.*', 'media-trash.*', 'site-settings.*', 'features.*', 'steps.*', 'blog-section.*', 'section-texts.*', 'social-media.*']" :label="__('Yönetim')" :badge="array_sum(\Illuminate\Support\Arr::except(\App\Support\MissingImages::cityBanners(), ['activities', 'hotels']))" :badge-title="__('şehrin sayfa resmi eksik')">
                     <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.32 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
