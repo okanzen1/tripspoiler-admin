@@ -54,9 +54,46 @@ document.addEventListener('click', async (event) => {
             toast(data.message);
         }
         put(holder, data.html);
+        if (removing) loadDetail(holder.closest('[data-hotel-detail]'));
         if (removing) window.liveRefresh?.(); // "Resim eksik" uyarısı ve sayılar geri gelsin
     } catch {
         button.disabled = false;
         toast(t('Kaydedilemedi, tekrar dene.'), true);
+    }
+});
+
+// Oteller listesi: şehre tıklanınca satırın altında açılır (tekrar tıklayınca kapanır); aynı anda tek şehir açık
+async function loadDetail(cell) {
+    if (!cell) return;
+    const response = await fetch(cell.dataset.hotelDetail, { headers: { Accept: 'text/html' }, cache: 'no-store' });
+    if (!response.ok || response.redirected) throw new Error(response.statusText);
+    cell.innerHTML = await response.text();
+}
+
+document.addEventListener('click', async (event) => {
+    const row = event.target.closest('[data-hotel-open]');
+    if (!row || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const link = event.target.closest('a');
+    if (link && link.dataset.hotelToggle === undefined) return; // "Stay22" ve "Sitede gör" kendi sayfasını açar
+    event.preventDefault();
+    const wasOpen = row.getAttribute('aria-expanded') === 'true';
+    document.querySelectorAll('[data-hotel-open][aria-expanded="true"]').forEach((open) => {
+        open.setAttribute('aria-expanded', 'false');
+        open.nextElementSibling?.querySelector('[data-hotel-detail]')?.closest('tr').remove();
+    });
+    if (wasOpen) return;
+    row.setAttribute('aria-expanded', 'true');
+    const holder = document.createElement('tr');
+    const cell = holder.insertCell();
+    cell.colSpan = row.cells.length;
+    cell.dataset.hotelDetail = row.dataset.hotelOpen;
+    cell.innerHTML = `<p class="bg-slate-50 px-6 py-5 text-sm text-slate-500">${t('Yükleniyor…')}</p>`;
+    row.after(holder);
+    try {
+        await loadDetail(cell);
+    } catch {
+        holder.remove();
+        row.setAttribute('aria-expanded', 'false');
+        toast(t('Açılamadı, tekrar dene.'), true);
     }
 });

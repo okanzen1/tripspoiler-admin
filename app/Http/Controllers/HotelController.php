@@ -36,6 +36,16 @@ class HotelController extends Controller
      */
     public function show(Request $request, City $city)
     {
+        // Listede tıklanan satırın içi (resources/js/hotel-photo.js): yalnızca kartlar, Stay22'ye sorulmaz
+        if ($request->boolean('kartlar')) {
+            return response()->view('admin.hotels._row', [
+                'city' => $city,
+                'cards' => HotelFirms::hasCards() ? HotelFirms::CARDS : [],
+                'choices' => HotelChoice::where('city_id', $city->id)->get()->keyBy('hotel_id'),
+                'canMakeImages' => ImageCenterController::allowed(),
+            ])->withHeaders(['Cache-Control' => 'no-store, private']);
+        }
+
         // Menü sayılarını tazeleyen arka plan isteği (live-refresh.js) Stay22'ye sormaz; ekrandaki liste yerinde kalır
         $background = $request->hasHeader('X-Live-Refresh');
         $ready = Stays::ready();

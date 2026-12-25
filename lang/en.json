@@ -1368,5 +1368,8 @@
     "Şehir seç": "Choose city",
     "Sitede gör": "View on site",
     "Menüdeki kırmızı sayı: :n otel kartının resmi yok. Her şehirde dört kartın da resmi olmalı.": "Red number in the menu: :n hotel cards have no image. All four cards need one in every city.",
-    "Sitede bu şehrin \"Otelleri gör\" kartlarının arkasında görünür. Dördünün de resmi olmalı.": "Shown behind this city's \"See hotels\" cards on the site. All four need an image."
+    "Sitede bu şehrin \"Otelleri gör\" kartlarının arkasında görünür. Dördünün de resmi olmalı.": "Shown behind this city's \"See hotels\" cards on the site. All four need an image.",
+    ":city otel listesi": ":city hotel list",
+    "Yükleniyor…": "Loading…",
+    "Açılamadı, tekrar dene.": "Could not open, try again."
 }
