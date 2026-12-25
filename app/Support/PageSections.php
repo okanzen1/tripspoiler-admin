@@ -44,7 +44,7 @@ class PageSections
     /** Ayar yapılmamışsa açık olan içerik bölümleri (sitedeki varsayılanla aynı) */
     public const DEFAULTS = [
         'activities' => ['weather', 'reviews', 'social'],
-        'hotels' => ['popular', 'blog', 'faq', 'reviews'],
+        'hotels' => ['popular', 'blog', 'faq', 'reviews', 'social'],
         'activity' => ['weather', 'reviews', 'faq'],
         'post' => ['weather', 'reviews', 'faq'],
         'blog' => ['popular', 'weather', 'reviews', 'social'],
