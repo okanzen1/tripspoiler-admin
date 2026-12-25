@@ -108,12 +108,12 @@ class VisitJudge
         }
     }
 
-    /** Kesin insan izi: sayfada bir yere tıkladı, 20 sn+ kalıp hareket etti, hareket edip 2 farklı sayfa gezdi ya da partnere gitti */
+    /** Kesin insan izi: sayfada bir yere tıkladı, 20 sn+ (Linux'ta 60 sn+; oradaki tarama robotları 27-40 sn bekleyebiliyor) kalıp hareket etti, hareket edip 2 farklı sayfa gezdi ya da partnere gitti */
     private static function proven(Collection $visits, bool $partnerClick, Collection $clicked, ?CarbonImmutable $measuredSince): bool
     {
         $moved = $visits->contains(fn ($v) => (bool) $v->interacted);
 
-        return $visits->contains(fn ($v) => isset($clicked[$v->id]) || ($v->interacted && $v->duration >= 20))
+        return $visits->contains(fn ($v) => isset($clicked[$v->id]) || ($v->interacted && $v->duration >= ($v->device === 'desktop' && $v->os === 'Linux' ? 60 : 20)))
             || ($moved && $visits->pluck('path')->unique()->count() >= 2)
             || ($partnerClick && ($moved || $visits->contains(fn ($v) => !self::measured($v, $measuredSince))));
     }
@@ -149,9 +149,10 @@ class VisitJudge
         if (!$visit->interacted) {
             return $desktop ? 'no_move' : ($visit->duration < 3 ? 'no_sign' : null);
         }
-        // Sayfa 5. saniyede bir bildirim yollar; gerçek tarayıcı kapanırken bir daha yollar. Tam 5'te kalan, kapanmadan yok edilmiştir.
+        // Sayfa 5. saniyede bir bildirim yollar; gerçek tarayıcı kapanırken bir daha yollar. Kaynaksız gelip
+        // tam 5-6'da kalan, kapanmadan yok edilmiştir.
         // Linux bilgisayarda kesin iz bırakmayan da tarama aracıdır (gerçek Linux kullanıcısı çok az; gezerse zaten "proven")
-        if ($desktop && ((int) $visit->duration === 5 || $visit->os === 'Linux')) {
+        if ($desktop && ((!$sourced && in_array((int) $visit->duration, [5, 6], true)) || $visit->os === 'Linux')) {
             return 'script';
         }
 

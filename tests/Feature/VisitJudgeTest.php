@@ -47,6 +47,8 @@ class VisitJudgeTest extends TestCase
         $this->assertSame('no_sign', $this->reasonOf($this->visit('b', ['referrer_host' => 'google.com', 'interacted' => null, 'duration' => null])));
         $this->assertSame('script', $this->reasonOf($this->visit('c', ['referrer_host' => 'google.com', 'os' => 'Linux', 'duration' => 16])));
         $this->assertSame('script', $this->reasonOf($this->visit('d', ['duration' => 5])));
+        $this->assertSame('script', $this->reasonOf($this->visit('f', ['referrer_host' => 'google.com', 'os' => 'Linux', 'duration' => 27])));
+        $this->assertSame('script', $this->reasonOf($this->visit('g', ['duration' => 6])));
         $this->assertSame('china', $this->reasonOf($this->visit('e', ['country' => 'CN'])));
     }
 
@@ -65,6 +67,7 @@ class VisitJudgeTest extends TestCase
         $this->assertNull($this->reasonOf($this->visit('a', ['referrer_host' => 'bing.com'])));
         $this->assertNull($this->reasonOf($this->visit('b', ['device' => 'mobile', 'os' => 'iOS', 'interacted' => 0, 'duration' => 9])));
         $this->assertNull($this->reasonOf($this->visit('c', ['os' => 'Linux', 'duration' => 90])));
+        $this->assertNull($this->reasonOf($this->visit('e', ['referrer_host' => 'bing.com', 'duration' => 5])));
         // sayfada bir yere tıklayan, 5 saniyede çıksa da insandır
         $clicker = $this->visit('d', ['duration' => 5]);
         DB::table('page_clicks')->insert(['visit_id' => $clicker->id, 'path' => '/en/x', 'path_hash' => sha1('/en/x'), 'device' => 'desktop', 'x' => 1, 'y' => 1, 'vw' => 1200, 'created_at' => now()]);
