@@ -53,9 +53,6 @@ class HotelController extends Controller
         $page = LengthAwarePaginator::resolveCurrentPage();
 
         $rows = $found->forPage($page, 10);
-        // görünen şehirlerin kart resimleri: şehir => [booking => adres, …]
-        $images = HotelChoice::whereIn('city_id', $rows->pluck('id'))->where('hotel_id', 'like', HotelChoice::CARD_PREFIX . '%')->whereNotNull('image')->get()
-            ->groupBy('city_id')->map(fn ($list) => $list->mapWithKeys(fn (HotelChoice $choice) => [substr($choice->hotel_id, strlen(HotelChoice::CARD_PREFIX)) => $choice->imageUrl('sm')])->all())->all();
 
         return view('admin.hotels.index', [
             'active' => Setting::get('travel_hotel_active') === '1',
@@ -63,7 +60,6 @@ class HotelController extends Controller
             'clicks' => $clicks,
             'cards' => HotelFirms::hasCards() ? count(HotelFirms::CARDS) : 0,
             'missing' => $missing,
-            'images' => $images,
             'cities' => (new LengthAwarePaginator($rows, $found->count(), 10, $page, ['path' => $request->url()]))->withQueryString(),
             'search' => $search,
             'status' => $status,
