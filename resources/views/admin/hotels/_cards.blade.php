@@ -1,4 +1,12 @@
 {{-- Kartlar (Booking.com, Expedia…): resim, eksik uyarısı, resim düğmeleri. Şehir sayfasında ve genel resimler sayfasında ($city boş) --}}
+@if ($canMakeImages)
+    <tr class="bg-slate-50/60">
+        <td colspan="2" class="px-6 py-3 text-sm text-slate-600">
+            <b class="font-semibold text-slate-900">{{ __('Resim boyutu: 1600 × 900 piksel, yatay.') }}</b>
+            {{ __('Kartta kenarlar kırpılır, önemli şey ortada olsun. JPG, PNG ya da WebP, en fazla :mb MB.', ['mb' => 15]) }}
+        </td>
+    </tr>
+@endif
 @foreach ($cards as $code => $name)
     @php
         $id = \App\Models\HotelChoice::CARD_PREFIX . $code;

@@ -298,7 +298,7 @@ class HotelTest extends TestCase
         $this->get(route('hotels.general'))->assertNotFound();
         $this->postJson(route('hotels.general-photo', $key))->assertForbidden();
         $this->actingAs($owner)->get(route('hotels.index'))->assertOk()->assertSee('Genel otel resimleri')->assertSee(route('hotels.general'));
-        $this->get(route('hotels.general'))->assertOk()->assertSee('Vrbo')->assertSee('data-ai-quick', false)->assertSee(route('quick-cover.store', ['hotel', HotelChoice::where('hotel_id', 'kart-vrbo')->value('id')]))->assertSee(route('hotels.general-photo', $key));
+        $this->get(route('hotels.general'))->assertOk()->assertSee('Vrbo')->assertSee('1600 × 900 piksel')->assertSee('data-ai-quick', false)->assertSee(route('quick-cover.store', ['hotel', HotelChoice::where('hotel_id', 'kart-vrbo')->value('id')]))->assertSee(route('hotels.general-photo', $key));
         $this->postJson(route('hotels.general-photo', ['otel' => 'a1']))->assertStatus(422);
         $html = $this->postJson(route('hotels.general-photo', $key))->assertOk()->json('html');
         $this->postJson(route('hotels.general-photo', $key))->assertOk();
