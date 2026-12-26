@@ -16,7 +16,7 @@ class AnalyticsController extends Controller
         [$analytics, $filters] = $this->resolve($request);
 
         // Etiketler (tarih, ülke, cihaz adları) panel diline göre değiştiği için dil de anahtarda; sürüm: kayıt silinince artar
-        $key = 'analytics:v3:' . Cache::get('analytics:version', 0) . ':' . $analytics->start->toDateString() . ':' . $analytics->end->toDateString()
+        $key = 'analytics:v4:' . Cache::get('analytics:version', 0) . ':' . $analytics->start->toDateString() . ':' . $analytics->end->toDateString()
             . ':' . ($filters['device'] ?? '-') . ':' . ($filters['country'] ?? '-') . ':' . app()->getLocale();
         $data = Cache::remember($key, self::CACHE_SECONDS, fn () => [
             'kpis' => $analytics->kpis(),
@@ -24,6 +24,7 @@ class AnalyticsController extends Controller
             'topPages' => $analytics->topPages(),
             'partners' => $analytics->partners(),
             'clickTypes' => $analytics->clickTypes(),
+            'hotelClicks' => $analytics->hotelClicks(),
             'sources' => $analytics->sources(),
             'devices' => $analytics->devices(),
             'countries' => $analytics->countries(),

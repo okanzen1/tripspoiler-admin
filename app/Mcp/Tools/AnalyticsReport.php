@@ -9,7 +9,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('Site analytics (bots excluded): who is on the site right now, today\'s visitors, and for the last 7/30/90 days visitors, page views, partner clicks, click rate (with change vs the previous period), top pages, traffic sources, devices, countries, partners, partner clicks by type (activity = tours and tickets, hotel, car; other = older clicks without a type), plus the latest visitors grouped by IP.')]
+#[Description('Site analytics (bots excluded): who is on the site right now, today\'s visitors, and for the last 7/30/90 days visitors, page views, partner clicks, click rate (with change vs the previous period), top pages, traffic sources, devices, countries, partners, partner clicks by type (activity = tours and tickets, hotel, car; other = older clicks without a type), hotel clicks by booking site and by city, plus the latest visitors grouped by IP.')]
 class AnalyticsReport extends PanelTool
 {
     public function schema(JsonSchema $schema): array
@@ -41,6 +41,7 @@ class AnalyticsReport extends PanelTool
             'countries' => $analytics->countries(),
             'partner_clicks' => $analytics->partners(),
             'clicks_by_type' => $analytics->clickTypes(),
+            'hotel_clicks' => $analytics->hotelClicks(),
             'recent_visitors' => $live['visitors']->map(fn ($v) => [
                 'ip' => $v->last->ip, 'country' => $v->last->country, 'city' => $v->last->city,
                 'last_seen' => (string) $v->last->created_at, 'last_page' => $v->last->path,

@@ -302,6 +302,8 @@
         <div class="mt-5 grid gap-5 md:grid-cols-2" data-page-part="shares">
             <x-admin.share-bars :title="__('Partnerler')" :items="$partners" unit="tıklama" color="amber" icon='<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />' />
             <x-admin.share-bars :title="__('Trafik kaynakları')" :items="$sources" unit="oturum" color="violet" icon='<path d="M4 12h10M10 6l6 6-6 6M20 4v16" />' />
+            <x-admin.share-bars :title="__('Otel tıklamaları: siteler')" :items="$hotelClicks['sites']" unit="tıklama" empty="Bu dönemde otel tıklaması yok." color="brand" icon='<path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6" /><circle cx="7" cy="11.5" r="2" />' />
+            <x-admin.share-bars :title="__('Otel tıklamaları: şehirler')" :items="$hotelClicks['cities']" unit="tıklama" empty="Bu dönemde otel tıklaması yok." color="rose" icon='<path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6" /><circle cx="7" cy="11.5" r="2" />' />
             <x-admin.share-bars :title="__('Cihazlar')" :items="$devices" color="emerald" icon='<rect x="2.5" y="4.5" width="19" height="12" rx="2" /><path d="M8 20h8M12 16.5V20" />' />
             <x-admin.share-bars :title="__('Ülkeler')" :items="$countries" color="sky" icon='<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />' />
         </div>

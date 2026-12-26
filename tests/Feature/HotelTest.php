@@ -378,6 +378,52 @@ class HotelTest extends TestCase
         $this->assertSame('X Firma', (new \App\Services\Analytics(7))->partners()->first()->label);
     }
 
+    public function test_hotel_clicks_are_split_by_site_and_city(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->partner(['name' => 'Stay22', 'slug' => 'stay22', 'hotel_url' => HotelFirms::STAY22_URL]);
+        $rome = $this->city('Rome', 'rome');
+        $spezia = $this->city('La Spezia', 'la-spezia');
+        $go = fn (string $path, ?City $city, array $extra = []) => \App\Models\AffiliateClick::create($extra + ['visitor_id' => 'v' . uniqid(), 'session_id' => 's', 'partner' => 'stay22', 'type' => 'hotel',
+            'path' => '/en/hotels', 'target_url' => 'https://www.stay22.com' . $path, 'city_id' => $city?->id, 'created_at' => now()]);
+        $go('/allez/booking?aid=x&address=Rome,%20Italy&campaign=rome_en', $rome);
+        $go('/allez/booking?aid=x&address=Rome,%20Italy&campaign=rome_tr', $rome);
+        $go('/allez/airbnb?aid=x&address=La%20Spezia,%20Italy&campaign=la_spezia_en', $spezia);
+        $go('/allez/roam?aid=x&address=Rome,%20Italy&campaign=rome_en', $rome); // siteyi Stay22 seçer
+        // partnerin kendi ana sayfası otel tıklaması değil
+        foreach (['', '/', '?utm=x', '/?utm=x', '/#a'] as $home) {
+            $go($home, null);
+        }
+        // robotun tıklaması sayılmaz
+        \App\Models\Visit::create(['visitor_id' => 'robot', 'session_id' => 'r', 'path' => '/en/hotels', 'bot_reason' => 'x', 'created_at' => now()]);
+        $go('/allez/vrbo?campaign=rome_en', $rome, ['visitor_id' => 'robot']);
+
+        $analytics = new \App\Services\Analytics(7);
+        $this->assertSame(['activity' => 0, 'hotel' => 4, 'other' => 5], $analytics->clickTypes());
+        $this->assertSame(['Booking.com' => 2, 'Airbnb' => 1, 'Stay22 (site seçilmemiş)' => 1], $analytics->hotelClicks()['sites']->pluck('total', 'label')->all());
+        $this->assertSame(['Rome' => 3, 'La Spezia' => 1], $analytics->hotelClicks()['cities']->pluck('total', 'label')->all());
+
+        \App\Models\Visit::create(['visitor_id' => 'a', 'session_id' => 's', 'path' => '/en/hotels', 'interacted' => 1, 'duration' => 60, 'created_at' => now()]);
+        $this->get(route('analytics.index'))->assertOk()->assertSeeInOrder(['Trafik kaynakları', 'Otel tıklamaları: siteler', 'Booking.com', 'Airbnb', 'Otel tıklamaları: şehirler', 'Rome', 'La Spezia']);
+        $this->get(route('reports.daily', ['tarih' => now()->toDateString()]))->assertOk()->assertSee('Otelde en çok: Rome (3) · Booking.com (2)');
+        $this->get(route('reports.daily'))->assertOk()->assertDontSee('Otelde en çok');
+        $this->assertSame(3, (int) $this->get(route('hotels.index'))->viewData('clicks')[$rome->id]);
+    }
+
+    public function test_booking_site_is_read_from_the_address(): void
+    {
+        foreach ([
+            'https://www.stay22.com/allez/hotelscom?aid=x' => 'Hotels.com',
+            'https://www.stay22.com/allez/roam?aid=x&address=Rome' => null,
+            'https://www.stay22.com/allez/x?link=https%3A%2F%2Fwww.booking.com%2Fhotel%2Fit%2Fa.html' => 'Booking.com',
+            'https://www.hotels.com/ho1' => 'Hotels.com',
+            'https://besthotels.com/x' => null,
+            'https://www.stay22.com' => null,
+        ] as $url => $site) {
+            $this->assertSame($site, HotelFirms::site($url), $url);
+        }
+    }
+
     public function test_click_type_migration_runs_twice_and_fills_only_certain_rows(): void
     {
         $this->click(null, ['activity_id' => 5]);

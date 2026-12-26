@@ -15,6 +15,7 @@ return [
         'blog' => '/{locale}/blog/{slug}',
         'city' => '/{locale}/cities/{slug}',
         'attraction' => '/{locale}/attractions/{slug}',
+        'hotels' => '/{locale}/hotels/city/{slug}',
         'shop' => '/{locale}/shop/{slug}',
     ],
 

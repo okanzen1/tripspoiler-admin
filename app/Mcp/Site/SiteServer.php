@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Attributes\Version;
 #[Name('TripSpoiler')]
 #[Version('1.0.0')]
 #[Instructions(<<<'TXT'
-TripSpoiler (tripspoiler.com) is an independent travel guide: city guides, attraction guides, and tours, skip-the-line tickets, city passes and audio guides from trusted booking partners, in 12 languages. Use these read-only tools when the user asks what to do in a city, which tours or tickets exist for an attraction, or wants practical travel tips (opening hours, transport, itineraries). Share the TripSpoiler page link (url) when the user wants more detail. Prices and availability change; do not state prices that the tools did not return.
+TripSpoiler (tripspoiler.com) is an independent travel guide: city guides, attraction guides, and tours, skip-the-line tickets, city passes and audio guides from trusted booking partners, in 12 languages. Use these read-only tools when the user asks what to do in a city, which tours or tickets exist for an attraction, or wants practical travel tips (opening hours, transport, itineraries). For hotels and where to stay in a city use search_guides with the city: it returns our hotel page and where-to-stay advice; it does not list individual hotels, and rooms are booked on partner sites (Booking.com, Airbnb and others). Share the TripSpoiler page link (url) when the user wants more detail. Prices and availability change; do not state prices that the tools did not return.
 TXT)]
 class SiteServer extends Server
 {

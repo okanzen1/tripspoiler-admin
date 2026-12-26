@@ -155,6 +155,18 @@ class Analytics
     }
 
     /**
+     * Otel tıklamaları: hangi otel sitesine (Booking.com, Airbnb…) ve hangi şehirden.
+     *
+     * @return array{sites: Collection, cities: Collection}
+     */
+    public function hotelClicks(): array
+    {
+        $rows = fn (array $counts) => collect($counts)->map(fn ($total, $label) => (object) ['label' => $label, 'total' => $total])->values();
+
+        return array_map(fn (array $counts) => $this->bars($rows($counts), fn ($label) => $label, 8), AffiliateClick::hotelCounts($this->clicks($this->start, $this->end)));
+    }
+
+    /**
      * Trafik kaynakları: her oturumun giriş sayfasındaki utm_source, yoksa referrer.
      * Sonraki sayfalarda kaynak boş olduğu için sadece giriş sayfaları sayılır.
      */
@@ -362,7 +374,12 @@ class Analytics
      */
     private function share(Builder $query, callable $label, int $limit = 5): Collection
     {
-        $rows = $query->orderByDesc('total')->get();
+        return $this->bars($query->orderByDesc('total')->get(), $label, $limit);
+    }
+
+    /** @param  Collection  $rows  label ve total, çoktan aza */
+    private function bars(Collection $rows, callable $label, int $limit): Collection
+    {
         $sum = max(1, $rows->sum('total'));
 
         $items = $rows->take($limit)->map(fn ($row) => (object) ['label' => $label($row->label), 'total' => (int) $row->total]);

@@ -41,16 +41,57 @@ class AffiliateClick extends Model
     }
 
     /**
-     * Türe göre tıklama sayısı. Aktivite ve otel her zaman, araç kiralama ve "other" (türü bilinmeyen) varsa gelir.
+     * Otel partnerinin kendi ana sayfası (ör. partner logosu → https://www.stay22.com): otel tıklaması sayılmaz.
+     * Şehri belli olan kayıt hiçbir zaman ana sayfa değildir.
+     *
+     * @return array{0: string, 1: list<string>} SQL koşulu ve değerleri
+     */
+    private static function homePage(): array
+    {
+        return ['(city_id IS NULL AND target_url IS NOT NULL AND (target_url NOT LIKE ? OR target_url LIKE ? OR target_url LIKE ?))',
+            ['%://%/_%', '%://%/?%', '%://%/#%']];
+    }
+
+    /** Otel tıklamaları (partnerin kendi ana sayfası hariç) */
+    public function scopeHotels(Builder $query): Builder
+    {
+        [$home, $values] = self::homePage();
+
+        return $query->where('type', 'hotel')->whereRaw("NOT {$home}", $values);
+    }
+
+    /**
+     * Otel tıklamaları siteye (Booking.com, Airbnb…) ve şehre göre, çoktan aza. Site, tıklanan adresten okunur
+     * (App\Support\HotelFirms::site); bu yüzden eski kayıtlar da ayrılır.
+     *
+     * @return array{sites: array<string, int>, cities: array<string, int>} görünen ad => tıklama
+     */
+    public static function hotelCounts(Builder $query): array
+    {
+        $rows = $query->hotels()->toBase()->selectRaw('partner, target_url, city_id, COUNT(*) as total')->groupBy('partner', 'target_url', 'city_id')->get();
+        $partners = $rows->isEmpty() ? collect() : Partner::pluck('name', 'slug');
+        $cities = $rows->isEmpty() ? collect() : City::whereIn('id', $rows->pluck('city_id')->filter()->unique())->pluck('name', 'id');
+        $sum = fn (callable $name) => $rows->groupBy($name)->map(fn ($group) => (int) $group->sum('total'))->sortDesc()->all();
+
+        return [
+            'sites' => $sum(fn ($row) => \App\Support\HotelFirms::site((string) $row->target_url)
+                ?? __(':name (site seçilmemiş)', ['name' => $partners[$row->partner] ?? \Illuminate\Support\Str::headline((string) $row->partner)])),
+            'cities' => $sum(fn ($row) => $cities[(int) $row->city_id] ?? __('Şehir belli değil')),
+        ];
+    }
+
+    /**
+     * Türe göre tıklama sayısı. Otel partnerinin kendi ana sayfası "other" sayılır. Aktivite ve otel her zaman, araç kiralama ve "other" (türü bilinmeyen) varsa gelir.
      *
      * @return array<string, int>
      */
     public static function countByType(Builder $query): array
     {
-        $rows = $query->toBase()->selectRaw('type, COUNT(*) as total')->groupBy('type')->get();
+        [$home, $values] = self::homePage();
+        $rows = $query->toBase()->selectRaw("CASE WHEN type = 'hotel' AND {$home} THEN 'other' ELSE type END as kind, COUNT(*) as total", $values)->groupBy('kind')->get();
         $counts = array_fill_keys(array_keys(self::TYPES), 0) + ['other' => 0];
         foreach ($rows as $row) {
-            $counts[isset(self::TYPES[$row->type]) ? $row->type : 'other'] += (int) $row->total;
+            $counts[isset(self::TYPES[$row->kind]) ? $row->kind : 'other'] += (int) $row->total;
         }
 
         return array_filter($counts, fn ($total, $type) => $total > 0 || in_array($type, ['activity', 'hotel'], true), ARRAY_FILTER_USE_BOTH);

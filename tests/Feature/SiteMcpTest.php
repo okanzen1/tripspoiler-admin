@@ -7,9 +7,14 @@ use App\Mcp\Site\SiteServer;
 use App\Models\Activity;
 use App\Models\Blog;
 use App\Models\City;
+use App\Models\CityGuideSection;
+use App\Models\CityGuideTopic;
 use App\Models\Country;
 use App\Models\Faq;
 use App\Models\Language;
+use App\Models\Partner;
+use App\Models\Setting;
+use App\Support\HotelFirms;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -65,6 +70,33 @@ class SiteMcpTest extends TestCase
             ->assertSee('3 days in Rome')->assertDontSee('Rome draft post');
 
         SiteServer::tool(Site\ListCities::class)->assertOk()->assertSee('Rome')->assertSee('https://tripspoiler.com/en/cities/rome');
+    }
+
+    public function test_where_to_stay_gives_the_hotel_page_and_our_advice(): void
+    {
+        $rome = City::where('slug', 'rome')->firstOrFail();
+        City::create(['country_id' => $rome->country_id, 'name' => 'Nice', 'slug' => 'nice', 'active' => true]);
+        $topic = CityGuideTopic::firstOrCreate(['key' => 'stay'], ['name' => 'Where to stay', 'active' => true]);
+        CityGuideSection::create(['city_id' => $rome->id, 'topic_id' => $topic->id, 'title' => ['en' => 'Where to stay'], 'content' => ['en' => '<p>Trastevere is <b>lively</b>.</p>'], 'active' => true]);
+        foreach (['Where to Stay in Rome' => 'where-to-stay-in-rome', 'How Long to Stay in Rome' => 'how-long-rome'] as $title => $slug) {
+            Blog::create(['title' => ['en' => $title], 'slug' => $slug, 'city_id' => $rome->id, 'content' => ['en' => '<p>x</p>'], 'active' => true, 'published_at' => now()->subDay(), 'cover_path' => 'blogs/x.webp']);
+        }
+
+        // Oteller sitede kapalıyken otel sayfası verilmez
+        SiteServer::tool(Site\SearchGuides::class, ['query' => 'hotels in Rome'])->assertOk()->assertDontSee('/hotels/city/');
+
+        Setting::put('travel_hotel_active', '1');
+        Partner::create(['name' => 'Stay22', 'slug' => 'stay22', 'types' => ['hotel'], 'hotel_url' => HotelFirms::STAY22_URL, 'active' => true]);
+        foreach ([['query' => 'where to stay in rome'], ['query' => 'nice hotels in Rome'], ['query' => 'accommodation', 'city' => 'Rome, Italy']] as $question) {
+            SiteServer::tool(Site\SearchGuides::class, $question)->assertOk()
+                ->assertSee('https://tripspoiler.com/en/hotels/city/rome')->assertSee('Trastevere is lively.')
+                ->assertSee('/en/blog/where-to-stay-in-rome')->assertSee('booking is made')->assertDontSee('stay22')->assertDontSee('/hotels/city/nice');
+        }
+        SiteServer::tool(Site\SearchGuides::class, ['query' => 'hotels', 'city' => 'rome', 'language' => 'de'])->assertOk()->assertSee('https://tripspoiler.com/de/hotels/city/rome');
+        // konaklama sorusu olmayanlar ve kapsamadığımız şehir
+        foreach (['how long to stay in Rome', 'Rome airport to hotel', '3 days in Rome', 'hotels in Atlantis'] as $question) {
+            SiteServer::tool(Site\SearchGuides::class, ['query' => $question])->assertOk()->assertDontSee('/hotels/city/');
+        }
     }
 
     public function test_public_endpoint_needs_no_login(): void

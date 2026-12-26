@@ -30,7 +30,7 @@ class HotelController extends Controller
 
     public function index(Request $request)
     {
-        $clicks = AffiliateClick::human()->where('type', 'hotel')->where('created_at', '>=', now()->subDays(30))
+        $clicks = AffiliateClick::human()->hotels()->where('created_at', '>=', now()->subDays(30))
             ->selectRaw('city_id, COUNT(*) as total')->groupBy('city_id')->pluck('total', 'city_id');
         // alfabetik; aksanlı ad da yerinde (Málaga, Zürich)
         $all = City::visible()->with('country')->get()->sortBy(fn ($city) => Str::lower(Str::ascii($city->name)))->values();
