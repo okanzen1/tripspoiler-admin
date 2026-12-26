@@ -69,7 +69,7 @@ class ActivityLogController extends Controller
             'hero_image' => 'Hero görseli', 'hero_image_mobile' => 'Hero telefon görseli', 'hero_focus' => 'Hero kadrajı', 'hero_focus_mobile' => 'Hero telefon kadrajı',
             'hero_overlay' => 'Hero karartması', 'hero_featured' => 'Popüler kartı', 'hero_pass_id' => 'Şehir kartı', 'hero_guide_id' => 'Blog kartı',
             'types' => 'Ne satıyor', 'hotel_url' => 'Otel adresi', 'hotel_key' => 'Otel listesi anahtarı', 'car_url' => 'Araç adresi',
-            'travel_hotel_active' => 'Oteller sitede', 'sections_disabled' => 'Gizli bölümler', 'title_1' => 'Başlık 1. satır', 'title_2' => 'Başlık 2. satır', 'title_3' => 'Başlık 3. satır',
+            'travel_hotel_active' => 'Oteller sitede', 'sections_disabled' => 'Gizli bölümler', 'side_dock' => 'Site kılavuzu', 'title_1' => 'Başlık 1. satır', 'title_2' => 'Başlık 2. satır', 'title_3' => 'Başlık 3. satır',
         ];
         $base = preg_replace('/\s*\(.*\)$/', '', $field);
         $suffix = substr($field, strlen($base));

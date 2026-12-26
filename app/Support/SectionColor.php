@@ -52,6 +52,7 @@ class SectionColor
         'languages' => 'purple',
         'redirects' => 'yellow',
         'site-settings' => 'rose',
+        'site-guide' => 'teal',
         'activity-logs' => 'teal',
         'media-trash' => 'rose',
         'queue' => 'blue',

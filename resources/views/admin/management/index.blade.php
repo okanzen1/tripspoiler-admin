@@ -32,6 +32,16 @@
                 'icon' => '<rect x="3" y="4" width="18" height="7" rx="1.5" /><rect x="3" y="14" width="8" height="6" rx="1.5" /><rect x="14" y="14" width="7" height="6" rx="1.5" />',
             ],
             [
+                'key' => 'site-guide',
+                'title' => 'Site kılavuzu',
+                'description' => 'Sitenin sağındaki yuvarlak düğmeler: aç, kapat, sırala, yenisini ekle.',
+                'url' => route('site-guide.index'),
+                'todo' => \App\Support\TranslationTodo::under(route('site-guide.index')),
+                'stat' => \App\Support\SiteGuide::config()['active'] ? __('Açık') : __('Kapalı'),
+                'color' => \App\Support\SectionColor::forRoute('site-guide'),
+                'icon' => '<circle cx="12" cy="4.5" r="2.5" /><circle cx="12" cy="12" r="2.5" /><circle cx="12" cy="19.5" r="2.5" /><path d="M12 7v2.5M12 14.5V17" />',
+            ],
+            [
                 'key' => 'locations',
                 'title' => 'Ülkeler ve şehirler',
                 'description' => 'Sitede görünecek ülke ve şehirleri aç, kapat; yeni şehir ekle.',
@@ -454,7 +464,7 @@
         // Kutular: anahtar → içindeki bölümler. Hiçbir kutuda olmayan yeni bölüm "Diğer"e düşer.
         $boxes = [
             'management_reports_order' => ['description' => __('Patron gözüyle: dün ne iş yapıldı, otomatik görevler ve sosyal medya paylaşımları yolunda mı.'), 'title' => __('Raporlar'), 'color' => 'amber', 'icon' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />', 'keys' => ['daily-report']],
-            'management_site_order' => ['description' => __('Sitenin sayfaları ve genel ayarları burada: ana sayfa görünümü, sayfa başlıkları ve resimleri, sitenin genel bilgileri.'), 'title' => __('Site düzeni'), 'color' => 'fuchsia', 'icon' => '<rect x="3" y="4" width="18" height="7" rx="1.5" /><rect x="3" y="14" width="8" height="6" rx="1.5" /><rect x="14" y="14" width="7" height="6" rx="1.5" />', 'keys' => ['pages', 'site-settings']],
+            'management_site_order' => ['description' => __('Sitenin sayfaları ve genel ayarları burada: ana sayfa görünümü, sayfa başlıkları ve resimleri, sitenin genel bilgileri.'), 'title' => __('Site düzeni'), 'color' => 'fuchsia', 'icon' => '<rect x="3" y="4" width="18" height="7" rx="1.5" /><rect x="3" y="14" width="8" height="6" rx="1.5" /><rect x="14" y="14" width="7" height="6" rx="1.5" />', 'keys' => ['pages', 'site-settings', 'site-guide']],
             'management_places_order' => ['description' => __('Sitedeki şehir ve ülkeleri açıp kapatırsın; aktivitelerin bağlandığı partner firmaları (GetYourGuide, Megapass…), otel partnerlerini, linklerini ve ürünlerin mağazalarını düzenlersin.'), 'title' => __('Şehirler, partnerler, mağazalar'), 'color' => 'cyan', 'icon' => '<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />', 'keys' => ['locations', 'partners', 'shop-sellers']],
             'management_seo_order' => ['description' => __('Google\'da görünmek ve diğer diller için: çeviriler, eski adreslerin yeni sayfaya yönlendirilmesi, Google/Bing\'e yeni sayfa bildirimi.'), 'title' => __('SEO ve diller'), 'color' => 'purple', 'icon' => '<path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6" />', 'keys' => ['translations', 'redirects', 'indexnow', 'holidays']],
             'management_social_order' => ['description' => __('Blog ve aktivitelerin sosyal medyaya otomatik gönderilmesi: hesapları bağlarsın, sırayı ve günlük paylaşım sayısını görürsün.'), 'title' => __('Sosyal medya'), 'color' => 'pink', 'icon' => '<circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" />', 'keys' => ['pinterest', 'tumblr', 'channel-bluesky', 'channel-mastodon', 'channel-telegram', 'channel-facebook', 'channel-threads', 'channel-blogger', 'channel-nostr', 'channel-pixelfed', 'channel-misskey', 'channel-wordpress', 'channel-plurk', 'channel-livedoor', 'instagram', 'tiktok', 'social-media']],

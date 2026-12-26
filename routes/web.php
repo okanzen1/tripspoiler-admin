@@ -412,6 +412,19 @@ Route::middleware(['auth', 'role:admin'])->prefix('yonetim')->group(function () 
     Route::get('/site-ayarlari/hero', [SiteSettingsController::class, 'hero'])->name('site-settings.hero');
     Route::put('/site-ayarlari/hero', [SiteSettingsController::class, 'updateHero'])->name('site-settings.hero.update');
 
+    // Site kılavuzu: sitenin sağındaki yuvarlak düğmeler
+    Route::prefix('site-kilavuzu')->name('site-guide.')->controller(\App\Http\Controllers\SiteGuideController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::patch('/durum', 'toggleAll')->name('toggle-all');
+        Route::patch('/sira', 'order')->name('order');
+        Route::get('/yeni', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{key}/duzenle', 'edit')->name('edit');
+        Route::put('/{key}', 'update')->name('update');
+        Route::patch('/{key}/durum', 'toggle')->name('toggle');
+        Route::delete('/{key}', 'destroy')->name('destroy');
+    });
+
     Route::get('/sayfalar', [PageController::class, 'index'])->name('pages.index');
     Route::get('/sayfalar/{page}/duzenle', [PageController::class, 'edit'])->name('pages.edit');
     Route::get('/sayfalar/{page}/seo', [PageController::class, 'seo'])->name('pages.seo');

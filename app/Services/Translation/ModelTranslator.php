@@ -395,7 +395,9 @@ class ModelTranslator
             'page' => ['url' => route('pages.seo', $model), 'title' => $model->name . ' · SEO'],
             'announcement' => ['url' => route('announcements.edit', $model), 'title' => $model->getTranslation('text', 'en')],
             'campaign' => ['url' => route('campaigns.edit', $model), 'title' => $model->getTranslation('title', 'en')],
-            'section' => ($contentKey = collect(\App\Http\Controllers\PageContentController::SECTIONS)->search(fn ($secs) => collect($secs)->contains(fn ($d) => $d[3] === $model->key || in_array($model->key, $d[4], true))))
+            'section' => str_starts_with((string) $model->key, 'dock_')
+                ? ['url' => route('site-guide.edit', substr($model->key, 5)), 'title' => __('Site kılavuzu') . ': ' . $model->getTranslation('title', 'en')]
+                : (($contentKey = collect(\App\Http\Controllers\PageContentController::SECTIONS)->search(fn ($secs) => collect($secs)->contains(fn ($d) => $d[3] === $model->key || in_array($model->key, $d[4], true))))
                     && ($contentPage = Page::where('key', $contentKey)->first())
                 ? ['url' => route('pages.content.section', [$contentPage, collect(\App\Http\Controllers\PageContentController::SECTIONS[$contentKey])->search(fn ($d) => $d[3] === $model->key || in_array($model->key, $d[4], true))]), 'title' => $contentPage->name . ' · ' . __('Sayfa içeriği')]
                 : (str_starts_with((string) $model->key, 'hero_') && ($heroPage = Page::where('key', substr($model->key, 5))->first())
@@ -405,7 +407,7 @@ class ModelTranslator
                 'newsletter' => ['url' => route('blog-section.index'), 'title' => __('Blog bölümü: bülten kutusu')],
                 'intro', 'social', 'reviews', 'city_entry', 'partners' => ['url' => route('section-texts.edit', $model->key), 'title' => __(\App\Http\Controllers\SectionTextController::SECTIONS[$model->key][0])],
                 default => ['url' => route('steps.index'), 'title' => __('Nasıl çalışır: bölüm yazıları')],
-            }),
+            })),
             'step' => ['url' => route('steps.edit', $model), 'title' => $model->getTranslation('title', 'en')],
             'feature' => ['url' => route('features.edit', $model), 'title' => $model->getTranslation('title', 'en')],
             'hero' => ['url' => route('site-settings.hero') . '#adim-yazi', 'title' => __('Hero alanı yazıları')],
