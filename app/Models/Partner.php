@@ -14,7 +14,7 @@ class Partner extends Model
     public const TYPES = AffiliateClick::TYPES;
 
     /** hotel_key bilerek yok: yalnızca partner formu yazar (şifreli) */
-    protected $fillable = ['name', 'slug', 'website', 'logo_path', 'types', 'hotel_url', 'car_url', 'active', 'show_on_site', 'sort_order'];
+    protected $fillable = ['name', 'slug', 'website', 'dashboard_url', 'logo_path', 'types', 'hotel_url', 'car_url', 'active', 'show_on_site', 'sort_order'];
 
     protected $attributes = ['types' => '["activity"]'];
 

@@ -6,6 +6,7 @@
     <x-admin.page-header :title="$partner->name" :description="__(':count tıklama (tüm zamanlar)', ['count' => number_format($clickCount, 0, ',', '.')])"
         :breadcrumb="['Yönetim' => route('management.index'), 'Partnerler' => route('partners.index')]">
         <x-slot:leading><x-admin.partner-logo :partner="$partner" class="size-12" /></x-slot:leading>
+        @include('admin.partners._dashboard-link')
     </x-admin.page-header>
 @endsection
 

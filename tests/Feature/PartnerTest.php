@@ -258,6 +258,31 @@ class PartnerTest extends TestCase
         $this->get(route('partners.edit', $partner))->assertDontSee('value="' . e(\App\Support\HotelFirms::STAY22_URL) . '"', false);
     }
 
+    public function test_dashboard_button_opens_the_saved_address(): void
+    {
+        $url = 'https://affiliate.megapass.com/login';
+        $this->actingAs($this->admin);
+        $this->post(route('partners.store'), ['name' => 'Kazançlı', 'types' => ['activity'], 'dashboard_url' => 'javascript:alert(1)'])->assertSessionHasErrors('dashboard_url');
+        $partner = Partner::create(['name' => 'Megapass', 'slug' => 'megapass']);
+        $this->get(route('partners.index'))->assertOk()->assertDontSee('Kazanç paneli');
+
+        $this->put(route('partners.update', $partner), ['name' => 'Megapass', 'types' => ['activity'], 'dashboard_url' => $url, 'active' => '1'])->assertSessionHasNoErrors();
+        foreach ([route('partners.index'), route('partners.edit', $partner)] as $page) {
+            $this->get($page)->assertOk()->assertSee('href="' . $url . '" target="_blank"', false);
+        }
+    }
+
+    public function test_dashboard_migration_fills_only_empty_addresses(): void
+    {
+        $gyg = Partner::create(['name' => 'GetYourGuide', 'slug' => 'getyourguide']);
+        $own = Partner::create(['name' => 'Stay22', 'slug' => 'stay22', 'dashboard_url' => 'https://example.com/benim']);
+        $migration = require database_path('migrations/2026_12_26_030000_add_dashboard_url_to_partners.php');
+        $migration->up();
+        $migration->up();
+        $this->assertSame('https://partner.getyourguide.com/en-us/dashboard/analytics/bookings', $gyg->refresh()->dashboard_url);
+        $this->assertSame('https://example.com/benim', $own->refresh()->dashboard_url);
+    }
+
     public function test_activity_forms_offer_only_activity_partners(): void
     {
         Partner::create(['name' => 'Tur Firması', 'slug' => 'tur', 'active' => true]);

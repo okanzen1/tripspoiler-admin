@@ -42,6 +42,7 @@ class PartnerRequest extends FormRequest
             'name' => ['required', 'string', 'max:100'],
             'slug' => ['required', 'alpha_num', 'max:50', Rule::unique('partners')->ignore($this->route('partner'))],
             'website' => ['nullable', 'url', 'max:255'],
+            'dashboard_url' => ['nullable', 'url:https', 'max:500'],
             // SVG'yi bazı sunucular "text/xml" sanar: SVG uzantı + içerikle tanınır, diğerleri gerçek resim olmalı
             'logo' => ['nullable', 'file', 'max:2048', function (string $attribute, $file, \Closure $fail) {
                 $extension = strtolower($file->getClientOriginalExtension());
@@ -77,6 +78,7 @@ class PartnerRequest extends FormRequest
             'name' => __('partner adı'),
             'slug' => __('kod'),
             'website' => __('web sitesi'),
+            'dashboard_url' => __('kazanç paneli adresi'),
             'logo' => __('logo'),
         ];
     }

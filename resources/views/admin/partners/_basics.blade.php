@@ -12,6 +12,8 @@
     @endif
 </div>
 <x-admin.input name="website" :label="__('Web sitesi')" type="url" :value="$partner?->website" placeholder="{{ __('https://www.getyourguide.com') }}" />
+<x-admin.input name="dashboard_url" :label="__('Kazanç paneli adresi')" type="url" :value="$partner?->dashboard_url" placeholder="https://" maxlength="500" autocomplete="off"
+    :hint="__('Kazancını gördüğün sayfa. Partnerler listesinde “Kazanç paneli” düğmesi burayı açar; sitede görünmez.')" />
 
 {{-- Ne satıyor: birden fazla seçilebilir; seçilen türün alanları açılır (resources/js/partner-form.js) --}}
 @php
