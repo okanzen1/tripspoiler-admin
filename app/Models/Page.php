@@ -34,9 +34,9 @@ class Page extends Model
     public const READY_SEO = [
         'hotels' => [
             'title' => 'Hotels by City: Where to Stay and Which Area to Pick',
-            'description' => 'Choose your city to see well-rated hotels and apartments with guest scores, find out which area suits you, and plan tours and sights for the same trip.',
+            'description' => 'Choose your city to find out which area suits you, open its hotels and apartments on well-known booking sites, and plan tours and sights for the same trip.',
             'city_title' => 'Hotels in :city: Where to Stay and Best Areas',
-            'city_description' => "Where to stay in :city: well-rated hotels and apartments with guest scores, the areas worth choosing and things to do. Book on our partner's website.",
+            'city_description' => "Where to stay in :city: which areas to choose, hotels and apartments on well-known booking sites, and things to do. Book on our partner's website.",
         ],
     ];
 
