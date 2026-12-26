@@ -52,6 +52,11 @@ class SiteCache
         if ($model instanceof \App\Models\HotelChoice && !$model->isCard()) {
             return;
         }
+        // Taslak blog / aktivite (önce de sonra da yayında değil): sitede hiçbir sayfa değişmez
+        if (($model instanceof \App\Models\Blog || $model instanceof \App\Models\Activity)
+            && $model->getAttribute('active') === false && !$model->wasChanged('active')) {
+            return;
+        }
         // Arka plan işi: hemen eskitme, site:cache-refresh toplu yazar (testte hemen yazılır)
         if (app()->runningInConsole() && !app()->runningUnitTests()) {
             rescue(fn () => \Illuminate\Support\Facades\Cache::put(self::PENDING_KEY, true, now()->addDay()), null, false);
