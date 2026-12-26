@@ -41,7 +41,7 @@ document.addEventListener('click', async (event) => {
     if (!button) return;
     const holder = button.closest('[data-hotel-photo-holder]');
     const removing = button.dataset.hotelPhotoRemove !== undefined;
-    if (removing && !(await ask({ title: t('Resim kaldırılsın mı?'), message: holder.dataset.card === 'general' ? t('Genel otel resmi görünür.') : holder.dataset.card !== undefined ? t('Kart resimsiz görünür.') : t('Otelin kendi fotoğrafı görünür.'), confirm: t('Kaldır'), tone: 'danger' }))) return;
+    if (removing && !(await ask({ title: t('Resim kaldırılsın mı?'), message: holder.dataset.card !== undefined ? t('Kart resimsiz görünür.') : t('Otelin kendi fotoğrafı görünür.'), confirm: t('Kaldır'), tone: 'danger' }))) return;
     button.disabled = true;
     try {
         const data = await send(holder.dataset.url, removing ? 'DELETE' : 'POST');

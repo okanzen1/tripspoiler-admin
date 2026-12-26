@@ -32,14 +32,12 @@ class HotelController extends Controller
     {
         $clicks = AffiliateClick::human()->where('type', 'hotel')->where('created_at', '>=', now()->subDays(30))
             ->selectRaw('city_id, COUNT(*) as total')->groupBy('city_id')->pluck('total', 'city_id');
-        $missing = MissingImages::hotelCardsByCity();
         // alfabetik; aksanlı ad da yerinde (Málaga, Zürich)
         $all = City::visible()->with('country')->get()->sortBy(fn ($city) => Str::lower(Str::ascii($city->name)))->values();
 
         // Arama harf ve aksan ayırmaz (şanghay, Sanghay); şehrin ve ülkenin İngilizce ve Türkçe adında arar
         $plain = fn (?string $text) => Str::lower(Str::ascii(trim((string) $text)));
         $search = trim((string) $request->query('search'));
-        $status = in_array($request->query('status'), ['missing', 'done'], true) ? $request->query('status') : '';
         $country = $request->integer('country') ?: null;
         // şehir seçenekleri seçili ülkeninkiler; ülke değişince başka ülkenin şehri seçili kalmaz
         $cityOptions = $all->when($country, fn ($rows) => $rows->where('country_id', $country));
@@ -48,8 +46,6 @@ class HotelController extends Controller
             ->when($city, fn ($rows) => $rows->where('id', $city))
             ->when($search !== '', fn ($rows) => $rows->filter(fn ($city) => str_contains($plain(implode(' | ', [$city->name, self::TURKISH[$city->slug] ?? '', $city->country?->name, $city->country?->name_tr])), $plain($search))))
             ->when($country, fn ($rows) => $rows->where('country_id', $country))
-            ->when($status === 'missing', fn ($rows) => $rows->filter(fn ($city) => isset($missing[$city->id])))
-            ->when($status === 'done', fn ($rows) => $rows->reject(fn ($city) => isset($missing[$city->id])))
             ->values();
         $page = LengthAwarePaginator::resolveCurrentPage();
 
@@ -59,29 +55,26 @@ class HotelController extends Controller
             'active' => Setting::get('travel_hotel_active') === '1',
             'firms' => HotelFirms::active(),
             'clicks' => $clicks,
-            'cards' => HotelFirms::hasCards() ? count(HotelFirms::CARDS) : 0,
-            'missing' => $missing,
+            'missing' => MissingImages::hotelCards(),
             // genel kart resimleri: eksik sayısı (kart yalnızca site sahibinde; resim üretimi onda)
             'generalMissing' => HotelFirms::hasCards() && ImageCenterController::allowed() ? count(HotelFirms::CARDS) - HotelChoice::general()->whereNotNull('image')->count() : null,
             'cities' => (new LengthAwarePaginator($rows, $found->count(), 10, $page, ['path' => $request->url()]))->withQueryString(),
             'search' => $search,
-            'status' => $status,
             'country' => $country,
             'city' => $city,
             'cityOptions' => $cityOptions->mapWithKeys(fn ($row) => [$row->id => trim($row->country?->flag . ' ' . $row->name)])->all(),
             'countries' => $all->pluck('country')->filter()->unique('id')->sortBy(fn ($row) => Str::ascii($row->name_tr))->mapWithKeys(fn ($row) => [$row->id => trim($row->flag . ' ' . $row->name_tr)])->all(),
-            'total' => $all->count(),
         ]);
     }
 
-    /** Genel kart resimleri: şehrin kendi resmi yoksa sitede bunlar görünür */
+    /** Genel kart resimleri: sitede bütün şehirlerin kartlarında bunlar görünür */
     public function general()
     {
         abort_unless(ImageCenterController::allowed() && HotelFirms::hasCards(), 404);
 
-        HotelChoice::openCards(null);
+        HotelChoice::openCards();
 
-        return view('admin.hotels.general', ['city' => null, 'cards' => HotelFirms::CARDS, 'choices' => HotelChoice::general(), 'general' => collect(), 'canMakeImages' => true]);
+        return view('admin.hotels.general', ['cards' => HotelFirms::CARDS, 'choices' => HotelChoice::general()]);
     }
 
     /**
@@ -92,27 +85,19 @@ class HotelController extends Controller
     {
         // Menü sayılarını tazeleyen arka plan isteği (live-refresh.js) Stay22'ye sormaz; ekrandaki liste yerinde kalır
         $background = $request->hasHeader('X-Live-Refresh');
-        $ready = Stays::ready();
-        if (!$background && HotelFirms::hasCards() && ImageCenterController::allowed()) {
-            HotelChoice::openCards($city);
-        }
         $choices = HotelChoice::where('city_id', $city->id)->orderBy('id')->get()->keyBy('hotel_id');
         $chosen = $choices->filter(fn (HotelChoice $choice) => $choice->featured || $choice->hidden)->pluck('hotel_id')->values();
-        $stays = $ready && !$background ? Stays::forCity($city, $chosen->all()) : null;
+        $stays = Stays::ready() && !$background ? Stays::forCity($city, $chosen->all()) : null;
         $order = $choices->where('featured', true)->pluck('hotel_id')->values()->flip();
         $listed = array_filter(array_column($stays ?? [], 'id'));
 
         return response()->view('admin.hotels.show', [
             'city' => $city->load('country'),
             'active' => Setting::get('travel_hotel_active') === '1',
-            'ready' => $ready,
             'firms' => HotelFirms::active(),
-            'cards' => HotelFirms::hasCards() ? HotelFirms::CARDS : [],
-            'background' => $background,
             // öne alınanlar seçildikleri sırayla üstte, gerisi Stay22'nin sırasıyla (sitedeki gibi)
             'stays' => $stays === null ? null : collect($stays)->sortBy(fn ($stay) => $order[$stay['id'] ?? ''] ?? PHP_INT_MAX)->values(),
             'choices' => $choices,
-            'general' => HotelChoice::general(),
             'gone' => $stays === null ? collect() : $choices->filter(fn (HotelChoice $choice) => $choice->hidden && !in_array($choice->hotel_id, $listed, true))->values(),
             'canMakeImages' => ImageCenterController::allowed(),
         ])->withHeaders(['Cache-Control' => 'no-store, private']);
@@ -160,11 +145,11 @@ class HotelController extends Controller
         return response()->json(['message' => $choice->isCard() ? __('Resim kaldırıldı.') : __('Resim kaldırıldı, otelin kendi fotoğrafı görünür.'), 'html' => view('admin.hotels._photo', ['choice' => $choice])->render()]);
     }
 
-    /** Şehir yoksa genel kart resmi: yalnızca kartlar (kart-booking…) */
+    /** Şehir varsa tek otel, yoksa genel kart resmi (kart-booking…); şehre özel kart resmi yok */
     private function choice(Request $request, ?City $city): HotelChoice
     {
         $cards = array_map(fn ($code) => HotelChoice::CARD_PREFIX . $code, array_keys(HotelFirms::CARDS));
-        $data = $request->validate(['otel' => ['required', 'string', 'max:191', ...($city?->exists ? [] : [Rule::in($cards)])]]);
+        $data = $request->validate(['otel' => ['required', 'string', 'max:191', $city?->exists ? Rule::notIn($cards) : Rule::in($cards)]]);
         $city = $city?->exists ? $city : null;
 
         return HotelChoice::firstOrNew(['city_id' => $city?->id, 'hotel_id' => $data['otel']])->setRelation('city', $city);

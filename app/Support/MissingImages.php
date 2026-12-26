@@ -44,26 +44,11 @@ class MissingImages
         return self::cached('partnerLinks', fn () => \Illuminate\Support\Facades\Schema::hasTable('partner_links') ? \App\Models\PartnerLink::whereNull('image_path')->count() : 0);
     }
 
-    /** Resmi olmayan otel kartları (Oteller: her şehirde HotelFirms::CARDS) */
+    /** Resmi olmayan genel otel kartları (Oteller › Genel otel resimleri: HotelFirms::CARDS) */
     public static function hotelCards(): int
     {
-        return self::cached('hotelCards', fn () => array_sum(self::hotelCardsByCity()));
-    }
-
-    /**
-     * @param  list<int>|null  $cityIds  verilmezse sitedeki bütün şehirler
-     * @return array<int, int> şehir => eksik kart resmi (eksiği olmayan şehir yok)
-     */
-    public static function hotelCardsByCity(?array $cityIds = null): array
-    {
-        if (!\Illuminate\Support\Facades\Schema::hasTable('hotel_choices') || !HotelFirms::hasCards()) {
-            return [];
-        }
-        $done = \App\Models\HotelChoice::whereIn('hotel_id', array_map(fn ($code) => \App\Models\HotelChoice::CARD_PREFIX . $code, array_keys(HotelFirms::CARDS)))
-            ->whereNotNull('image')->selectRaw('city_id, COUNT(*) as total')->groupBy('city_id')->pluck('total', 'city_id');
-
-        return collect($cityIds ?? \App\Models\City::visible()->pluck('id')->all())
-            ->mapWithKeys(fn ($id) => [$id => count(HotelFirms::CARDS) - (int) ($done[$id] ?? 0)])->filter()->all();
+        return self::cached('hotelCards', fn () => \Illuminate\Support\Facades\Schema::hasTable('hotel_choices') && HotelFirms::hasCards()
+            ? count(HotelFirms::CARDS) - \App\Models\HotelChoice::general()->whereNotNull('image')->count() : 0);
     }
 
     /** Resmi olmayan yer sayfaları (Yerler) */

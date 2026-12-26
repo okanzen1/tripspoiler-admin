@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Bir otel için bizim seçimimiz: gizli mi, öne alındı mı, kendi resmimiz. hotel_id ortağın (Stay22) otel numarasıdır;
  * otelin adı, resmi, puanı, bağlantısı şartları gereği hiçbir yere yazılmaz, her açılışta canlı sorulur (App\Support\Stays).
- * hotel_id "kart-booking" gibiyse otel değil, şehrin Booking.com / Expedia… kartıdır (HotelFirms::CARDS): yalnızca resmi kullanılır.
- * Şehri boş kart satırı = genel resim: şehrin kendi resmi yoksa o kartta görünür.
+ * hotel_id "kart-booking" gibi ve şehri boşsa otel değil, Booking.com / Expedia… kartının genel resmidir (HotelFirms::CARDS):
+ * bütün şehirlerde o görünür. Şehri dolu eski kart satırları kullanılmaz.
  */
 class HotelChoice extends Model
 {
@@ -47,11 +47,11 @@ class HotelChoice extends Model
      * Kartların kayıtları hazır olsun: resim düğmeleri (üret, yapıştır) kaydın numarasını ister. Olaysız eklenir, sitenin
      * hazır sayfaları boşuna eskimez.
      */
-    public static function openCards(?City $city): void
+    public static function openCards(): void
     {
         $ids = array_map(fn ($code) => self::CARD_PREFIX . $code, array_keys(\App\Support\HotelFirms::CARDS));
-        $have = self::where('city_id', $city?->id)->whereIn('hotel_id', $ids)->pluck('hotel_id')->all();
-        self::insertOrIgnore(array_map(fn ($id) => ['city_id' => $city?->id, 'hotel_id' => $id, 'created_at' => now(), 'updated_at' => now()], array_values(array_diff($ids, $have))));
+        $have = self::whereNull('city_id')->whereIn('hotel_id', $ids)->pluck('hotel_id')->all();
+        self::insertOrIgnore(array_map(fn ($id) => ['city_id' => null, 'hotel_id' => $id, 'created_at' => now(), 'updated_at' => now()], array_values(array_diff($ids, $have))));
     }
 
     public function city(): BelongsTo
@@ -110,11 +110,6 @@ class HotelChoice extends Model
             return 'Hotel: ' . (self::GENERAL_SCENES[substr($this->hotel_id, strlen(self::CARD_PREFIX))] ?? self::GENERAL_SCENES['booking']);
         }
         $seed = crc32($this->hotel_id);
-        if ($this->isCard()) {
-            // aynı şehrin kartları yan yana durur: sahneleri hep farklı (3 ile 8 aralarında asal), sıra şehirden şehre kayar
-            $position = (int) array_search(substr($this->hotel_id, strlen(self::CARD_PREFIX)), array_keys(\App\Support\HotelFirms::CARDS), true);
-            $seed = ($this->city->id + $position * 3) % count(self::SCENES) + count(self::SCENES) * ($this->city->id + $position);
-        }
         $place = implode(', ', array_filter([$this->city->name, $this->city->country?->name]));
 
         return $place . ': ' . self::SCENES[$seed % count(self::SCENES)] . ' ' . self::TIMES[intdiv($seed, count(self::SCENES)) % count(self::TIMES)];

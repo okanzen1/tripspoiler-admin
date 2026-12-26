@@ -149,18 +149,20 @@ class HotelTest extends TestCase
         return ['id' => $id, 'name' => $name, 'type' => 'Hotel', 'suppliers' => ['booking' => ['link' => 'https://www.stay22.com/git/' . $id, 'media' => ['thumbnail' => 'https://foto.test/' . $id . '.jpg'], 'rating' => ['value' => 8.7, 'count' => 4321]]]];
     }
 
-    public function test_city_page_without_key_or_answer_shows_a_plain_message(): void
+    public function test_city_page_without_a_list_shows_one_sentence_and_both_buttons(): void
     {
         $this->actingAs(User::factory()->admin()->create());
         $city = $this->city();
+        Setting::put('travel_hotel_active', '1');
         Http::preventStrayRequests();
-        $this->get(route('hotels.show', $city))->assertOk()->assertSee('Stay22 anahtarı gerekiyor')->assertSee(route('partners.index', ['tur' => 'hotel']));
+        $this->get(route('hotels.show', $city))->assertOk()->assertSee('otel sitelerinin kartlarından açar')->assertDontSee('anahtarı gerekiyor');
         Http::assertNothingSent();
 
         $this->partner(['name' => 'Stay22', 'slug' => 'stay22', 'hotel_url' => HotelFirms::STAY22_URL], 'gizli-anahtar');
         Http::fake(['*' => Http::response([], 500)]);
         HotelChoice::create(['city_id' => $city->id, 'hotel_id' => 'eski-1', 'hidden' => true]);
-        $this->get(route('hotels.show', $city))->assertOk()->assertSee('Kart resimleri')->assertDontSee('cevap gelmedi')->assertDontSee('anahtarı gerekiyor')->assertDontSee('gizli-anahtar')->assertDontSee('eski-1');
+        $html = $this->get(route('hotels.show', $city))->assertOk()->assertSee('Istanbul, Turkey')->assertSee('otel sitelerinin kartlarından açar')->assertDontSee('cevap gelmedi')->assertDontSee('anahtarı gerekiyor')->assertDontSee('gizli-anahtar')->assertDontSee('eski-1')->getContent();
+        $this->assertSame([1, 1], [substr_count($html, 'Bağlantıyı dene: Stay22'), substr_count($html, 'Sayfayı aç ↗')]);
     }
 
     public function test_hotels_are_hidden_and_moved_to_the_front(): void
@@ -169,7 +171,7 @@ class HotelTest extends TestCase
         $city = $this->city();
         $this->stay22([self::row('a1', 'Birinci Otel'), self::row('b2', 'İkinci Otel')], [self::row('c3', 'Listede Olmayan')]);
 
-        $this->get(route('hotels.show', $city))->assertOk()->assertSeeInOrder(['Birinci Otel', 'İkinci Otel'])->assertSee('8,7')->assertSee('4.321')
+        $this->get(route('hotels.show', $city))->assertOk()->assertSeeInOrder(['Birinci Otel', 'İkinci Otel'])->assertSee('8,7')->assertSee('4.321')->assertSee('Bağlantıyı dene: Stay22')->assertDontSee('otel sitelerinin kartlarından açar')
             ->assertSee('https://www.stay22.com/git/a1')->assertDontSee('gizli-anahtar')->assertDontSee('data-hotel-photo', false)
             ->assertHeader('Cache-Control', 'no-store, private');
         $this->assertSame(0, HotelChoice::count()); // seçim yapılmadan satır açılmaz
@@ -226,15 +228,12 @@ class HotelTest extends TestCase
         $this->assertNull($choice->refresh()->image);
     }
 
-    public function test_list_is_searched_filtered_and_paged(): void
+    public function test_list_is_searched_and_paged(): void
     {
         $this->actingAs(User::factory()->admin()->create());
         $this->partner(['hotel_url' => HotelFirms::STAY22_URL]);
         $this->city('London', 'london');
-        $done = $this->city('Rome', 'rome');
-        foreach (array_keys(HotelFirms::CARDS) as $code) {
-            HotelChoice::create(['city_id' => $done->id, 'hotel_id' => 'kart-' . $code, 'image' => 'x.webp']);
-        }
+        $rome = $this->city('Rome', 'rome');
         foreach (range(1, 20) as $i) {
             $this->city("Town $i", "town-$i");
         }
@@ -244,50 +243,34 @@ class HotelTest extends TestCase
         $this->assertCount(2, $names(['page' => 3]));
         $this->assertSame(['London'], $names(['search' => 'LONDRA']));
         $this->assertSame(['London'], $names(['search' => 'lond']));
-        $this->assertSame(['Rome'], $names(['status' => 'done']));
-        $this->assertNotContains('Rome', [...$names(['status' => 'missing']), ...$names(['status' => 'missing', 'page' => 2]), ...$names(['status' => 'missing', 'page' => 3])]);
         $this->get(route('hotels.index', ['search' => 'yokböyleyer']))->assertOk()->assertSee('Şehir bulunamadı');
         $this->assertSame([], $names(['country' => 99999]));
-        $this->assertSame(['Rome'], $names(['city' => $done->id]));
-        $this->assertSame([], $names(['country' => 99999, 'city' => $done->id]));
+        $this->assertSame(['Rome'], $names(['city' => $rome->id]));
+        $this->assertSame([], $names(['country' => 99999, 'city' => $rome->id]));
         app()->terminate(); // istek dışındaki kayıtlar da yazılsın (sonraki teste taşmasın)
     }
 
-    public function test_city_cards_take_their_own_images(): void
+    public function test_cities_have_no_card_images_of_their_own(): void
     {
-        Storage::fake('media');
-        $owner = User::factory()->admin()->create(['id' => 1]);
+        $this->actingAs(User::factory()->admin()->create(['id' => 1]));
         $city = $this->city();
-        $partner = $this->partner(); // Stay22 değil: tek kart, resim yeri yok
-        $this->actingAs($owner)->get(route('hotels.show', $city))->assertOk()->assertDontSee('Kart resimleri');
-        $partner->update(['hotel_url' => HotelFirms::STAY22_URL]);
-        $this->get(route('hotels.show', $city))->assertOk()->assertSeeInOrder(['Kart resimleri', 'Booking.com', 'Expedia', 'Hotels.com', 'Agoda', 'Airbnb', 'Vrbo']);
-        $this->get(route('hotels.index'))->assertOk()->assertSee('6 resim eksik');
-        Cache::flush(); // menü sayısı 60 sn saklanır (partner az önce değişti)
-        $this->assertSame(6, MissingImages::hotelCards());
+        $this->partner(['hotel_url' => HotelFirms::STAY22_URL]);
+        HotelChoice::create(['city_id' => $city->id, 'hotel_id' => 'kart-booking', 'image' => 'hotels/eski.webp']); // eski satır: kullanılmaz
 
-        $this->get(route('hotels.index'))->assertSee(route('hotels.show', $city)); // satır şehrin sayfasını açar
+        $this->get(route('hotels.index'))->assertOk()->assertSee(route('hotels.show', $city))->assertDontSee('hotel-count-', false)->assertDontSee('Resmi eksik');
+        $this->get(route('hotels.show', $city))->assertOk()->assertSee('Istanbul, Turkey')->assertDontSee('Kart resimleri')->assertDontSee('hotels/eski', false)->assertDontSee('data-ai-quick', false);
+        $this->assertSame(1, HotelChoice::count()); // şehir sayfası kart satırı açmaz
+        Cache::flush();
+        $this->assertSame(6, MissingImages::hotelCards()); // yalnızca genel resimler sayılır
+
         $key = ['city' => $city, 'otel' => 'kart-booking'];
-        $this->postJson(route('hotels.photo', $key))->assertOk();
-        $choice = HotelChoice::where('hotel_id', 'kart-booking')->firstOrFail();
-        Setting::put('page_cache_version', 'eski');
-        $this->postJson(route('quick-cover.store', ['hotel', $choice->id]), ['image' => UploadedFile::fake()->image('x.jpg', 1600, 900)])->assertOk();
-        $this->assertNotSame('eski', Setting::get('page_cache_version')); // kart hazır sayfanın içinde: site hemen yenilenir
-        $this->get(route('hotels.index'))->assertSee('5 resim eksik');
-        $this->assertSame(5, MissingImages::hotelCards());
-        $this->get(route('hotels.show', $city))->assertSee(basename($choice->refresh()->image, '.webp') . '-sm.webp', false);
-        $this->deleteJson(route('hotels.photo.destroy', $key))->assertOk()->assertJson(['message' => 'Resim kaldırıldı.']);
-
-        $this->get(route('hotels.show', $city))->assertSee($city->name . ', ' . $city->country->name); // hangi ülke belli olsun
-        // kartların sahnesi her şehirde birbirinden farklı
-        foreach ([$city, $this->city('Rome', 'rome')] as $place) {
-            $scenes = collect(HotelFirms::CARDS)->keys()->map(fn ($code) => (new HotelChoice(['hotel_id' => 'kart-' . $code]))->setRelation('city', $place->load('country'))->aiTitle());
-            $this->assertSame(6, $scenes->map(fn ($title) => preg_replace('/ (in soft|on a bright|at golden|at blue|after a light).*$/', '', $title))->unique()->count());
-        }
+        $this->postJson(route('hotels.photo', $key))->assertStatus(422);
+        $this->deleteJson(route('hotels.photo.destroy', $key))->assertStatus(422);
+        $this->assertSame('hotels/eski.webp', HotelChoice::firstOrFail()->image);
         app()->terminate(); // istek dışındaki kayıtlar da yazılsın (sonraki teste taşmasın)
     }
 
-    public function test_general_images_fill_cards_without_their_own(): void
+    public function test_general_images_are_used_for_every_city(): void
     {
         Storage::fake('media');
         $owner = User::factory()->admin()->create(['id' => 1]);
@@ -306,14 +289,17 @@ class HotelTest extends TestCase
         $this->assertSame(6, HotelChoice::count()); // her kart bir kez açılır
         $choice = HotelChoice::where('hotel_id', 'kart-booking')->firstOrFail();
         $this->assertNull($choice->city_id);
+        Setting::put('page_cache_version', 'eski');
         $this->assertStringContainsString('Hotel: a bright hotel room', $html);
         $this->assertStringNotContainsString('never a hotel', $html);
         $this->postJson(\App\Support\QuickCover::autoUrl('hotel', $choice->id), ['image' => UploadedFile::fake()->image('x.jpg', 1600, 900), 'title' => $choice->aiTitle()])->assertOk();
+        $this->assertNotSame('eski', Setting::get('page_cache_version')); // kart hazır sayfanın içinde: site hemen yenilenir
         $file = basename($choice->refresh()->image, '.webp') . '-sm.webp';
         $this->get(route('image-center.index'))->assertOk();
-        $this->get(route('hotels.index'))->assertSee('6 resim eksik')->assertSee('5 resim eksik'); // şehrin sayısı değişmez
+        $this->get(route('hotels.index'))->assertSee('5 resim eksik');
+        $this->assertSame(5, MissingImages::hotelCards());
         $this->get(route('hotels.general'))->assertSee($file, false);
-        $this->get(route('hotels.show', $city))->assertSee($file, false)->assertSee('Resim eksik');
+        $this->get(route('hotels.show', $city))->assertOk()->assertDontSee($file, false)->assertDontSee('Resim eksik');
         $this->artisan('media:prune')->assertSuccessful();
         Storage::disk('media')->assertExists($choice->image);
         $this->deleteJson(route('hotels.general-photo.destroy', $key))->assertOk();

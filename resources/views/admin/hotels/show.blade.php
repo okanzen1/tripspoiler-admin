@@ -3,48 +3,22 @@
 @section('title', $city->name . ' · ' . __('Oteller'))
 
 @section('header')
-    <x-admin.page-header :title="trim($city->country?->flag . ' ' . $city->name . ($city->country ? ', ' . $city->country->name : ''))" :breadcrumb="['Oteller' => route('hotels.index')]" :description="__('Otellerin adı, fotoğrafı ve puanı Stay22\'den canlı gelir, kaydedilmez. Sadece senin seçimlerin kaydedilir.')">
+    <x-admin.page-header :title="trim($city->country?->flag . ' ' . $city->name . ($city->country ? ', ' . $city->country->name : ''))" :breadcrumb="['Oteller' => route('hotels.index')]" :description="$stays?->isNotEmpty() ? __('Otellerin adı, fotoğrafı ve puanı Stay22\'den canlı gelir, kaydedilmez. Sadece senin seçimlerin kaydedilir.') : null">
         <x-slot:icon><path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6" /><circle cx="7" cy="11.5" r="2" /></x-slot:icon>
-        @foreach ($firms as $firm)
-            <a href="{{ \App\Support\HotelFirms::link($firm, $city) }}" target="_blank" rel="noopener noreferrer"
-                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-white">{{ __('Bağlantıyı dene') }}: {{ $firm['name'] }} ↗</a>
-        @endforeach
-        @if ($active)
-            <a href="{{ \App\Support\HotelFirms::siteUrl($city) }}" target="_blank" rel="noopener"
-                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-white">{{ __('Sayfayı aç') }} ↗</a>
+        @if ($stays?->isNotEmpty())
+            @include('admin.hotels._links')
         @endif
     </x-admin.page-header>
 @endsection
 
 @section('content')
     <div class="space-y-6">
-        {{-- Şehrin sitedeki kartları (Booking.com, Expedia…): arka plan resmi. Otel listesi gelse de gelmese de durur --}}
-        @if ($cards)
-            <x-admin.card class="overflow-hidden">
-                <div class="border-b border-slate-100 px-6 py-4">
-                    <p class="font-semibold text-slate-900">{{ $city->country?->flag }} {{ $city->name }}{{ $city->country ? ', ' . $city->country->name : '' }} · {{ __('Kart resimleri') }}</p>
-                    <p class="mt-0.5 text-sm text-slate-500">{{ __('Sitede :city için çıkan "Otelleri gör" kartlarının arkasında görünür. Hepsinin resmi olmalı.', ['city' => $city->name]) }}</p>
-                </div>
-                <div class="relative overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <tbody class="divide-y divide-slate-100">
-                            @include('admin.hotels._cards')
-                        </tbody>
-                    </table>
-                </div>
-            </x-admin.card>
-        @endif
-
-        {{-- Otel listesi: yalnızca otel gelince görünür (ortak cevap vermezse boş kutu ya da uyarı çıkmaz) --}}
-        @if ($stays?->isNotEmpty() || (!$ready && !$cards))
+        {{-- Otel listesi gelmezse (ortak cevap vermedi, anahtar yok) tek cümle ve düğmeler --}}
         <x-admin.card class="overflow-hidden">
-            @if (!$ready)
+            @if (!$stays?->isNotEmpty())
                 <div class="px-6 py-16 text-center">
-                    <p class="text-sm font-semibold text-slate-900">{{ __('Otel listesi için Stay22 anahtarı gerekiyor') }}</p>
-                    <p class="mt-1 text-sm text-slate-500">{{ __('Yönetim › Partnerler\'de partnere Otel etiketi ve anahtar ekle; sonra oteller burada çıkar.') }}</p>
-                    @can('admin')
-                        <a href="{{ route('partners.index', ['tur' => 'hotel']) }}" class="mt-4 inline-block text-sm font-semibold text-brand-900 hover:underline">{{ __('Partnerler') }} →</a>
-                    @endcan
+                    <p class="text-sm font-semibold text-slate-900">{{ __('Ziyaretçiler bu şehrin otellerini otel sitelerinin kartlarından açar.') }}</p>
+                    <div class="mt-4 flex flex-wrap justify-center gap-3">@include('admin.hotels._links')</div>
                 </div>
             @else
                 <div class="relative overflow-x-auto">
@@ -111,7 +85,6 @@
                 <p class="border-t border-slate-100 px-6 py-3.5 text-sm text-slate-500">{{ __('Toplam') }} <strong class="font-semibold text-slate-700">{{ $stays->count() }}</strong> {{ __('otel ve daire') }}</p>
             @endif
         </x-admin.card>
-        @endif
 
         @if ($gone->isNotEmpty())
             <x-admin.card class="overflow-hidden">
