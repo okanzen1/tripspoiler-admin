@@ -19,6 +19,7 @@ class PageSections
         'faq' => ['Sık sorulan sorular', 'Bu sayfaya ve seçili şehre yazılmış sorular (SSS › Nerede görünecek). Soru yoksa görünmez.', true],
         'weather' => ['Hava durumu', 'Seçili şehrin bugünkü havası ve 7 günlük tahmini, gün doğumu/batımı, ne giyilir ve bu havada yapılacak aktiviteler.', true],
         'time' => ['Yerel saat', 'Seçili şehrin canlı saati, ziyaretçiyle saat farkı, gün doğumu/batımı ve aramak için uygun saatler.', true],
+        'hotels' => ['Oteller', 'Şehrin otel siteleri kartları (Booking.com, Airbnb…) ve otel sayfasının bağlantısı. Şehri olmayan sayfada şehir şehir oteller. Oteller kapalıysa görünmez.', false],
         'reviews' => ['Yorumlar', 'Ziyaretçi yorumları ve puan özeti. Tüm şehirler için aynı.', false],
         'social' => ['Sosyal medya', 'Instagram ve TikTok bölümü.', false],
         'steps' => ['Nasıl çalışır', 'Adım adım anlatım kartları.', false],
@@ -43,21 +44,21 @@ class PageSections
 
     /** Ayar yapılmamışsa açık olan içerik bölümleri (sitedeki varsayılanla aynı) */
     public const DEFAULTS = [
-        'activities' => ['weather', 'reviews', 'social'],
+        'activities' => ['weather', 'hotels', 'reviews', 'social'],
         'hotels' => ['popular', 'blog', 'faq', 'reviews', 'social'],
-        'activity' => ['weather', 'reviews', 'faq'],
-        'post' => ['weather', 'reviews', 'faq'],
-        'blog' => ['popular', 'weather', 'reviews', 'social'],
-        'cities' => ['popular', 'weather', 'time', 'blog', 'reviews'],
+        'activity' => ['weather', 'hotels', 'reviews', 'faq'],
+        'post' => ['weather', 'hotels', 'reviews', 'faq'],
+        'blog' => ['popular', 'weather', 'hotels', 'reviews', 'social'],
+        'cities' => ['popular', 'hotels', 'weather', 'time', 'blog', 'reviews'],
         'reviews' => ['social'],
         'about' => [],
         'contact' => [],
         'privacy' => [],
         'rates' => ['faq'],
         'campaigns' => ['faq', 'reviews'],
-        'weather' => ['faq'],
-        'time' => ['faq'],
-        'plan' => ['faq', 'reviews'],
+        'weather' => ['hotels', 'faq'],
+        'time' => ['hotels', 'faq'],
+        'plan' => ['hotels', 'faq', 'reviews'],
         'shop' => ['faq', 'reviews'],
     ];
 
@@ -100,6 +101,10 @@ class PageSections
         // Yorumlar sayfasında "Yorumlar" bölümü tekrar olur
         if ($page === 'reviews') {
             unset($labels['reviews']);
+        }
+        // Oteller sayfasının kendisi oteller
+        if ($page === 'hotels') {
+            unset($labels['hotels']);
         }
         // Blog yazısının altında zaten "Diğer rehberler" var
         if ($page === 'post') {
@@ -186,7 +191,7 @@ class PageSections
         $saved = json_decode((string) Setting::get("page_sections_{$page}"), true);
         $defaults = self::DEFAULTS[$page] ?? [];
         $guide = array_keys(self::guideLabels($page));
-        $keys = array_values(array_diff([...array_keys(self::CONTENT), ...$guide], in_array($page, self::NO_CITY, true) ? self::CITY_ONLY : [], $page === 'reviews' ? ['reviews'] : [], $page === 'post' ? ['blog'] : []));
+        $keys = array_values(array_diff([...array_keys(self::CONTENT), ...$guide], in_array($page, self::NO_CITY, true) ? self::CITY_ONLY : [], $page === 'reviews' ? ['reviews'] : [], $page === 'post' ? ['blog'] : [], $page === 'hotels' ? ['hotels'] : []));
         $main = isset(self::MAIN[$page]) ? ['main'] : [];
 
         $order = array_values(array_intersect($saved['order'] ?? [], [...$main, ...$keys]));
@@ -196,6 +201,7 @@ class PageSections
         if ($page === 'cities') {
             $order = array_values(array_unique([...array_diff(array_keys(self::CITY_BLOCKS), $saved['order'] ?? []), ...$order]));
         }
+        $order = self::placeHotels($page, $order, $saved['order'] ?? []);
         $on = is_array($saved['on'] ?? null) ? $saved['on'] : [...$defaults, ...array_keys(self::FIXED)];
         // Kaydedilmiş sırada hiç olmayan rehber alanı yenidir: açık başlar
         $on = [...$on, ...array_diff($guide, $saved['order'] ?? [])];
@@ -205,6 +211,30 @@ class PageSections
         }
 
         return ['order' => $order, 'on' => array_values(array_unique($on))];
+    }
+
+    /**
+     * Oteller alanı kayıtlı sırada yoksa (yeni bölüm): şehir rehberinde "Nerede kalınır"ın hemen altında, diğer
+     * sayfalarda yorumların üstünde (ama ana içeriğin üstüne çıkmaz) başlar; diğer bölümlerin sırası değişmez. Hiç kayıt
+     * yoksa varsayılan sıra geçerli. Panel ve site aynı kuralı kullanır.
+     *
+     * @param  list<string>  $order
+     * @param  list<string>  $saved
+     * @return list<string>
+     */
+    private static function placeHotels(string $page, array $order, array $saved): array
+    {
+        if (in_array('hotels', $saved, true) || !in_array('hotels', $order, true) || ($saved === [] && $page !== 'cities')) {
+            return $order;
+        }
+        $order = array_values(array_diff($order, ['hotels']));
+        $stay = $page === 'cities' ? array_search('guide:' . \App\Models\CityGuideTopic::where('key', 'stay')->value('id'), $order, true) : false;
+        $reviews = array_search('reviews', $order, true);
+        $main = array_search('main', $order, true);
+        $at = max($reviews !== false ? $reviews : count($order), $main !== false ? $main + 1 : 0);
+        array_splice($order, $stay !== false ? $stay + 1 : $at, 0, ['hotels']);
+
+        return $order;
     }
 
     /**

@@ -61,6 +61,9 @@ class PageTest extends TestCase
         $this->actingAs($admin)->get(route('pages.edit', $post))->assertOk()->assertSee('Blog yazılarına git');
         $this->actingAs($admin)->get(route('pages.sections', $post))->assertOk()->assertSee('Yazı içeriği')->assertDontSee('Blog yazıları');
         $this->actingAs($admin)->patchJson(route('pages.sections.update', $post), ['order' => ['faq', 'main', 'reviews'], 'on' => ['faq', 'reviews']])->assertOk();
-        $this->assertSame(['faq', 'main', 'reviews'], array_slice(\App\Support\PageSections::config('post')['order'], 0, 3));
+        // kayıtlı sıra korunur; kayıtta olmayan yeni "Oteller" yorumların üstüne girer ve açık başlar
+        $config = \App\Support\PageSections::config('post');
+        $this->assertSame(['faq', 'main', 'hotels', 'reviews'], array_slice($config['order'], 0, 4));
+        $this->assertContains('hotels', $config['on']);
     }
 }

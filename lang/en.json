@@ -1377,5 +1377,6 @@
     ":n tıklama": ":n clicks",
     "Sitede :city için çıkan \"Otelleri gör\" kartlarının arkasında görünür. Hepsinin resmi olmalı.": "Shown behind the \"See hotels\" cards for :city on the site. All of them need an image.",
     "Resim boyutu: 1600 × 900 piksel, yatay.": "Image size: 1600 × 900 pixels, landscape.",
-    "Kartta kenarlar kırpılır, önemli şey ortada olsun. JPG, PNG ya da WebP, en fazla :mb MB.": "The card crops the sides, so keep the main subject in the middle. JPG, PNG or WebP, up to :mb MB."
+    "Kartta kenarlar kırpılır, önemli şey ortada olsun. JPG, PNG ya da WebP, en fazla :mb MB.": "The card crops the sides, so keep the main subject in the middle. JPG, PNG or WebP, up to :mb MB.",
+    "Şehrin otel siteleri kartları (Booking.com, Airbnb…) ve otel sayfasının bağlantısı. Şehri olmayan sayfada şehir şehir oteller. Oteller kapalıysa görünmez.": "Cards for the city's hotel sites (Booking.com, Airbnb…) and a link to the hotel page. On pages without a city, hotels city by city. Hidden when hotels are off."
 }
