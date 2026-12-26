@@ -4,7 +4,7 @@
 
 @section('header')
     <x-admin.page-header :title="__('Site kılavuzu')" :breadcrumb="['Yönetim' => route('management.index')]"
-        :description="__('Bilgisayarda sayfayı kaydırınca sitenin sağında çıkan yuvarlak düğmeler. Telefonda ve tablette görünmez.')">
+        :description="__('Bilgisayarda sağda çıkan yuvarlak düğmeler, telefonda ve tablette sağ alttaki “Bölümler” düğmesi. Kapatınca ikisi de gizlenir.')">
         <x-slot:icon><circle cx="12" cy="4.5" r="2.5" /><circle cx="12" cy="12" r="2.5" /><circle cx="12" cy="19.5" r="2.5" /><path d="M12 7v2.5M12 14.5V17" /></x-slot:icon>
         <div class="inline-flex items-center gap-2.5 rounded-full bg-white py-1.5 pl-3.5 pr-1.5 shadow-sm ring-1 ring-slate-200" data-section-toggle data-guide-master>
             <span class="text-sm font-semibold {{ $config['active'] ? 'text-emerald-700' : 'text-slate-500' }}" data-section-state

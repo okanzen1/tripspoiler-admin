@@ -1391,7 +1391,7 @@
     "Düğme eklendi.": "Button added.",
     "Düğme güncellendi.": "Button updated.",
     "Düğme silindi.": "Button deleted.",
-    "Bilgisayarda sayfayı kaydırınca sitenin sağında çıkan yuvarlak düğmeler. Telefonda ve tablette görünmez.": "The round buttons that appear on the right side of the site when you scroll on a computer. Not shown on phones and tablets.",
+    "Bilgisayarda sağda çıkan yuvarlak düğmeler, telefonda ve tablette sağ alttaki “Bölümler” düğmesi. Kapatınca ikisi de gizlenir.": "The round buttons on the right on a computer, and the “Sections” button at the bottom right on phones and tablets. Switching it off hides both.",
     "Site kılavuzu yayında": "Site guide is live",
     "Yeni düğme": "New button",
     "Site kılavuzu kapalı: düğmelerin hiçbiri sitede görünmüyor.": "The site guide is off: none of the buttons are visible on the site.",
